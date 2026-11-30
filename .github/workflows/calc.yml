@@ -8,7 +8,9 @@ on:
     paths: ['*.js', '*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
   pull_request:
     paths: ['*.js', '*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
-concurrency: { group: calc-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: calc-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   calc:
     runs-on: ubuntu-latest
