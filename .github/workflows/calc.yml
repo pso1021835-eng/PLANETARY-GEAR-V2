@@ -2,11 +2,12 @@
 #  1) 계산 결과 기준값 그대로인지 (compat)  2) KISSsoft 대조값  3) 화면·엔진 스크립트 문법
 name: calc
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    paths: ['*.js', '*.json', 'compat_baseline.txt']
+    paths: ['*.js', '*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
   pull_request:
-    paths: ['*.js', '*.json', 'compat_baseline.txt']
+    paths: ['*.js', '*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
 concurrency: { group: calc-${{ github.ref }}, cancel-in-progress: true }
 jobs:
   calc:
