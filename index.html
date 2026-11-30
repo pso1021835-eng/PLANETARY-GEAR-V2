@@ -193,8 +193,6 @@ footer b{color:var(--text)}
   const level = id => { const s = sfOf(id); if (!s) return 'ok'; const k = Math.min(s.SH / (D.req.SH || 1), s.SF / (D.req.SF || 1.4)); return k < 1 ? 'bad' : k < 1.1 ? 'warn' : 'ok'; };
   const stageLv = i => { const ids = ['sun', 'planet'].map(k => k + (i + 1)).concat(i === 0 || !(D.config.sharedRing) ? ['ring' + (D.config.sharedRing ? '' : i + 1)] : []); const lv = ids.map(level); return lv.includes('bad') ? 'bad' : lv.includes('warn') ? 'warn' : 'ok'; };
   let lastErrMsg = '';
-  // 전문가 모드 버튼 → 사이트 간이 모드로 (같은 주소의 사이트 화면, 전문가 모드 OFF로 저장)
-  (document.getElementById('modeBtn') || {}).onclick = () => { try { localStorage.setItem('pgd-expert-v1', '0'); } catch (_) { } location.href = 'simple-mode.html?r=' + Date.now(); };
   function calc() { C.ensure(D); C.applyNeedles(D); R = E.analyze(D); if (R.errors && R.errors.length) lastErrMsg = R.errors[0]; }
   function mount() {
     const view = V?.getView?.(); V?.dispose?.(); $('#vp').innerHTML = '';
