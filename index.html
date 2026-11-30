@@ -98,7 +98,7 @@ header h1{white-space:nowrap;flex-shrink:0}header .pill{white-space:nowrap;flex-
 .fwrap{position:relative;flex-shrink:0}.fmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:200px;background:#1f1813;border:1px solid rgba(205,165,110,.32);border-radius:10px;padding:6px;box-shadow:0 10px 30px #000c;display:flex;flex-direction:column;gap:2px}.fmenu[hidden]{display:none}.fmenu button{background:none;border:0;color:#dccdb6;font:inherit;font-size:13px;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer}.fmenu button:hover{background:#2b2119;color:#f3eadb}
 .tabs .tsep{width:1px;margin:6px 6px;background:rgba(205,165,110,.32)}
 .tabs button.on{background:#2b2119;color:#f3eadb;font-weight:600;box-shadow:inset 0 0 0 1px rgba(205,165,110,.32)}
-#site{display:none;position:fixed;left:0;right:0;top:52px;bottom:0;border:0;width:100%;height:calc(100% - 52px);background:#17130f;z-index:30}body.sitemode #site{display:block}body.sitemode #fps{display:none}
+#site{display:none;position:fixed;left:0;right:0;top:52px;bottom:0;border:0;width:100%;height:calc(100% - 52px);background:#17130f;z-index:30}body.sitemode #site{display:block}#site{opacity:0}#site.ready{opacity:1;transition:opacity .12s}body.sitemode #fps{display:none}
 footer{height:28px;display:flex;align-items:center;gap:20px;padding:0 16px;border-top:1px solid var(--line);background:#14100c;color:var(--mute);font-size:12.5px}
 footer b{color:var(--text)}
 .panel{position:absolute;top:58px;right:14px;width:236px;background:#16110df0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;z-index:6;display:none;font-size:12px}
@@ -542,7 +542,7 @@ footer b{color:var(--text)}
   function recClose(keepTab) { $('#bpick')?.remove(); document.body.classList.remove('recmode'); fit(); tree(); if (keepTab !== true) document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'design')); }
   // 탭: 설계 = 이 3D 화면 / 설계 DB · 설계 지도 · 전체 항목 · 리포트 = 사이트 화면을 같은 자리에 띄움 (현재 설계를 넘기고, 돌아올 때 사이트에서 고친 설계를 받아옴)
   const SITE_HASH = { db: 'db', map: 'map', items: 'it-1-1', studio: 'studio', report: 'report' };
-  let siteOn = false;
+  let siteOn = false, siteSig = '', siteLoaded = false;
   function tabGo(t, part) {
     if (t === 'rec') { tabGo('design'); if (!document.body.classList.contains('recmode')) recOpen(); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'rec')); return; }
     if (t === 'design' && document.body.classList.contains('recmode')) recClose();
@@ -552,17 +552,20 @@ footer b{color:var(--text)}
       if (siteOn) { siteOn = false; document.body.classList.remove('sitemode');
         try { const s = JSON.parse(localStorage.getItem('pgd-design-v1')); if (s && s.schema === 'pgd/1') { const N = load0(s), good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, N); calc();
           if (R.errors && R.errors.length) { Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; } else mount(); } } catch (_) { }
-        fr.src = 'about:blank'; V.state.playing = spinOn; }
+        siteSig = JSON.stringify(D); V.state.playing = spinOn; }
       return;
     }
     if (document.body.classList.contains('recmode')) recClose(true);
     pickPart(null);
     try { const out = JSON.parse(JSON.stringify(D)); out.schema = 'pgd/1'; localStorage.setItem('pgd-design-v1', JSON.stringify(out)); localStorage.setItem('pgd-expert-v1', '1'); } catch (_) { }
     siteOn = true; document.body.classList.add('sitemode'); V.state.playing = false;
+    const studioPick = () => { if (t === 'studio' && part) { const id = /^ring\d?$/.test(part) && D.config.sharedRing && D.config.stages > 1 ? 'ring' : part; const A = fr.contentWindow.PGDApp; if (A && A.studio().parts.includes(id)) A.studioPick(id); } };
+    if (siteLoaded && siteSig === JSON.stringify(D)) { fr.contentWindow.location.hash = '#' + SITE_HASH[t]; setTimeout(studioPick, 50); fr.classList.add('ready'); return; }
+    siteSig = JSON.stringify(D); siteLoaded = false; fr.classList.remove('ready');
     fr.onload = () => { try { const d = fr.contentDocument, st = d.createElement('style'); st.textContent = 'body>header{display:none!important}.sc-flow,.mp-flow,.sc-leg span:has(> .l2){display:none!important}.card.scroll:has(.dbt){overflow-x:hidden}.dbt{width:100%}.dbt td,.dbt th{white-space:normal!important;min-width:0!important;word-break:keep-all}.dbt td:nth-child(4),.dbt td:nth-child(6),.dbt td:nth-child(7),.dbt td:nth-child(10),.dbt td:nth-child(11){white-space:nowrap!important}.dbt td:nth-child(3){font-size:12px}'; d.head.appendChild(st);
         // 부품 편집: 고른 부품을 바로 열기 (사이트 부품 편집은 썬·유성·링·캐리어만 — 그 밖의 부품이면 기본 화면)
-        if (t === 'studio' && part) { const id = /^ring\d?$/.test(part) && D.config.sharedRing && D.config.stages > 1 ? 'ring' : part; const A = fr.contentWindow.PGDApp; if (A && A.studio().parts.includes(id)) A.studioPick(id); }
-      } catch (_) { } };
+        studioPick();
+      } catch (_) { } siteLoaded = true; fr.classList.add('ready'); };
     fr.src = 'classic.html?pv=' + Date.now() + '#' + SITE_HASH[t];
   }
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => tabGo(b.dataset.tab));
@@ -574,12 +577,12 @@ footer b{color:var(--text)}
   function fileDB(view) {
     pickPart(null); if (document.body.classList.contains('recmode')) recClose(true);
     try { const out = JSON.parse(JSON.stringify(D)); out.schema = 'pgd/1'; localStorage.setItem('pgd-design-v1', JSON.stringify(out)); } catch (_) { }
-    const fr = $('#site'); siteOn = true; document.body.classList.add('sitemode'); V.state.playing = false;
+    const fr = $('#site'); siteOn = true; document.body.classList.add('sitemode'); V.state.playing = false; siteLoaded = false; fr.classList.remove('ready');
     fr.onload = async () => { try {
       const d = fr.contentDocument, st = d.createElement('style'); st.textContent = 'body>header{display:none!important}.sc-flow,.mp-flow,.sc-leg span:has(> .l2){display:none!important}.card.scroll:has(.dbt){overflow-x:hidden}.dbt{width:100%}.dbt td,.dbt th{white-space:normal!important;min-width:0!important;word-break:keep-all}.dbt td:nth-child(4),.dbt td:nth-child(6),.dbt td:nth-child(7),.dbt td:nth-child(10),.dbt td:nth-child(11){white-space:nowrap!important}.dbt td:nth-child(3){font-size:12px}'; d.head.appendChild(st);
       const SV = fr.contentWindow.PGDStageDBView; await SV.open(); if (view === 'gear') SV.setView('gear');
       d.querySelector('dialog.sdb-dlg')?.addEventListener('close', () => tabGo('design'), { once: true });
-    } catch (_) { tabGo('design'); } };
+    } catch (_) { tabGo('design'); } fr.classList.add('ready'); };
     fr.src = 'classic.html?pv=' + Date.now() + '#design';
   }
   window.__pv = { ok: true, parts: Object.keys(names()).length, recOpen, RS, D: () => D };
