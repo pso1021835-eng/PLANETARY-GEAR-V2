@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>유성감속기 설계실 V2</title>
+<link rel="stylesheet" href="vendor/pretendard/pretendard.css">
+<style>
+:root{--bg:#17120e;--pane:#1c1612;--line:#33291f;--text:#ece4d9;--mute:#9d9083;--acc:#e3a857;--warn:#e9c05a;--bad:#ef6b5b;--ok:#6fcf8f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 "Pretendard","Malgun Gothic",sans-serif;overflow:hidden}
+header{height:52px;display:flex;align-items:center;gap:4px;padding:0 16px;border-bottom:1px solid var(--line);background:#14100c}
+h1{font-size:17px;margin:0 18px 0 0;font-weight:800}
+.ib{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:#d8cfc4;cursor:pointer;border:1px solid transparent;position:relative}
+.ib:hover{background:#241c16}.ib.on{color:var(--acc);background:#2a2018;border-color:#6b4f2a}
+.ib[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#2a2018;border:1px solid var(--line);padding:3px 8px;border-radius:6px;font-size:12px;z-index:20}
+.vwrap{position:relative;margin-right:6px}
+.vchip{display:flex;align-items:center;gap:10px;background:#1c1612;border:1px solid var(--line);border-radius:18px;padding:5px 8px 5px 14px;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.vchip .k{color:var(--mute)}.vchip .sep{width:1px;height:14px;background:var(--line)}
+.vchip .vb{border-radius:12px;padding:2px 9px;font-weight:700;font-size:12px}.vchip .vb.ok{background:#1f3a2a;color:var(--ok)}.vchip .vb.bad{background:#3d1f1b;color:var(--bad)}
+.vlist{position:absolute;right:0;top:40px;width:430px;max-height:420px;overflow:auto;background:#1c1612;border:1px solid var(--line);border-radius:10px;padding:8px 10px;z-index:40;display:none;font-size:12.5px}
+.vlist.open{display:block}.vlist .vr{display:flex;justify-content:space-between;gap:10px;padding:4px 2px;border-bottom:1px solid #2a221c}.vlist .vr b{white-space:nowrap}.vlist .vr.bad b{color:var(--bad)}.vlist .vr.ok b{color:var(--ok)}
+.sdb{position:fixed;inset:0;background:#0009;z-index:60;display:none;align-items:center;justify-content:center}.sdb.open{display:flex}
+.sdb .box{width:980px;max-height:82vh;display:flex;flex-direction:column;background:#1c1612;border:1px solid #6b4f2a;border-radius:12px;padding:14px 16px}
+.sdb .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}.sdb .hd b{font-size:15px}.sdb .hd .x{margin-left:auto;cursor:pointer;color:var(--mute)}
+.sdb .flt{display:flex;flex-wrap:wrap;gap:12px;align-items:center;color:var(--mute);font-size:12.5px;margin-bottom:8px}
+.sdb .flt select,.sdb .flt input{background:#100c09;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:4px 7px;font:inherit}
+.sdb .note{color:var(--mute);font-size:12px;margin-bottom:6px}
+.sdb .tb{overflow:auto;border:1px solid var(--line);border-radius:8px}
+.sdb table{width:100%;border-collapse:collapse;font-size:12.5px}.sdb th{position:sticky;top:0;background:#241c16;color:var(--mute);font-weight:600;padding:6px;text-align:right}
+.sdb td{padding:5px 6px;text-align:right;border-top:1px solid #2a221c}.sdb tr.cur td{color:var(--acc)}.sdb tbody tr{cursor:pointer}.sdb tbody tr:hover td{background:#2a2018}
+.sdb td.l,.sdb th.l{text-align:left}
+.card.wide{width:430px;max-height:calc(100vh - 110px);overflow:auto}
+.card .sbx{display:flex;justify-content:space-between;align-items:center;background:#16110d;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;color:var(--mute)}.card .sbx b{color:var(--text)}
+.card .chk{display:flex!important;align-items:center;gap:6px;margin:0!important;color:var(--text)!important}.card .chk input{width:auto!important}
+.card .sgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 10px}
+.card label.sf{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:0;font-size:12px}.card label.sf input{width:100%;text-align:left}.card label.sf input:disabled{opacity:.5}.card label.sf small{color:var(--mute);font-size:10.5px;line-height:1.3}
+.card .smsg{font-size:11.5px;line-height:1.45;color:var(--mute);align-self:end;min-height:34px;border-radius:6px;padding:4px 6px}.card .smsg.on{color:#f1c9a6;background:#3a2416;border:1px solid #6b3a22}.card .smsg b{color:var(--bad)}.card .smsg span{color:var(--mute)}
+.card .nrow{margin:10px 0 6px;color:var(--mute);font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nchip{min-width:26px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:2px 6px;cursor:pointer;color:var(--text)}.nchip.on{border-color:var(--acc);color:var(--acc);background:#2a2018}
+.card .srat{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 6px}.card .srat b{font-size:14px}.card .srat span{color:var(--mute);font-size:12px}
+.card .gtb{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}.card .gtb th{color:var(--mute);font-weight:600;text-align:right;padding:5px 4px;border-bottom:1px solid var(--line)}.card .gtb td{text-align:right;padding:5px 4px;border-bottom:1px solid #2a221c}.card .gtb .l{text-align:left}
+body.recmode #tree{display:none}body.recmode .wrap{grid-template-columns:1fr}body.recmode #fps{display:none}.rpan::-webkit-scrollbar{width:8px}.rpan::-webkit-scrollbar-thumb{background:#3a2c20;border-radius:4px}.rpan::-webkit-scrollbar-track{background:transparent}body.recmode #vtools,body.recmode #setP{display:none!important}
+.rpan{position:fixed;top:60px;bottom:14px;z-index:25;display:none;background:#1c1612f2;border:1px solid #3a2c20;border-radius:10px;padding:14px 16px;overflow:auto;box-shadow:0 8px 30px #000a}
+body.recmode .rpan{display:block}#rbar{position:fixed;top:66px;left:50%;transform:translateX(-50%);width:min(680px,calc(100vw - 908px));height:38px;border-radius:8px;background:#1c1612f2;border:1px solid #6b4f2a;overflow:hidden;z-index:26;display:none;box-shadow:0 6px 20px #0009}body.recmode #rbar.on{display:block}#rbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#8a5a24,var(--acc));transition:width .25s}#rbar span{position:absolute;left:14px;top:0;line-height:38px;font-size:13px;font-weight:700;color:var(--text);text-shadow:0 1px 2px #000a}.rcards{position:fixed;left:12px;right:404px;bottom:14px;z-index:24;display:none;grid-template-columns:repeat(3,1fr);gap:10px}.rcards .cd{background:#1c1612f2;border:1px solid #3a2c20;border-radius:10px;padding:10px 12px;cursor:pointer;box-shadow:0 6px 20px #0009}.rcards .cd:hover{border-color:#6b4f2a}.rcards .cd.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset,0 6px 20px #0009}.rcards .t{display:flex;justify-content:space-between;align-items:center;gap:6px}.rcards .t b{font-size:12.5px}.rcards .big{font-size:22px;font-weight:800;margin:4px 0}.rcards .big small{font-size:11px;color:var(--mute);font-weight:400}.rcards .mt{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:10.5px;color:var(--mute)}.rcards .mt b{display:block;color:var(--text);font-size:11.5px}#recL{left:12px;width:430px}#recR{width:430px!important}.lt{white-space:nowrap}#recR{right:12px;width:380px}
+.rpan h6{margin:0 0 8px;font-size:12px;color:var(--acc);font-weight:700}.rpan .hd{display:flex;align-items:center;margin-bottom:10px}.rpan .hd b{font-size:14px}.rpan .x{margin-left:auto;color:var(--mute);cursor:pointer}
+.rpan .ig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 8px}.rpan .ig label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mute)}
+.rpan .ig select{background:#100c09;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:6px 6px;font:inherit;width:100%;box-sizing:border-box}.rpan .ig select:focus{outline:1px solid var(--acc)}
+.rpan .bsel{display:flex;align-items:center;justify-content:space-between;background:#100c09;border:1px solid var(--line);border-radius:6px;color:var(--mute);padding:6px 8px;font:inherit;width:100%;cursor:pointer;text-align:left}.rpan .bsel.on{color:var(--text);border-color:#6b4f2a}.rpan .bsel i{font-style:normal;color:var(--mute)}
+#bpick{position:fixed;z-index:60;width:380px;max-height:460px;display:flex;flex-direction:column;background:#1c1612;border:1px solid #6b4f2a;border-radius:10px;box-shadow:0 10px 30px #000c;padding:10px 12px}
+#bpick .bh{display:flex;align-items:center;margin-bottom:8px}#bpick .bh b{font-size:13px}#bpick .x{margin-left:auto;color:var(--mute);cursor:pointer}
+#bpick .bm{display:flex;gap:6px;margin-bottom:8px}#bpick .bm span{padding:4px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--mute);font-size:12px}#bpick .bm span.on{background:#3a2a1a;color:var(--acc);border-color:#6b4f2a;font-weight:700}#bpick .bm .nn{margin-left:auto}
+#bpick .bl{overflow:auto;flex:1}#bpick .bs{color:var(--acc);font-size:11.5px;font-weight:700;margin:8px 0 4px}#bpick .bi{display:grid;grid-template-columns:90px 1fr auto;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:12px;color:#d8cfc4}#bpick .bi:hover{background:#241c16}#bpick .bi.on{background:#2a2018;outline:1px solid #6b4f2a}#bpick .bi span{color:var(--mute)}
+#bpick .bl::-webkit-scrollbar{width:8px}#bpick .bl::-webkit-scrollbar-thumb{background:#3a2c20;border-radius:4px}
+.rpan input{background:#100c09;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:6px 8px;font:inherit;width:100%;box-sizing:border-box}.rpan input:focus{outline:1px solid var(--acc)}
+.rpan .og{display:flex;flex-wrap:wrap;gap:6px 12px;margin:10px 0}.rpan .og>div{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute)}
+.rpan .sg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.rpan .sg span{padding:4px 9px;cursor:pointer;color:var(--mute);font-size:12px}.rpan .sg span+span{border-left:1px solid var(--line)}.rpan .sg span.on{background:#3a2a1a;color:var(--acc);font-weight:700}
+.rpan .go{display:flex;gap:8px;align-items:center;margin-bottom:12px}.rpan .go button{border-radius:7px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#100c09;color:var(--text)}.rpan .go button.p{background:var(--acc);color:#1a120b;border:0}.rpan .go button:disabled{opacity:.5;cursor:default}.rpan .go span{color:var(--mute);font-size:12px}
+.rpan .cd{border:1px solid #3a2c20;border-radius:9px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:#16110d}.rpan .cd:hover{border-color:#6b4f2a}.rpan .cd.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.rpan .cd .t{display:flex;justify-content:space-between;align-items:center}.rpan .cd .t b{font-size:13px}.lt{font-size:11px;padding:2px 8px;border-radius:10px;background:#1e3324;color:#7fd39a}.lt.warn{background:#3a3018;color:#e9c05a}.lt.bad{background:#3a1d18;color:#ef6b5b}
+.rpan .big{font-size:22px;font-weight:800;margin:4px 0}.rpan .big small{font-size:11px;color:var(--mute);font-weight:400}
+.rpan .mt{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:11px;color:var(--mute)}.rpan .mt b{display:block;color:var(--text);font-size:12px}.good{color:#7fd39a!important}.badc{color:#ef6b5b!important}
+.rpan details summary{cursor:pointer;color:var(--mute);font-size:12px;margin:6px 0}.rpan .xr{display:flex;justify-content:space-between;font-size:11.5px;padding:5px 4px;border-bottom:1px solid #2a221c;cursor:pointer;color:#d8cfc4}.rpan .xr:hover{background:#241c16}.rpan .xr.on{color:var(--acc)}
+.rpan .tl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.rpan .tl div{background:#16110d;border:1px solid #3a2c20;border-radius:8px;padding:7px 9px;font-size:11px;color:var(--mute)}.rpan .tl b{display:block;color:var(--text);font-size:14px;margin-top:2px}
+.rpan .ln{font-size:11.5px;color:var(--mute);line-height:1.55;margin:6px 0}.rpan .ln b{color:var(--text)}
+.rpan table{width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0 10px}.rpan th{color:var(--mute);font-weight:600;text-align:right;padding:4px;border-bottom:1px solid var(--line)}.rpan td{text-align:right;padding:4px;border-bottom:1px solid #2a221c}.rpan th:first-child,.rpan td:first-child{text-align:left}
+.rpan .act{display:flex;gap:8px;margin:10px 0}.rpan .act button{flex:1;border-radius:7px;padding:8px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#100c09;color:var(--text)}.rpan .act button.p{background:var(--acc);color:#1a120b;border:0}
+.rpan .rmsg{color:var(--mute);font-size:12px;margin:6px 0;line-height:1.45}
+.card .gnote{color:var(--mute);font-size:11px;margin:6px 0 8px}
+.gap{width:1px;height:20px;background:var(--line);margin:0 8px}.sp{flex:1}
+.pill{border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:#d8cfc4;cursor:pointer}.pill.acc{border-color:#6b4f2a;color:var(--acc)}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wrap{display:grid;grid-template-columns:220px 1fr;height:calc(100% - 52px - 28px)}
+nav{border-right:1px solid var(--line);background:var(--pane);overflow:auto;padding:10px 8px}
+nav h4{margin:12px 0 2px;padding:6px 8px;font-size:13px;color:#d8cfc4;font-weight:700;display:flex;align-items:center}
+nav h4 .bulk{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--acc);border:1px solid #6b4f2a;border-radius:6px;padding:2px 8px;cursor:pointer;background:#1c1612}nav h4 .bulk:hover{background:#2a2018}
+.it{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;color:#d8cfc4}
+.it:hover{background:#241c16}.it.sel{background:#2a2018;outline:1px solid #6b4f2a;color:#fff}
+.it .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it.hid .nm{opacity:.4}
+.it .tb{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;color:#5d5248;flex:none}.it .tb:hover{background:#2e251e;color:#d8cfc4}.it .tb.on{color:var(--acc)}
+.it .dot{margin-left:0!important;flex:none}
+.it.stg{margin-top:10px;font-weight:700;color:#ece4d9}.it.stg .sr{font-weight:400;font-size:11.5px;color:var(--mute);margin-right:4px}
+.it .dot{margin-left:auto;width:7px;height:7px;border-radius:50%}
+.stage{position:relative}
+#vp{position:absolute;inset:0}
+.vtools{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:#16110dea;border:1px solid var(--line);border-radius:10px;padding:3px;z-index:5}
+.vt{display:flex;align-items:center;gap:5px;white-space:nowrap;padding:5px 10px;border-radius:7px;color:#d8cfc4;cursor:pointer;font-size:12px}
+.vt:hover{background:#241c16}.vt.on{color:var(--acc);background:#2a2018}
+.vsep{width:1px;background:var(--line);margin:4px}
+.card{position:fixed;left:220px;top:100px;width:250px;background:#1c1612;border:1px solid #6b4f2a;border-left:0;border-radius:0 10px 10px 0;padding:12px 14px;z-index:20;display:none;box-shadow:8px 8px 24px #0008}
+.card::before{content:"";position:absolute;left:-1px;top:var(--ay,14px);width:3px;height:var(--ah,34px);background:var(--acc)}
+.it.sel{border-radius:7px 0 0 7px;margin-right:-9px;padding-right:17px;background:#1c1612!important;outline:none;border:1px solid #6b4f2a;border-right:0;position:relative;z-index:21}
+nav{overflow-x:hidden!important}
+.card .hd{display:flex;align-items:center;margin-bottom:8px}.card .hd b{font-size:14px}.card .x{margin-left:auto;color:var(--mute);cursor:pointer}
+.card .vd{display:flex;justify-content:space-between;padding:4px 0 8px;border-bottom:1px solid var(--line);margin-bottom:6px;color:var(--mute)}
+.card label{display:flex;justify-content:space-between;align-items:center;margin:6px 0;color:var(--mute)}
+.card input{width:96px;background:#100c09;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:5px 8px;text-align:right;font:inherit}
+.card input:focus{outline:1px solid var(--acc)}
+.card .more{margin-top:8px;width:100%;background:#100c09;border:1px solid var(--line);border-radius:7px;color:#d8cfc4;padding:6px;cursor:pointer;font:inherit}
+header h1{white-space:nowrap;flex-shrink:0}header .pill{white-space:nowrap;flex-shrink:0}.vwrap{min-width:0;flex:0 1 auto}.vchip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:flex;gap:2px;background:#281f18;padding:3px;border-radius:10px;margin-left:6px;flex-shrink:0}
+.tabs button{border:0;background:none;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;color:#a59078;white-space:nowrap;transition:background .2s,color .2s}.tabs button:hover{color:#f3eadb}
+.fwrap{position:relative;flex-shrink:0}.fmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:200px;background:#1f1813;border:1px solid rgba(205,165,110,.32);border-radius:10px;padding:6px;box-shadow:0 10px 30px #000c;display:flex;flex-direction:column;gap:2px}.fmenu[hidden]{display:none}.fmenu button{background:none;border:0;color:#dccdb6;font:inherit;font-size:13px;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer}.fmenu button:hover{background:#2b2119;color:#f3eadb}
+.tabs .tsep{width:1px;margin:6px 6px;background:rgba(205,165,110,.32)}
+.tabs button.on{background:#2b2119;color:#f3eadb;font-weight:600;box-shadow:inset 0 0 0 1px rgba(205,165,110,.32)}
+#site{display:none;position:fixed;left:0;right:0;top:52px;bottom:0;border:0;width:100%;height:calc(100% - 52px);background:#17130f;z-index:30}body.sitemode #site{display:block}body.sitemode #fps{display:none}
+footer{height:28px;display:flex;align-items:center;gap:20px;padding:0 16px;border-top:1px solid var(--line);background:#14100c;color:var(--mute);font-size:12.5px}
+footer b{color:var(--text)}
+.panel{position:absolute;top:58px;right:14px;width:236px;background:#16110df0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;z-index:6;display:none;font-size:12px}
+.panel h5{margin:2px 0 6px;font-size:12px;color:var(--acc);font-weight:700}
+.panel .r{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;margin:5px 0;color:var(--mute)}
+.panel input[type=number],.panel select{width:100%;background:#100c09;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:4px 7px;font:inherit}
+.panel input[type=range]{accent-color:var(--acc);width:100%;margin:0}
+.sw{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text)}.sw input{display:none}
+.sw i{width:30px;height:16px;border-radius:9px;background:#3a2f27;position:relative;transition:.15s}.sw i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#9d9083;transition:.15s}
+.sw input:checked+i{background:#6b4f2a}.sw input:checked+i::after{left:16px;background:var(--acc)}
+.panel input[type=range]:disabled{opacity:.35}
+.seg3{display:grid;grid-template-columns:1fr 1fr 1fr;background:#100c09;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg3 span{text-align:center;padding:4px 0;cursor:pointer;color:var(--mute)}.seg3 span.on{background:#2a2018;color:var(--acc)}
+.home{grid-column:1/-1;background:#100c09;border:1px solid #6b4f2a;border-radius:6px;color:var(--acc);padding:5px 0;cursor:pointer;font:inherit}.home:hover{background:#2a2018}
+.panel .sep{height:1px;background:var(--line);margin:8px 0}
+.panel .stat{color:var(--mute);font-size:11.5px;margin-top:6px;line-height:1.5}
+.slider{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:#16110dea;border:1px solid var(--line);border-radius:8px;padding:6px 12px;z-index:5;display:none;color:var(--mute)}
+.slider input{vertical-align:middle;accent-color:var(--acc)}
+</style></head><body>
+<header>
+  <h1>유성감속기 설계실 <span style="color:var(--acc)">V2</span></h1>
+  <nav class="tabs" id="tabs"><button data-tab="rec">추천 제원</button><button data-tab="design" class="on">설계</button><button data-tab="studio">부품 편집</button><button data-tab="items">전체 항목</button><button data-tab="map">설계 지도</button><button data-tab="report">리포트</button><i class="tsep"></i><button data-tab="db">설계 DB</button></nav>
+  <span class="sp"></span>
+  <div class="vwrap"><button class="vchip" id="vchip" type="button"></button><div class="vlist" id="vlist"></div></div><span class="fwrap"><span class="pill" id="fileBtn" role="button" tabindex="0" style="cursor:pointer">파일 ▾</span><div class="fmenu" id="fileMenu" hidden><button data-fdb="stage">기어 DB (단별)</button><button data-fdb="gear">기어 DB (개별)</button></div></span>
+</header>
+<div class="wrap">
+  <nav id="tree"></nav>
+  <div class="stage">
+    <div id="vp"></div>
+    <div class="vtools" id="vtools">
+      <span class="vt on" data-v="iso"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>등각</span>
+      <span class="vt" data-v="front"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></svg>정면</span>
+      <span class="vt" data-v="top"><svg viewBox="0 0 24 24"><path d="M4 9l8-5 8 5-8 5z"/></svg>윗면</span>
+      <span class="vt" data-v="side"><svg viewBox="0 0 24 24"><path d="M8 4l8 4v12l-8-4z"/></svg>옆면</span>
+      <span class="vsep"></span>
+      <span class="vt" data-t="edge"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/></svg>모서리</span>
+    <span class="vsep"></span>
+      <span class="vt" data-t="set"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>설정</span>
+    </div>
+    <div class="panel" id="setP">
+      <h5>조립 보기</h5>
+      <div class="r">분해<input type="range" id="pExp" min="0" max="100" value="0"></div>
+      <div class="r">단면<label class="sw"><input type="checkbox" id="pSecOn"><i></i><span id="pSecV">꺼짐</span></label></div>
+      <div class="r">자르는 각도<input type="range" id="pSec" min="0" max="180" step="1" value="0" disabled></div>
+      <div class="r" id="pGapL">단간 간격 mm<input type="number" id="pGap" step="0.1" min="0"></div>
+      <div class="sep"></div>
+      <h5>구동</h5>
+      <div class="r">회전<div class="seg3" id="pDir"><span data-d="1">정회전</span><span data-d="0">정지</span><span data-d="-1">역회전</span></div></div>
+      <div class="r"> <button class="home" id="pHome" type="button">원점 복귀 후 정지</button></div>
+      <div class="stat" id="pHomeInfo"></div>
+      <div class="r">입력 rpm<input type="number" id="pRpm" min="0" step="any"></div>
+      <div class="r" style="grid-template-columns:1fr"><input type="range" id="pRpmS" min="0" max="6000"></div>
+      <div class="r">재생 배속<select id="pSlow"><option value="1">1× 실속도</option><option value="0.2">0.2×</option><option value="0.05">0.05×</option><option value="0.02">0.02×</option><option value="0.005">0.005×</option></select></div>
+      <div class="r">프레임 제한<select id="pCap"><option value="0">최대</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></div>
+      <div class="stat"><span id="pSpd"></span><br><span id="pFps"></span></div>
+    </div>
+    
+    <div class="card" id="card"></div>
+    <iframe id="site" title="사이트 화면"></iframe>
+    <div class="rpan" id="recL"></div><div class="rpan" id="recR"></div><div class="rcards" id="recC"></div><div id="rbar"><i></i><span></span></div>
+  </div>
+</div>
+<div class="sdb" id="sdb"><div class="box">
+  <div class="hd"><b id="sdbT">기어 DB</b><span class="x" id="sdbX">✕</span></div>
+  <div class="flt">
+    <label>단 감속비 <input type="number" id="fI" step="any" style="width:80px"></label>
+    <label>범위 <select id="fTol"><option value="0">정확히</option><option value="0.05" selected>±5 %</option><option value="0.2">±20 %</option><option value="9">전체</option></select></label>
+    <label>모듈 <select id="fM"></select></label>
+    <label>비틀림각 <select id="fB"></select></label>
+    <label>유성 수 <select id="fN"></select></label>
+    <label>전위 <select id="fS"><option value="all">전체</option><option value="0">무전위만</option><option value="1">전위만</option></select></label>
+  </div>
+  <div class="note" id="sdbNote"></div>
+  <div class="tb"><table><thead><tr><th>단 감속비</th><th>모듈</th><th>β</th><th>유성</th><th class="l">잇수 S / P / R</th><th class="l">전위 S / P / R</th><th>치폭</th><th>링 외경</th><th>허용 정격 N·m</th></tr></thead><tbody id="sdbB"></tbody></table></div>
+</div></div>
+<footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
+<script src="vendor/three/three.min.js"></script>
+<script src="carrier-geometry.js"></script><script src="bearings.js"></script><script src="engine.js"></script>
+<script>document.write('<script src="viewer3d-v2.js?v=' + Date.now() + '"><\/script><script src="design-v2.js?v=' + Date.now() + '"><\/script>')</script><script src="checks.js"></script><script src="stage-db.js"></script>
+<script>
+(() => {
+  const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
+  const fill = (dst, src) => { for (const k in src) { if (dst[k] === undefined || dst[k] === null && src[k] !== null && typeof src[k] === 'object') dst[k] = JSON.parse(JSON.stringify(src[k])); else if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') fill(dst[k], src[k]); } return dst; };
+  const load0 = d => { d = JSON.parse(JSON.stringify(d)); d.schema = 'pgd/1'; d.config.floatingSun = false; d = fill(E.migrateDuty(d), E.defaultDesign()); E.syncSharedRing(d); C.migrateNeedles && C.migrateNeedles(d); return d; };
+  let spinOn = true;
+  let D = window.__DESIGN ? load0(window.__DESIGN) : E.defaultDesign(), R, V, sel = null, edges = false, hidden = new Set(), ghost = new Set();
+  const GH = '<svg viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" opacity=".55"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const sfOf = id => { const m = /^(sun|planet|ring)(\d)?$/.exec(id); if (!m || !R?.rated?.rows) return null; const st = +(m[2] || 1), part = { sun: 0, planet: 1, ring: 2 }[m[1]];
+    const rows = R.rated.rows.filter(r => r.stage === st && r.part === part); if (!rows.length) return null;
+    return { SH: Math.min(...rows.map(r => r.SH)), SF: Math.min(...rows.map(r => r.SF)) }; };
+  const level = id => { const s = sfOf(id); if (!s) return 'ok'; const k = Math.min(s.SH / (D.req.SH || 1), s.SF / (D.req.SF || 1.4)); return k < 1 ? 'bad' : k < 1.1 ? 'warn' : 'ok'; };
+  const stageLv = i => { const ids = ['sun', 'planet'].map(k => k + (i + 1)).concat(i === 0 || !(D.config.sharedRing) ? ['ring' + (D.config.sharedRing ? '' : i + 1)] : []); const lv = ids.map(level); return lv.includes('bad') ? 'bad' : lv.includes('warn') ? 'warn' : 'ok'; };
+  let lastErrMsg = '';
+  // 전문가 모드 버튼 → 사이트 간이 모드로 (같은 주소의 사이트 화면, 전문가 모드 OFF로 저장)
+  (document.getElementById('modeBtn') || {}).onclick = () => { try { localStorage.setItem('pgd-expert-v1', '0'); } catch (_) { } location.href = 'simple-mode.html?r=' + Date.now(); };
+  function calc() { C.ensure(D); C.applyNeedles(D); R = E.analyze(D); if (R.errors && R.errors.length) lastErrMsg = R.errors[0]; }
+  function mount() {
+    const view = V?.getView?.(); V?.dispose?.(); $('#vp').innerHTML = '';
+    V = PGD3D.mount($("#vp"), { R, D, mode: "full", onPick: id => pickPart(id), onFrameRate: f => { window.__fps = f; const e = document.getElementById('fps'); if (e) { e.textContent = f + ' fps'; e.style.color = f < 40 ? '#ef6b5b' : f < 55 ? '#e9c05a' : '#6fcf8f'; } } }); window.__V = V; V.state.playing = spinOn;
+    if (view) V.snapView(view);
+    hidden.forEach(id => V.setVisible(id, false)); V.partIds().forEach(id => V.setOpacity(id, ghost.has(id) ? .22 : 1, false));   // 투명도 기본 OFF: 링기어·캐리어 기본 반투명 해제 if (edges) setEdges(true); if (sel) V.select(sel, false);
+    const lab = $('#vp .v3-labels'); if (lab) lab.style.display = 'none';
+    [...$('#vp').children].forEach(c => { if (c.tagName !== 'CANVAS' && !c.classList.contains('v3-bom')) { if (/상면|기본 시점/.test(c.innerText || '')) c.style.display = 'none'; } });
+    $('#vp').querySelectorAll('button').forEach(b => { if (/^(상면|하면|기본 시점|분해|단면|회전 재생|회전 정지|BOM)$/.test(b.innerText.trim())) b.parentElement.style.display = 'none'; });
+    tree(); foot();
+  }
+  const names = () => Object.fromEntries(PGD3D.partsList(R, D).map(p => [p.id, p.name.replace(/\s*\(.*\)\s*$/, '')]));
+  function tree() {
+    const N = names(), ids = Object.keys(N), grp = { '1단': [], '2단': [], '공용 · 출력': [] };
+    ids.forEach(id => (/1$/.test(id) && !/^ring/.test(id) ? grp['1단'] : /2$/.test(id) && !/^ring/.test(id) ? grp['2단'] : grp['공용 · 출력']).push(id));
+    $('#tree').innerHTML = Object.entries(grp).filter(([, a]) => a.length).map(([g, a]) => (/^\d단$/.test(g) ? `<div class="it stg${sel === 'stage' + (parseInt(g) - 1) ? ' sel' : ''}" data-id="stage${parseInt(g) - 1}"><span class="nm">${g}</span><span class="sr">i ${(R.ctx.stages[parseInt(g) - 1]?.geo?.ratio || 0).toFixed(3)}</span>${stageLv(parseInt(g) - 1) !== 'ok' ? `<i class="dot" style="background:var(--${stageLv(parseInt(g) - 1)})"></i>` : ''}</div>` : `<h4>${g}</h4>`) + a.map(id => { const lv = level(id);
+      return `<div class="it${sel === id ? ' sel' : ''}${hidden.has(id) ? ' hid' : ''}" data-id="${id}"><span class="nm">${N[id]}</span>${lv !== 'ok' ? `<i class="dot" style="background:var(--${lv})"></i>` : '<i class="dot" style="background:transparent"></i>'}<span class="tb${hidden.has(id) ? '' : ' on'}" data-eye="${id}" title="표시 / 숨기기">${EYE}</span><span class="tb${ghost.has(id) ? ' on' : ''}" data-gh="${id}" title="투명도 켜기 / 끄기">${GH}</span></div>`; }).join('')).join('');
+    $('#tree').querySelectorAll('[data-eye]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const id = e.dataset.eye; hidden.has(id) ? hidden.delete(id) : hidden.add(id); V.setVisible(id, !hidden.has(id)); tree(); });
+    $('#tree').querySelectorAll('[data-gh]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const id = e.dataset.gh; ghost.has(id) ? ghost.delete(id) : ghost.add(id); V.setOpacity(id, ghost.has(id) ? .22 : 1, false); capVis(id); tree(); });
+    $('#tree').querySelectorAll('.it').forEach(e => e.onclick = () => pickPart(e.dataset.id, true));
+  }
+  // 단 편집 패널 (기존 '기어 제원' 창과 같은 구성): 링 공유·총 감속비 / 잇수·비틀림각·모듈·치폭·유성 수 / 배치 가능 개수 / 단 감속비 / 썬·유성·링 제원표 + 기어 DB에서 불러오기
+  const stageMsg = {}; let autoNote = '';
+  // 성립하지 않을 때 짧은 안내: 원인 1줄 + 고칠 후보(등간격 조립이 되는 썬 잇수, 링 공유면 유성 잇수 = (R − S)/2)
+  function hintFor(i, errs) {
+    const st = D.stages[i], n = +st.n, shared = D.config.sharedRing && D.config.stages > 1;
+    const zr = shared ? (R.ctx?.stages?.[0]?.geo?.parts?.[2]?.z || D.stages[0].s + 2 * D.stages[0].p) : (st.r || st.s + 2 * st.p);
+    const e = String(errs[0]).replace(/\s*·.*$/, '');
+    const cand = []; for (let d = 1; d < 12 && cand.length < 3; d++) for (const z of [st.s - d, st.s + d]) if (z >= 12 && (z + zr) % n === 0 && (!shared || i === 0 || (zr - z) % 2 === 0) && !cand.includes(z)) cand.push(z);
+    const why = (zr + st.s) % n ? `유성 ${n}개 등간격 불가` : (shared && i > 0 && (zr - st.s) % 2 ? `링−썬 홀수` : e);
+    const tip = cand.length ? `썬 ${cand.sort((a, b) => a - b).join(' · ')} 가능` : '';
+    return `<b>성립하지 않음</b> · ${why}${tip ? `<br>${tip}` : ''}`;
+  }
+  function stageCard(i) {
+    const c = $('#card'), st = D.stages[i], g = R.ctx.stages[i]?.geo, two = (D.config.stages || 1) > 1, shared = !!(D.config.sharedRing && two), lockS = shared && i === 1;
+    const rows = R.rated?.rows?.filter(r => r.stage === i + 1) || [], SH = rows.length ? Math.min(...rows.map(r => r.SH)) : NaN, SF = rows.length ? Math.min(...rows.map(r => r.SF)) : NaN, lv = stageLv(i);
+    const f3 = v => Number.isFinite(v) ? v.toFixed(3) : '—';
+    const inp = (label, k, opt = {}) => `<label class="sf">${label}<input data-p="stages.${i}.${k}" type="number" step="any" value="${st[k] ?? ''}" ${opt.ph ? `placeholder="${opt.ph}"` : ''} ${opt.lock ? 'disabled' : ''}>${opt.note ? `<small>${opt.note}</small>` : ''}</label>`;
+    // 배치 가능 유성 수: 등간격 조립 (S+R)/n 정수 + 인접 유성 이끝 간섭 없음
+    const zr = g ? g.parts[2].z : st.s + 2 * st.p, a = g ? g.meshes[0].center : 0, dap = g ? g.parts[1].da : 0;
+    const nOK = n => (st.s + zr) % n === 0 && 2 * a * Math.sin(Math.PI / n) - dap > 0.5 * st.m;
+    const lead = p => !(+st.beta) ? '∞' : (Math.PI * p.d / Math.tan(st.beta * Math.PI / 180)).toFixed(1);
+    c.classList.add('wide');
+    c.innerHTML = `<div class="hd"><b>${i + 1}단 기어 제원</b><span class="x" id="cx">✕</span></div>
+      <div class="sbx">${two ? `<label class="chk"><input type="checkbox" id="cShare" ${shared ? 'checked' : ''}> 1·2단 링기어 공유</label>` : ''}<span>총 감속비 <b>${R.ratio.toFixed(3)} : 1</b></span></div>
+      <div class="sgrid">
+        ${inp('썬 잇수', 's')}${inp('유성 잇수', 'p')}${inp(lockS ? '링 잇수 (공유)' : '링 잇수 (빈칸 = 자동)', 'r', { ph: zr, lock: lockS })}
+        ${inp('비틀림각 (°)', 'beta', { lock: lockS, note: lockS ? '공용 링 · 1단 값과 연동' : '' })}${inp('치직각 모듈 (mm)', 'm', { lock: lockS, note: lockS ? '공용 링 · 1단 값과 연동' : '' })}${inp('유성 치폭 (mm)', 'b')}
+        ${inp('유성 개수', 'n')}${inp('정밀도 등급', 'grade')}<div title="3D는 마지막으로 성립한 상태를 유지" class="smsg${/성립하지/.test(stageMsg[i] || '') ? ' on' : ''}" id="cMsg">${stageMsg[i] || ''}</div>
+      </div>
+      <div class="nrow">배치 가능 개수 (2~8개) · ${[2, 3, 4, 5, 6, 7, 8].filter(nOK).map(n => `<span class="nchip${n === +st.n ? ' on' : ''}" data-n="${n}">${n}</span>`).join('') || '<span style="color:var(--bad)">없음</span>'}</div>
+      <div class="srat">단 감속비 <b>${g ? g.ratio.toFixed(3) : '—'} : 1</b><span>치면 / 치근 최저 <b style="color:var(--${lv === 'ok' ? 'ok' : lv})">${Number.isFinite(SH) ? SH.toFixed(2) : '—'} / ${Number.isFinite(SF) ? SF.toFixed(2) : '—'}</b></span></div>
+      ${g ? `<table class="gtb"><tr><th class="l">기어</th><th>잇수</th><th>PCD</th><th>이끝원경</th><th>이뿌리원경</th><th>리드</th></tr>
+        ${g.parts.slice(0, 3).map((p, k) => `<tr><td class="l">${['썬', '유성', '링'][k]}</td><td>${p.z}</td><td>${f3(p.d)}</td><td>${f3(p.da)}</td><td>${f3(p.df)}</td><td>${lead(p)}</td></tr>`).join('')}</table>
+        <div class="gnote">직경 mm · 리드 mm/rev · 유성핀 배치 PCD Ø${f3(2 * a)} mm</div>` : ''}
+      <button class="more" id="cDB">${i + 1}단 기어 DB에서 불러오기</button>`;
+    c.style.display = 'block'; placeCard(c);
+    $('#cx').onclick = () => pickPart(null);
+    $('#cDB').onclick = () => openStageDB(i);
+    const apply = (mut) => { const good = R; mut(); calc();
+      if (R.errors && R.errors.length) { stageMsg[i] = hintFor(i, R.errors); R = good; pickPart(sel); return; }   // 편집은 유지, 3D·판정은 마지막 성립 상태
+      stageMsg[i] = autoNote; autoNote = ''; try { mount(); pickPart(sel); } catch (e) { stageMsg[i] = '3D 갱신 오류: ' + e.message; pickPart(sel); } };
+    c.querySelectorAll('.nchip').forEach(x => x.onclick = () => apply(() => { st.n = +x.dataset.n; }));
+    const sh = $('#cShare'); if (sh) sh.onchange = () => apply(() => { D.config.sharedRing = sh.checked; });
+    c.querySelectorAll('input[data-p]').forEach(el => el.onchange = () => apply(() => {
+      const ks = el.dataset.p.split('.'), last = ks.pop(), o = ks.reduce((q, k) => q[k], D), oldB = st.b, v = el.value === '' ? null : +el.value; o[last] = v;
+      if (['s', 'p'].includes(last)) { st.r = null; st.autoRingShift = true; }          // 잇수를 바꾸면 링 잇수·링 전위 자동
+      if (last === 'r') st.autoRingShift = true;
+      const shr = D.config.sharedRing && D.config.stages > 1 && i > 0;                // 링 공유 2단: 썬을 바꾸면 유성 잇수 맞춤 + 유성 전위 자동
+      if (shr && ['s', 'p'].includes(last)) { const s0 = D.stages[0], zr = s0.r || s0.s + 2 * s0.p; if (last === 's') { st.p = Math.floor((zr - st.s) / 2); autoNote = `<span>적용됨 · 유성 잇수 ${st.p}로 맞춤</span>`; } st.autoPlanetShift = true; }
+      if (last === 'b' && st.carrier) { const gap = st.carrier.groove != null ? Math.max(.2, st.carrier.groove - oldB) : .6; if (st.carrier.groove != null) st.carrier.groove = +(v + gap).toFixed(3); if (st.carrier.width != null) st.carrier.width = null; }
+    }));
+  }
+  function placeCard(c) {
+    const row = document.querySelector(`.it[data-id="${sel}"]`), nav = document.querySelector('#tree').getBoundingClientRect();
+    if (row) { const rr = row.getBoundingClientRect(), h = c.offsetHeight, top = Math.max(60, Math.min(rr.top, window.innerHeight - 40 - h));
+      c.style.left = nav.right + 'px'; c.style.top = top + 'px'; c.style.setProperty('--ay', (rr.top - top) + 'px'); c.style.setProperty('--ah', rr.height + 'px'); row.scrollIntoView({ block: 'nearest' }); }
+  }
+  function pickPart(id, focus) {
+    sel = id || null; V.select(/^stage/.test(sel || '') ? null : sel, false); tree(); const c = $('#card');
+    if (!sel) { c.style.display = 'none'; return; }
+    c.classList.remove('wide');
+    if (/^stage\d$/.test(sel)) { stageCard(+sel.slice(5)); return; }
+    const N = names(), sch = PGD3D.partSchema(R, D, sel).filter(f => f.engine && f.path && !f.readonly && !f.options).slice(0, 4), s = sfOf(sel);
+    c.innerHTML = `<div class="hd"><b>${N[sel] || sel}</b><span class="x" id="cx">✕</span></div>
+      ${s ? `<div class="vd"><span>치면 / 치근 안전율</span><b style="color:var(--${level(sel) === 'ok' ? 'ok' : level(sel)})">${s.SH.toFixed(2)} / ${s.SF.toFixed(2)}</b></div>` : ''}
+      ${sch.map(f => `<label>${f.label.replace(/\s*\(.*\)/, '')}<input data-p="${f.path}" type="number" step="any" value="${f.value ?? ''}" placeholder="${f.auto != null ? (+f.auto).toFixed(2) : '자동'}" ${f.lock ? 'disabled' : ''}></label>`).join('')}
+      <button class="more">자세히</button>`;
+    c.style.display = 'block';
+    const row = document.querySelector(`.it[data-id="${sel}"]`), nav = document.querySelector('#tree').getBoundingClientRect();
+    if (row) { const rr = row.getBoundingClientRect(), h = c.offsetHeight, top = Math.max(60, Math.min(rr.top, window.innerHeight - 40 - h));
+      c.style.left = nav.right + 'px'; c.style.top = top + 'px'; c.style.setProperty('--ay', (rr.top - top) + 'px'); c.style.setProperty('--ah', rr.height + 'px'); row.scrollIntoView({ block: 'nearest' }); }
+    $('#cx').onclick = () => pickPart(null);
+    c.querySelector('.more').onclick = () => tabGo('studio', sel);
+    c.querySelectorAll('input[data-p]').forEach(inp => inp.onchange = () => { const ks = inp.dataset.p.split('.'), last = ks.pop(); const o = ks.reduce((a, k) => a[k], D); const v = inp.value === '' ? null : +inp.value; o[last] = v;
+      try { calc(); mount(); pickPart(sel); } catch (e) { alert('계산 오류: ' + e.message); } });
+  }
+  function foot() {
+    // 기존 사이트 판정 칩과 같은 항목: 감속비 · 허용/요구 정격 · 피크 · 비상 · 출력 베어링 정격/비상 fs · 미달 개수
+    const miss = x => x.na || typeof x.ok !== 'boolean' || Number.isNaN(x.value), list = R.verdict || [];
+    const failed = list.filter(x => !miss(x) && !x.ok), na = list.filter(miss), ok = !failed.length && !na.length;
+    const ob = D.outBearing || {}, ext = Array.isArray(D.req.ext) ? D.req.ext : D.req.ext ? [D.req.ext] : [];
+    let fs = NaN, fsE = R.outBearing && R.outBearing.s0emerg;
+    if (ob.C0 > 0 && ob.dp > 0 && ext.length) { const p0 = Math.max(...ext.map(e => (e.Fr || 0) + 2000 * (e.M || 0) / ob.dp + 0.44 * (e.Fa || 0))); if (p0 > 0) { fs = ob.C0 / p0; if (!Number.isFinite(fsE)) fsE = fs / Math.max(1, D.req.Temerg / D.req.Trated || 3); } }
+    const ft = v => Number.isFinite(v) ? (v > 99 ? '>99' : v.toFixed(1)) : '무부하', f1 = v => Number.isFinite(+v) ? (+v).toFixed(1) : '—';
+    const fv = v => typeof v !== 'number' || !Number.isFinite(v) ? (v ?? '—') : Math.abs(v) >= 1e6 ? '>1,000,000' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('ko-KR') : (+v.toFixed(2)).toString();
+    const cap = Number.isFinite(R.reducerCap) ? R.reducerCap : R.capacityLife;
+    const st = [failed.length && failed.length + '개 미달', na.length && na.length + '개 계산 불가'].filter(Boolean).join(' · ') || '계산 항목 충족';
+    $('#vchip').innerHTML = `<span><span class="k">감속비</span> <b>${R.ratio.toFixed(2)} : 1</b></span><span class="sep"></span><span><span class="k">허용</span> <b style="color:${cap >= D.req.Trated ? 'var(--text)' : 'var(--bad)'}">${f1(cap)}</b> <span class="k">/ 요구</span> <b>${f1(D.req.Trated)} N·m</b> <span class="k">· 피크</span> ${f1(D.req.Tpeak)} <span class="k">· 비상</span> ${f1(D.req.Temerg)} <span class="k">· 정격 fs</span> ${ft(fs)} <span class="k">· 비상 fs</span> ${ft(fsE)}</span><span class="vb ${ok ? 'ok' : 'bad'}">${st}</span><span class="k">▾</span>`;
+    $('#vlist').innerHTML = [...failed, ...na, ...list.filter(x => !miss(x) && x.ok)].map(x => `<div class="vr ${miss(x) ? '' : x.ok ? 'ok' : 'bad'}"><span>${x.k}</span><b>${fv(x.value)}${x.target != null ? ' <span style="color:var(--mute);font-weight:400">/ ' + fv(x.target) + '</span>' : ''} <span style="color:var(--mute);font-weight:400">${x.unit || ''}</span></b></div>`).join('') || '<div class="vr">판정 항목 없음</div>';
+    $('#foot').innerHTML = `<span class="sp" style="flex:1"></span><span>드래그 회전 · 휠 확대 · 부품 클릭 = 선택</span>`;
+  }
+  document.addEventListener('click', e => { const l = $('#vlist'); if (!l) return; if (e.target.closest('#vchip')) l.classList.toggle('open'); else if (!e.target.closest('#vlist')) l.classList.remove('open'); });
+  // 투명 부품은 단면 해칭을 숨김(뒤 부품이 보이도록)
+  function capVis(id) { V.partObjects(id).forEach(o => o.traverse(c => { if (c.isMesh && c.renderOrder === 1 && c !== o) c.visible = !ghost.has(id); })); V.kick && V.kick(); }
+  function setEdges(on) {
+    const root = V.rootObj(), TH = window.THREE;
+    root.traverse(o => { if (o.userData.__edge) o.visible = on; });
+    V.kick && V.kick();
+    if (on) root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.__edgeDone && o.geometry) { o.userData.__edgeDone = true; const l = new TH.LineSegments(new TH.EdgesGeometry(o.geometry, 28), new TH.LineBasicMaterial({ color: 0x1a120b, transparent: true, opacity: .55 })); l.userData.__edge = true; o.add(l); } });
+  }
+  const VIEWS = { iso: null, front: [0, 0], top: [0, 1.45], side: [Math.PI / 2, 0] };
+  $('#vtools').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { $('#vtools').querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); const v = VIEWS[b.dataset.v]; v ? V.setAngles(v[0], v[1]) : V.resetView(); });
+  $('#vtools').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on);
+    if (b.dataset.t === 'set') { P('setP').style.display = on ? 'block' : 'none'; if (on) syncPanel(); return; }
+    if (b.dataset.t === 'clip') V.setSection(on); if (b.dataset.t === 'edge') { edges = on; setEdges(on); }
+  });
+
+  // ---- 표시·구동 설정 패널 (기존 사이트 '조립 보기 · 구동 설정'과 같은 항목)
+  const P = id => document.getElementById(id);
+  const spdTxt = () => { const out = (+D.anim.rpm || 0) / R.ratio; P('pSpd').textContent = `출력 ${out.toFixed(1)} rpm · 화면 입력 ${(D.anim.rpm * D.anim.slow).toFixed(2)} rpm`; };
+  const syncPanel = () => { D.anim = D.anim || { rpm: 3000, slow: .02 }; P('pRpm').value = D.anim.rpm; P('pRpmS').max = Math.max(6000, D.anim.rpm); P('pRpmS').value = D.anim.rpm; P('pSlow').value = String(+D.anim.slow);
+    P('pCap').value = String((D.view && D.view.frameCap) || 0); P('pSecOn').checked = !!V.state.section; P('pSec').disabled = !V.state.section; P('pSec').value = V.state.secAngle || 0; secLabel(); P('pGapL').style.display = (D.config.stages || 1) > 1 ? '' : 'none'; P('pGap').value = (D.geom && D.geom.stageGap) ?? .6; spdTxt(); dirSync(); };
+  P('pExp').oninput = e => V.setExplode(e.target.value / 100);
+  // 단면: 켜기/끄기는 스위치(무거운 작업은 이때 한 번), 각도 슬라이더는 평면만 돌림 → 끌 때 끊기지 않음. 휠로 5°씩
+  const secLabel = () => { P('pSecV').textContent = V.state.section ? `켜짐 · ${P('pSec').value}°` : '꺼짐'; };
+  P('pSecOn').onchange = e => { const on = e.target.checked; V.setSection(on, +P('pSec').value); ghost.forEach(capVis); P('pSec').disabled = !on; secLabel(); };
+  P('pSec').oninput = e => { V.setSectionAngle(+e.target.value); secLabel(); };
+  P('pSec').addEventListener('wheel', e => { if (P('pSec').disabled) return; e.preventDefault(); const v = Math.max(0, Math.min(180, +P('pSec').value + (e.deltaY < 0 ? 5 : -5))); P('pSec').value = v; V.setSectionAngle(v); secLabel(); }, { passive: false });
+  P('pGap').onchange = e => { D.geom = D.geom || {}; D.geom.stageGap = Math.max(0, +e.target.value || 0); calc(); mount(); };
+  P('pRpm').onchange = e => { D.anim.rpm = Math.max(0, +e.target.value || 0); syncPanel(); };
+  P('pRpmS').oninput = e => { D.anim.rpm = +e.target.value; P('pRpm').value = D.anim.rpm; spdTxt(); };
+  P('pSlow').onchange = e => { D.anim.slow = +e.target.value; spdTxt(); };
+  P('pCap').onchange = e => { V.setFrameCap(+e.target.value); };
+  // ---- 단별 일괄 편집: 1단 사전계산 기어 DB에서 그 단의 기어 조합을 골라 적용
+  let sdbStage = 0;
+  const DBX = () => window.PGDStageDB, col = () => Object.fromEntries(DBX().cols.map((k, i) => [k, i]));
+  function openStageDB(i) {
+    if (!DBX()) { alert('기어 DB를 불러오지 못했습니다'); return; }
+    sdbStage = i; const st = D.stages[i], c = col(), rows = DBX().rows;
+    const ratio = (R.ctx.stages[i] && R.ctx.stages[i].geo && R.ctx.stages[i].geo.ratio) || 1;
+    $('#sdbT').textContent = `${i + 1}단 기어 DB에서 불러오기`;
+    $('#fI').value = +ratio.toFixed(4);
+    const opts = (k, cur) => ['<option value="all">전체</option>', ...[...new Set(rows.map(r => r[c[k]]))].sort((a, b) => a - b).map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v}${k === 'beta' ? '°' : k === 'n' ? '개' : ''}</option>`)].join('');
+    $('#fM').innerHTML = opts('m', +st.m); $('#fB').innerHTML = opts('beta', +st.beta || 0); $('#fN').innerHTML = opts('n', +st.n);
+    ['fI', 'fTol', 'fM', 'fB', 'fN', 'fS'].forEach(id => P(id).onchange = sdbRender);
+    $('#sdb').classList.add('open'); sdbRender();
+  }
+  function sdbRender() {
+    const c = col(), rows = DBX().rows, i = sdbStage, shared = D.config.sharedRing && D.config.stages > 1;
+    const other = shared ? R.ctx.stages[1 - i].geo : null, ringZ = other ? other.parts[2].z : null, om = shared ? D.stages[1 - i].m : null, ob = shared ? (+D.stages[1 - i].beta || 0) : null;
+    const want = +$('#fI').value, tol = +$('#fTol').value, fm = $('#fM').value, fb = $('#fB').value, fn = $('#fN').value, fs = $('#fS').value;
+    const st = D.stages[i];
+    let list = rows.filter(r => (tol >= 9 || !(want > 0) || Math.abs(r[c.i] / want - 1) <= (tol || 1e-4)) && (fm === 'all' || r[c.m] === +fm) && (fb === 'all' || r[c.beta] === +fb) && (fn === 'all' || r[c.n] === +fn)
+      && (fs === 'all' || r[c.shift] === +fs) && (!shared || (r[c.zr] === ringZ && r[c.m] === om && r[c.beta] === ob)));
+    list.sort((a, b) => b[c.Trated] - a[c.Trated]);
+    const total = list.length; list = list.slice(0, 300);
+    $('#sdbNote').innerHTML = `조건에 맞는 조합 <b>${total.toLocaleString()}</b>개${total > 300 ? ' (허용 정격 상위 300개 표시)' : ''} · 행을 누르면 ${i + 1}단에 적용합니다.` + (shared ? ` <span style="color:var(--warn)">링기어 공유: 링 잇수 ${ringZ} · m${om} · β${ob}°로 고정</span>` : '') + ' <span style="color:var(--mute)">허용 정격은 DB 기준 조건(6급·KA 1.25·20,000 h·치폭 10m)의 1단 단독 값 — 적용 뒤 실제 설계 조건으로 다시 계산</span>';
+    const isCur = r => r[c.zs] === st.s && r[c.zp] === st.p && r[c.n] === st.n && r[c.m] === st.m;
+    $('#sdbB').innerHTML = list.map((r, k) => `<tr data-k="${k}" class="${isCur(r) ? 'cur' : ''}"><td>${(+r[c.i]).toFixed(3)}</td><td>${r[c.m]}</td><td>${r[c.beta]}°</td><td>${r[c.n]}</td><td class="l">${r[c.zs]} / ${r[c.zp]} / ${r[c.zr]}</td><td class="l">${r[c.shift] ? `${(+r[c.xs]).toFixed(3)} / ${(+r[c.xp]).toFixed(3)} / ${(+r[c.xr]).toFixed(3)}` : '무전위'}</td><td>${r[c.b]}</td><td>${(+r[c.OD]).toFixed(1)}</td><td>${(+r[c.Trated]).toFixed(2)}</td></tr>`).join('') || '<tr><td colspan="9" class="l">조건에 맞는 조합이 없습니다. 범위를 넓혀 보세요.</td></tr>';
+    $('#sdbB').querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => applyStageRow(list[+tr.dataset.k]));
+  }
+  function applyStageRow(r) {
+    const c = col(), st = D.stages[sdbStage];
+    const good = R, snap = JSON.stringify(D);
+    Object.assign(st, { s: r[c.zs], p: r[c.zp], r: r[c.zr], n: r[c.n], m: r[c.m], beta: r[c.beta], xs: r[c.xs], xp: r[c.xp], xr: r[c.xr], autoRingShift: false });
+    const note = sdbStage === 0 ? refitStage2() : '';   // 링 공유: 1단 링이 바뀌면 2단 잇수를 새 링에 맞춤
+    calc();
+    if (R.errors && R.errors.length) {                  // 적용 불가 → 창 없이 DB 창 안에 이유 표시, 설계·3D는 그대로
+      const old = JSON.parse(snap); Object.keys(D).forEach(k => delete D[k]); Object.assign(D, old); R = good;
+      $('#sdbNote').innerHTML = `<span style="color:var(--bad)">이 조합은 적용할 수 없습니다 — ${esc(String(lastErr(old)))}</span>`; return; }
+    stageMsg[sdbStage] = note ? `<span>적용됨 · ${note}</span>` : '';
+    try { mount(); $('#sdb').classList.remove('open'); if (sel) pickPart(sel); } catch (e) { $('#sdbNote').innerHTML = `<span style="color:var(--bad)">3D 갱신 오류: ${esc(e.message)}</span>`; }
+  }
+  const esc = t => t.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  const lastErr = () => lastErrMsg;
+  // 링 공유 2단 재맞춤: 2단 썬은 가능하면 유지, 안 되면 가장 가까운 조립 가능 잇수(링−썬 짝수 · 등간격). 유성 = (링−썬)/2, 유성 전위 자동
+  function refitStage2() {
+    if (!(D.config.sharedRing && D.config.stages > 1)) return '';
+    const s0 = D.stages[0], zr = s0.r || s0.s + 2 * s0.p, b = D.stages[1], n = +b.n;
+    const ok = z => z >= 12 && (zr - z) % 2 === 0 && (zr + z) % n === 0 && (zr - z) / 2 >= 12;
+    let z = b.s; if (!ok(z)) for (let d = 1; d < 60; d++) { if (ok(b.s - d)) { z = b.s - d; break; } if (ok(b.s + d)) { z = b.s + d; break; } }
+    const p = (zr - z) / 2, changed = z !== b.s || p !== b.p;
+    Object.assign(b, { s: z, p, r: null, autoRingShift: true, autoPlanetShift: true });
+    return changed ? `2단 썬 ${z} · 유성 ${p}로 맞춤 (링 ${zr})` : '';
+  }
+  $('#sdbX').onclick = () => $('#sdb').classList.remove('open');
+  $('#sdb').onclick = e => { if (e.target.id === 'sdb') $('#sdb').classList.remove('open'); };
+
+  // 원점 복귀: 1단·2단 유성기어(핀)가 축 위쪽에 일렬로 오도록 돌린 뒤 정지. 단면 각도도 그 위치를 지나도록 맞춤
+  P('pHome').onclick = () => { const r = V.homePose(); if (!r) return;
+    P('pHomeInfo').textContent = '모든 단 유성핀 중심 = 축 위쪽 정렬' + (r.clockDeg.length ? ' · 단간 결합 위상 보정 ' + r.clockDeg.map((e, i) => `${i + 1}→${i + 2}단 ${e.toFixed(1)}°`).join(', ') : ''); spinOn = false; dirSync(); P('pSec').value = Math.round(r.secAngle); if (V.state.section) V.setSectionAngle(Math.round(r.secAngle)); secLabel(); };
+  // 회전 방향: 정회전(+) / 정지 / 역회전(−) — 설계 데이터 D.anim.dir에 보관
+  const dirSync = () => { const d = !spinOn ? 0 : (D.anim.dir === -1 ? -1 : 1); P('pDir').querySelectorAll('span').forEach(x => x.classList.toggle('on', +x.dataset.d === d)); };
+  P('pDir').querySelectorAll('span').forEach(x => x.onclick = () => { const d = +x.dataset.d; spinOn = d !== 0; V.state.playing = spinOn; if (d) D.anim.dir = d; dirSync(); });
+
+  setInterval(() => { if (P('setP').style.display === 'block') P('pFps').textContent = (window.__fps || '—') + ' FPS'; }, 500);
+
+  calc(); mount();
+  setTimeout(() => { const st = V?.state; if (st && st.playing) { const b = [...document.querySelectorAll('#vp button')].find(x => /회전 정지/.test(x.innerText)); b?.click(); } }, 800);
+  // ── 추천 제원 (사이트 간이 모드 화면 구성): 버튼 → 모델을 가운데 두고 좌측 요구 조건·추천 후보 / 우측 후보 설명
+  const RS = { in: { T: 20, i: 16, OD: 90, H: 55, hol: '', brg: '', helix: 'any', shift: 'any', ring: 'any', relax: 'relax' }, busy: false, prog: '', recs: [], extras: [], pick: -1, msg: '', w: null, ran: null };
+  const blank = v => String(v ?? '').trim() === '';
+  const fin = Number.isFinite;
+  function baseDesign() {   // 사이트 간이 모드와 같은 기준 (6급 · KA 1.25 · 20,000 h · 외력 T 비례, 빈칸 = 자동 Ø200×150)
+    const B = E.defaultDesign(); B.config.stages = 2; B.config.sharedRing = false;
+    B.stages = [JSON.parse(JSON.stringify(B.stages[0])), JSON.parse(JSON.stringify(B.stages[0]))]; B.stages.forEach(s => { s.grade = 6; });
+    B.materials = [...B.materials.slice(0, 3), ...B.materials.slice(0, 3)];
+    const T = Math.max(.5, +RS.in.T || .5);
+    Object.assign(B.req, { Trated: T, Tpeak: +(T * 2).toFixed(2), Temerg: +(T * 3).toFixed(2), s0: 1, ratio: Math.max(2, +RS.in.i || 16),
+      Dmax: blank(RS.in.OD) ? 200 : Math.max(20, +RS.in.OD), Lmax: blank(RS.in.H) ? 150 : Math.max(15, +RS.in.H), lifeH: 20000, rpm: 2000,
+      ext: { Fr: +(4 * T).toFixed(2), Fa: +(1.5 * T).toFixed(2), M: +(.5 * T).toFixed(2) }, duty: [{ torque: 100, time: 100, rpm: 0, mode: 'rated' }] });
+    B.loads.kgMode = 'agma'; B.loads.KA = 1.25; return B;
+  }
+  // 진행 바: 3D 위쪽 가운데. 역할(3안)별 진행률을 이어 붙여 전체 0~100%로 채움 (뒤로 가지 않음)
+  const BAR = { roles: [], max: 0 };
+  function barSet(p) {
+    const b = $('#rbar'); if (!p) { b.classList.remove('on'); BAR.roles = []; BAR.max = 0; return; }
+    const pct = Math.min(100, Math.max(0, p.pct || 0)); let all = pct;
+    if (p.role) { if (!BAR.roles.includes(p.role)) BAR.roles.push(p.role); all = (BAR.roles.indexOf(p.role) * 100 + pct) / Math.max(3, BAR.roles.length); }
+    BAR.max = Math.max(BAR.max, all);
+    b.classList.add('on'); b.querySelector('i').style.width = BAR.max.toFixed(1) + '%';
+    b.querySelector('span').textContent = `탐색 중 ${Math.round(BAR.max)}%`;
+  }
+  function recRun(exhaustive) {
+    if (RS.busy) return; const B = baseDesign(), explore = blank(RS.in.T) || blank(RS.in.i), strict = RS.in.relax === 'strict';
+    RS.ran = { T: blank(RS.in.T) ? null : B.req.Trated, OD: blank(RS.in.OD) ? null : B.req.Dmax, H: blank(RS.in.H) ? null : B.req.Lmax, explore };
+    const spec = { ratio: blank(RS.in.i) ? null : B.req.ratio, OD: B.req.Dmax, H: B.req.Lmax, Tmin: RS.ran.T, hollow: blank(RS.in.hol) ? null : +RS.in.hol,
+      shift: !exhaustive && RS.in.shift === 'none' ? 'none' : 'any', helix: !exhaustive ? RS.in.helix : 'any', ring: !exhaustive ? RS.in.ring : 'any',
+      allowTier6Fallback: !strict, lightMassGapFallback: strict ? .20 : .10, bPerD1Fallback: strict ? 1.0 : 1.25, mods: [.4, .6, .8, 1], betas: [0, 12] };
+    RS.busy = true; RS.prog = exhaustive ? '전체 조합 탐색 중… (수십 초)' : '후보 탐색 중…'; RS.recs = []; RS.extras = []; RS.pick = -1; RS.msg = ''; recRender(); barSet({ phase: 'search', pct: 0 });
+    const w = RS.w = new Worker('rec-worker-v2.js?v=v2-1');
+    w.onmessage = ({ data }) => {
+      if (data.progress) { const p = data.progress; RS.prog = `${p.phase === 'eval' ? '정밀 평가' : '후보 탐색'} ${Math.round(Math.min(100, p.pct || 0))}%`; barSet(p); return; }
+      w.terminate(); RS.w = null; RS.busy = false; RS.prog = ''; barSet(null);
+      if (data.error) { RS.msg = '계산 오류: ' + data.error; recRender(); return; }
+      const res = data.result; RS.recs = (res.recommendations || []).filter(r => r.roleId); RS.extras = res.extras || [];
+      const cov = res.coverage;
+      RS.msg = !RS.recs.length && !RS.extras.length ? '조건을 만족하는 후보가 없습니다. 외경·길이를 비우거나 조건을 넓혀 보세요.' : (cov && !cov.satisfied ? [`완전 충족 ${cov.foundCount}안`, (cov.failReasons || []).join(' · ')].filter(Boolean).join(' — ') : '');
+      recRender(); if (RS.recs.length || RS.extras.length) recApply(0);
+    };
+    w.onerror = e => { w.terminate(); RS.w = null; RS.busy = false; barSet(null); RS.msg = '계산 스레드 오류: ' + (e.message || ''); recRender(); };
+    w.postMessage({ design: B, spec, exhaustive: !!exhaustive, engine: explore ? 'v3x' : 'v3', brg: RS.in.brg || '' });
+  }
+  const recOf = k => k >= 100 ? RS.extras[k - 100] : RS.recs[k];
+  function recApply(k) {
+    const r = recOf(k); if (!r || !r.D) return;
+    const T = Math.max(.5, RS.ran?.T ?? (r.verifiedT ?? r.cap ?? 1));
+    const N = load0(r.D);
+    Object.assign(N.req, { Trated: +T.toFixed(3), Tpeak: +(T * 2).toFixed(2), Temerg: +(T * 3).toFixed(2), s0: 1, ext: { Fr: +(4 * T).toFixed(2), Fa: +(1.5 * T).toFixed(2), M: +(.5 * T).toFixed(2) } });
+    N.name = `추천안 · ${r.role || '후보'} (i=${(+r.ratio).toFixed(1)})`;
+    const good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, N); calc();
+    if (R.errors && R.errors.length) { const m = R.errors[0]; Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; RS.msg = '이 후보는 3D로 만들 수 없습니다: ' + m; recRender(); return; }
+    RS.pick = k; sel = null; $('#card').style.display = 'none'; mount(); fit(); recRender(); requestAnimationFrame(() => requestAnimationFrame(() => V.assemble?.(2000)));   // 카드 선택: 최대 분해 → 2초 순차 조립
+  }
+  // 후보 표시 도우미 (사이트 간이 모드와 같은 기준)
+  const capOf = r => r.cap ?? r.reducerCap ?? 0, massG = r => Math.round((r.mass ?? 0) * 1000), odOf = r => Math.max(r.ringOD ?? 0, r.OD ?? 0);
+  const reqT = () => Math.max(.5, RS.ran?.T ?? (+RS.in.T || .5));
+  const fails = r => r.fullyFeasible ? 0 : (r.failCount ?? 1);
+  const light = r => { const n = fails(r), c = r.tier6Fallback || (r.relaxedRules && r.relaxedRules.length) ? 'warn' : n === 0 ? '' : n <= 1 ? 'warn' : 'bad'; return `<span class="lt ${c}">${r.tier6Fallback ? '충족·6순위' : n === 0 ? '충족' : '미달 ' + n + '건'}</span>`; };
+  const brgFs = r => { const s = r.bearingLimits?.s0Ext; if (fin(s)) return s; const b = r.D?.outBearing, e = r.D?.req?.ext; if (b?.C0 > 0 && b?.dp > 0 && e) { const P0 = (e.Fr || 0) + 2000 * (e.M || 0) / b.dp + .44 * (e.Fa || 0); return P0 > 0 ? b.C0 / P0 : Infinity; } return Infinity; };
+  const brgFsE = r => fin(r.bearingLimits?.s0Emerg) ? r.bearingLimits.s0Emerg : (fin(brgFs(r)) ? brgFs(r) / 3 : Infinity);
+  const brgM0 = r => fin(r.bearingLimits?.M0) ? r.bearingLimits.M0 : (r.D?.outBearing?.C0 > 0 ? r.D.outBearing.C0 * r.D.outBearing.dp / 2000 : NaN);
+  const fFs = v => !fin(v) ? '무부하' : v > 99 ? '>99' : v.toFixed(1);
+  const marg = r => (capOf(r) / reqT() - 1) * 100, sg = v => (v >= 0 ? '+' : '') + v.toFixed(1) + ' %';
+  const modeOf = r => ({ one: '1단', shared: '2단 공유', sep: '2단 분리' }[r.type] || '');
+  const supply = r => r.supplyWarning || r.supplyLabel || (r.supplyTier >= 1 && r.supplyTier <= 5 ? `베어링 ${r.supplyTier}순위` : '목록 외');
+  // 출력 베어링 선택 창: 제조사 → 시리즈별 형번 목록. 고르면 목표 외경은 빈칸(베어링이 외경을 정함)
+  const BRGS = () => window.PGDBearings?.crossRoller || [];
+  const brgLabel = m => { const b = BRGS().find(x => x.model === m); return b ? `${b.maker} ${b.model}` : m; };
+  let bpMaker = 'THK';
+  function brgPick(anchor) {
+    let p = $('#bpick'); if (p) { p.remove(); return; }
+    p = document.createElement('div'); p.id = 'bpick'; document.body.appendChild(p);
+    const r = anchor.getBoundingClientRect(); p.style.left = r.left + 'px'; p.style.top = (r.bottom + 6) + 'px';
+    const draw = () => {
+      const list = BRGS().filter(b => b.maker === bpMaker), ser = [...new Set(list.map(b => b.series || '기타'))];
+      p.innerHTML = `<div class="bh"><b>출력 베어링 선택</b><span class="x" id="bpX">✕</span></div>
+        <div class="bm">${[...new Set(BRGS().map(b => b.maker))].map(m => `<span data-m="${m}" class="${m === bpMaker ? 'on' : ''}">${m}</span>`).join('')}<span data-none class="nn">미선택</span></div>
+        <div class="bl">${ser.map(sr => `<div class="bs">${sr} 시리즈</div>` + list.filter(b => (b.series || '기타') === sr).sort((a, b) => a.D - b.D || a.d - b.d).map(b => `<div class="bi${RS.in.brg === b.model ? ' on' : ''}" data-b="${b.model}"><b>${b.model}</b><span>Ø${b.d} / ${b.D} × ${b.B}</span><span>C0 ${(b.C0 / 1000).toFixed(1)} kN</span></div>`).join('')).join('')}</div>`;
+      p.querySelector('#bpX').onclick = () => p.remove();
+      p.querySelectorAll('[data-m]').forEach(x => x.onclick = () => { bpMaker = x.dataset.m; draw(); });
+      p.querySelector('[data-none]').onclick = () => { RS.in.brg = ''; p.remove(); recRender(); };
+      p.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { RS.in.brg = x.dataset.b; RS.in.OD = ''; p.remove(); recRender(); });
+      const on = p.querySelector('.bi.on'); if (on) on.scrollIntoView({ block: 'center' });
+    };
+    if (RS.in.brg) bpMaker = (BRGS().find(b => b.model === RS.in.brg) || {}).maker || bpMaker;
+    draw();
+  }
+  const seg = (k, opts) => `<div class="sg" data-sk="${k}">${opts.map(([v, t]) => `<span data-v="${v}" class="${RS.in[k] === v ? 'on' : ''}">${t}</span>`).join('')}</div>`;
+  function recRender() {
+    if (!document.body.classList.contains('recmode')) return;
+    const keepY = $('#recL').scrollTop;
+    const L = $('#recL'), Rr = $('#recR'), fld = (l, k, ph) => `<label>${l}<input data-rk="${k}" value="${RS.in[k] ?? ''}" placeholder="${ph || ''}"></label>`;
+    const card = (r, k) => `<div class="cd${k === RS.pick ? ' on' : ''}" data-k="${k}"><div class="t"><b>${r.role || '후보'}</b>${light(r)}</div>
+      <div class="big">${capOf(r).toFixed(1)} <small>N·m (허용 정격)</small></div>
+      <div class="mt"><div>여유율 (요구 ${reqT().toFixed(1)} 대비)<b class="${marg(r) >= 0 ? 'good' : 'badc'}">${RS.ran?.T ? sg(marg(r)) : '—'}</b></div><div>베어링 · 정격/비상 fs<b>${r.bearing?.model || '—'} · fs ${fFs(brgFs(r))} / ${fFs(brgFsE(r))}</b></div>
+      <div>피크 · 비상 (×2 / ×3)<b>${(reqT() * 2).toFixed(0)} · ${(reqT() * 3).toFixed(0)} N·m</b></div><div>질량 · 외경×길이<b>${massG(r)} g · Ø${odOf(r).toFixed(0)}×${(+r.H).toFixed(0)} · ${modeOf(r)}</b></div></div></div>`;
+    L.innerHTML = `<div class="hd"><b>추천 제원</b><span class="x" id="rx" title="닫고 편집 화면으로">✕</span></div>
+      <h6>요구 조건 입력</h6>
+      <div class="ig">${fld('요구 정격 토크 N·m', 'T')}${fld('목표 감속비', 'i')}<label>출력 베어링<button type="button" class="bsel${RS.in.brg ? ' on' : ''}" id="bSel">${RS.in.brg ? brgLabel(RS.in.brg) : '미선택'}<i>▾</i></button></label>${fld('목표 외경 mm', 'OD', '빈칸=자동')}${fld('목표 길이 mm', 'H', '빈칸=자동')}${fld('중공 지름 mm', 'hol', '빈칸=자동')}</div>
+      <div class="og"><div>헬리컬${seg('helix', [['any', '자동'], ['spur', '스퍼만'], ['helical', '헬리컬만']])}</div><div>전위${seg('shift', [['any', '허용'], ['none', '무전위만']])}</div>
+        <div>링기어${seg('ring', [['any', '자동'], ['shared', '공유만'], ['sep', '분리만']])}</div><div>공석 완화${seg('relax', [['relax', '완화 허용'], ['strict', '엄격 기준']])}</div></div>
+      <div class="go"><button class="p" id="rGo" ${RS.busy ? 'disabled' : ''}>추천 제원 찾기</button><button id="rAll" ${RS.busy ? 'disabled' : ''}>전체 조합 탐색</button></div>
+      ${RS.recs.length ? `<h6>추천 후보 ${RS.recs.length}안</h6>${RS.recs.map(card).join('')}` : ''}
+      ${RS.extras.length ? `<h6 style="margin-top:14px">추가 후보 ${RS.extras.length}개</h6>${RS.extras.map((r, j) => card(r, 100 + j)).join('')}` : ''}
+      ${RS.msg ? `<div class="rmsg">${RS.msg}</div>` : ''}`;
+    const r = recOf(RS.pick);
+    if (!r) { Rr.innerHTML = `<div class="rmsg">왼쪽에서 요구 조건을 넣고 <b>추천 제원 찾기</b>를 누르면, 후보를 고를 때마다 3D와 이 설명이 바뀝니다.</div>`; }
+    else {
+      const st = (D.stages || []).slice(0, D.config.stages), geo = R.ctx?.stages || [];
+      const gt = (s, i) => { const g = geo[i]?.geo, cb = Math.cos((+s.beta || 0) * Math.PI / 180), z = g?.parts ? g.parts.map(p => p.z) : [s.s, s.p, s.r || s.s + 2 * s.p];
+        return `<div class="ln"><b>${i + 1}단</b> · m ${s.m} · β ${(+s.beta || 0)}° · 유성 ${s.n}개 · 치폭 ${s.b} mm · 단 감속비 <b>${(g?.ratio || 0).toFixed(3)}</b></div>
+        <table><tr><th>기어</th><th>잇수</th><th>PCD</th><th>전위</th></tr>${['썬', '유성', '링'].map((nm, j) => `<tr><td>${nm}</td><td>${z[j]}</td><td>${(s.m * z[j] / cb).toFixed(3)}</td><td>${(+[s.xs, s.xp, s.xr][j] || 0).toFixed(3)}</td></tr>`).join('')}</table>`; };
+      Rr.innerHTML = `<div class="hd"><b>${r.role || '후보'}</b><span style="margin-left:8px">${light(r)}</span></div>
+        <div class="tl"><div>허용 정격 / 요구 정격<b>${capOf(r).toFixed(1)} / ${reqT().toFixed(1)} N·m</b></div><div>여유율 (요구 대비)<b class="${marg(r) >= 0 ? 'good' : 'badc'}">${RS.ran?.T ? sg(marg(r)) : '—'}</b></div>
+          <div>피크 · 비상 (×2 / ×3)<b>${(reqT() * 2).toFixed(1)} · ${(reqT() * 3).toFixed(1)} N·m</b></div><div>정격 fs · 비상 fs (M0 용량)<b>${fFs(brgFs(r))} · ${fFs(brgFsE(r))}${fin(brgM0(r)) ? ' · M0 ' + brgM0(r).toFixed(1) : ''}</b></div></div>
+        <div class="ln">감속비 <b>${(+r.ratio).toFixed(2)} : 1</b> · Ø${odOf(r).toFixed(0)}×${(+r.H).toFixed(0)} · <b>${massG(r)} g</b> · 지배: <b>${r.gov || '—'}</b> · 베어링: <b>${r.bearing?.model || D.outBearing?.name || '—'}</b> (${supply(r)})${r.modTierLabel ? ' · ' + r.modTierLabel : ''}${r.shiftApplied ? ' · 전위 적용' : ''}</div>
+        ${(r.relaxedRules || []).length ? `<div class="ln" style="color:var(--warn)">완화 적용: ${r.relaxedRules.join(', ')}</div>` : ''}
+        ${(r.fails || []).length ? `<div class="ln" style="color:var(--bad)">미달: ${r.fails.map(x => x.label).join(' · ')}</div>` : ''}
+        <div class="ln">적용 기준(가정값): ISO 6급 · 사용계수 KA 1.25 · 정격 수명 20,000 h · 관절 외력 Fr 4·T N · Fa 1.5·T N · M 0.5·T N·m · 피크·비상 정격 SF ≥ 1.2</div>
+        <div class="act"><button class="p" id="rEdit">이 안으로 편집 시작</button></div>
+        <h6>기어 제원</h6><div class="ln">링기어 <b>${D.config.stages > 1 ? (D.config.sharedRing ? '1·2단 공유' : '단별 분리') : '1단'}</b> · 총 감속비 <b>${(R.ctx?.ratio || r.ratio).toFixed?.(3) ?? r.ratio}</b></div>${st.map(gt).join('')}`;
+      $('#rEdit').onclick = recClose;
+    }
+    $('#rx').onclick = recClose;
+    L.querySelectorAll('input[data-rk]').forEach(el => el.onchange = () => { RS.in[el.dataset.rk] = el.value; });
+    L.querySelectorAll('.sg').forEach(g => g.querySelectorAll('span').forEach(x => x.onclick = () => { RS.in[g.dataset.sk] = x.dataset.v; recRender(); }));
+    const readIn = () => L.querySelectorAll('input[data-rk]').forEach(el => { RS.in[el.dataset.rk] = el.value; });
+    $('#bSel').onclick = e => { readIn(); brgPick(e.currentTarget); };
+    $('#rGo').onclick = () => { readIn(); recRun(false); }; $('#rAll').onclick = () => { readIn(); recRun(true); };
+    L.querySelectorAll('[data-k]').forEach(el => el.onclick = () => recApply(+el.dataset.k));
+    L.scrollTop = keepY;   // 카드 선택 후에도 스크롤 위치 유지
+  }
+  const fit = () => requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); V?.resetView?.(); if (document.body.classList.contains('recmode')) V?.zoomBy?.(2.1); });
+  function recOpen() { if (document.body.classList.contains('recmode')) return recClose(); sel = null; $('#card').style.display = 'none'; document.body.classList.add('recmode'); fit(); recRender(); }
+  function recClose(keepTab) { $('#bpick')?.remove(); document.body.classList.remove('recmode'); fit(); tree(); if (keepTab !== true) document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'design')); }
+  // 탭: 설계 = 이 3D 화면 / 설계 DB · 설계 지도 · 전체 항목 · 리포트 = 사이트 화면을 같은 자리에 띄움 (현재 설계를 넘기고, 돌아올 때 사이트에서 고친 설계를 받아옴)
+  const SITE_HASH = { db: 'db', map: 'map', items: 'it-1-1', studio: 'studio', report: 'report' };
+  let siteOn = false;
+  function tabGo(t, part) {
+    if (t === 'rec') { tabGo('design'); if (!document.body.classList.contains('recmode')) recOpen(); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'rec')); return; }
+    if (t === 'design' && document.body.classList.contains('recmode')) recClose();
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    const fr = $('#site');
+    if (t === 'design') {
+      if (siteOn) { siteOn = false; document.body.classList.remove('sitemode');
+        try { const s = JSON.parse(localStorage.getItem('pgd-design-v1')); if (s && s.schema === 'pgd/1') { const N = load0(s), good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, N); calc();
+          if (R.errors && R.errors.length) { Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; } else mount(); } } catch (_) { }
+        fr.src = 'about:blank'; V.state.playing = spinOn; }
+      return;
+    }
+    if (document.body.classList.contains('recmode')) recClose(true);
+    pickPart(null);
+    try { const out = JSON.parse(JSON.stringify(D)); out.schema = 'pgd/1'; localStorage.setItem('pgd-design-v1', JSON.stringify(out)); localStorage.setItem('pgd-expert-v1', '1'); } catch (_) { }
+    siteOn = true; document.body.classList.add('sitemode'); V.state.playing = false;
+    fr.onload = () => { try { const d = fr.contentDocument, st = d.createElement('style'); st.textContent = 'body>header{display:none!important}.sc-flow,.mp-flow,.sc-leg span:has(> .l2){display:none!important}.card.scroll:has(.dbt){overflow-x:hidden}.dbt{width:100%}.dbt td,.dbt th{white-space:normal!important;min-width:0!important;word-break:keep-all}.dbt td:nth-child(4),.dbt td:nth-child(6),.dbt td:nth-child(7),.dbt td:nth-child(10),.dbt td:nth-child(11){white-space:nowrap!important}.dbt td:nth-child(3){font-size:12px}'; d.head.appendChild(st);
+        // 부품 편집: 고른 부품을 바로 열기 (사이트 부품 편집은 썬·유성·링·캐리어만 — 그 밖의 부품이면 기본 화면)
+        if (t === 'studio' && part) { const id = /^ring\d?$/.test(part) && D.config.sharedRing && D.config.stages > 1 ? 'ring' : part; const A = fr.contentWindow.PGDApp; if (A && A.studio().parts.includes(id)) A.studioPick(id); }
+      } catch (_) { } };
+    fr.src = 'classic.html?pv=' + Date.now() + '#' + SITE_HASH[t];
+  }
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => tabGo(b.dataset.tab));
+  // 파일 ▾ → 기어 DB (단별: 1단 사전계산 조합표 / 개별: 기어 단위표) — 사이트의 기어 DB 창을 그대로 띄우고, 닫으면 3D로 복귀(창에서 적용한 설계를 받아옴)
+  const fm = $('#fileMenu');
+  $('#fileBtn').onclick = e => { e.stopPropagation(); fm.hidden = !fm.hidden; };
+  document.addEventListener('click', e => { if (!fm.hidden && !e.target.closest('.fwrap')) fm.hidden = true; });
+  fm.querySelectorAll('[data-fdb]').forEach(b => b.onclick = () => { fm.hidden = true; fileDB(b.dataset.fdb); });
+  function fileDB(view) {
+    pickPart(null); if (document.body.classList.contains('recmode')) recClose(true);
+    try { const out = JSON.parse(JSON.stringify(D)); out.schema = 'pgd/1'; localStorage.setItem('pgd-design-v1', JSON.stringify(out)); } catch (_) { }
+    const fr = $('#site'); siteOn = true; document.body.classList.add('sitemode'); V.state.playing = false;
+    fr.onload = async () => { try {
+      const d = fr.contentDocument, st = d.createElement('style'); st.textContent = 'body>header{display:none!important}.sc-flow,.mp-flow,.sc-leg span:has(> .l2){display:none!important}.card.scroll:has(.dbt){overflow-x:hidden}.dbt{width:100%}.dbt td,.dbt th{white-space:normal!important;min-width:0!important;word-break:keep-all}.dbt td:nth-child(4),.dbt td:nth-child(6),.dbt td:nth-child(7),.dbt td:nth-child(10),.dbt td:nth-child(11){white-space:nowrap!important}.dbt td:nth-child(3){font-size:12px}'; d.head.appendChild(st);
+      const SV = fr.contentWindow.PGDStageDBView; await SV.open(); if (view === 'gear') SV.setView('gear');
+      d.querySelector('dialog.sdb-dlg')?.addEventListener('close', () => tabGo('design'), { once: true });
+    } catch (_) { tabGo('design'); } };
+    fr.src = 'classic.html?pv=' + Date.now() + '#design';
+  }
+  window.__pv = { ok: true, parts: Object.keys(names()).length, recOpen, RS, D: () => D };
+})();
+</script></body></html>
