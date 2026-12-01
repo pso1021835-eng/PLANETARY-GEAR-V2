@@ -23,5 +23,7 @@ jobs:
         run: node compat_test.js > /tmp/compat.txt && diff -u --strip-trailing-cr compat_baseline.txt /tmp/compat.txt
       - name: KISSsoft 대조
         run: node kiss_test.js
+      - name: 토크 밸런스 엔진
+        run: node balance_test.js
       - name: 스크립트 문법
-        run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js app.js; do node --check "$f"; done
+        run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js balance-engine.js app.js; do node --check "$f"; done

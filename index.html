@@ -60,6 +60,8 @@ body.recmode .rpan{display:block}#rbar{position:fixed;top:66px;left:50%;transfor
 .rpan .ln{font-size:11.5px;color:var(--mute);line-height:1.55;margin:6px 0}.rpan .ln b{color:var(--text)}
 .rpan table{width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0 10px}.rpan th{color:var(--mute);font-weight:600;text-align:right;padding:4px;border-bottom:1px solid var(--line)}.rpan td{text-align:right;padding:4px;border-bottom:1px solid #2a221c}.rpan th:first-child,.rpan td:first-child{text-align:left}
 .rpan .act{display:flex;gap:8px;margin:10px 0}.rpan .act button{flex:1;border-radius:7px;padding:8px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#100c09;color:var(--text)}.rpan .act button.p{background:var(--acc);color:#1a120b;border:0}
+.ub{display:inline-block;width:46px;height:6px;border-radius:3px;background:#2a221c;vertical-align:middle;margin:0 6px 0 2px;overflow:hidden}.ub i{display:block;height:100%}
+.ut>div{display:grid;grid-template-columns:1fr 90px 36px;align-items:center;gap:6px;font-size:11.5px;padding:3px 0;border-bottom:1px solid #2a221c;color:#d8cfc4}.ut small{color:var(--mute)}.ut .ub{width:90px;margin:0}.ut b{text-align:right}
 .rpan .rmsg{color:var(--mute);font-size:12px;margin:6px 0;line-height:1.45}
 .card .gnote{color:var(--mute);font-size:11px;margin:6px 0 8px}
 .gap{width:1px;height:20px;background:var(--line);margin:0 8px}.sp{flex:1}
@@ -178,7 +180,7 @@ footer b{color:var(--text)}
 <footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
 <script src="vendor/three/three.min.js"></script>
 <script>/* 계산·형상 스크립트는 항상 최신본으로 (브라우저에 남은 옛 파일과 섞이면 형상이 어긋남) */
-['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
+['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
 <script>
 (() => {
   const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
@@ -405,7 +407,7 @@ footer b{color:var(--text)}
   calc(); mount();
   setTimeout(() => { const st = V?.state; if (st && st.playing) { const b = [...document.querySelectorAll('#vp button')].find(x => /회전 정지/.test(x.innerText)); b?.click(); } }, 800);
   // ── 추천 제원 (사이트 간이 모드 화면 구성): 버튼 → 모델을 가운데 두고 좌측 요구 조건·추천 후보 / 우측 후보 설명
-  const RS = { in: { T: 20, i: 16, OD: 90, H: 55, hol: '', brg: '', helix: 'any', shift: 'any', ring: 'any', relax: 'relax' }, busy: false, prog: '', recs: [], extras: [], pick: -1, msg: '', w: null, ran: null };
+  const RS = { in: { T: 20, i: 16, OD: 90, H: 55, hol: '', brg: '', helix: 'any', shift: 'any', ring: 'any', relax: 'relax', np: 'any' }, busy: false, answer: null, prog: '', recs: [], extras: [], pick: -1, msg: '', w: null, ran: null };
   const blank = v => String(v ?? '').trim() === '';
   const fin = Number.isFinite;
   function baseDesign() {   // 사이트 간이 모드와 같은 기준 (6급 · KA 1.25 · 20,000 h · 외력 T 비례, 빈칸 = 자동 Ø200×150)
@@ -426,7 +428,32 @@ footer b{color:var(--text)}
     if (p.role) { if (!BAR.roles.includes(p.role)) BAR.roles.push(p.role); all = (BAR.roles.indexOf(p.role) * 100 + pct) / Math.max(3, BAR.roles.length); }
     BAR.max = Math.max(BAR.max, all);
     b.classList.add('on'); b.querySelector('i').style.width = BAR.max.toFixed(1) + '%';
-    b.querySelector('span').textContent = `탐색 중 ${Math.round(BAR.max)}%`;
+    b.querySelector('span').textContent = `${p.phase === 'scan' ? '조합 훑는 중' : p.phase === 'eval' && p.found != null ? '균형 맞추는 중' : '탐색 중'} ${Math.round(BAR.max)}%${p.found ? ' · 성립 ' + p.found + '안' : ''}`;
+  }
+  // 토크 밸런스 엔진 실행: 기준 조건 고정, 형상 · 배치만 바꿔 가장 가벼운 안. 유성 3개 · 링 공유는 타협 선택지(정답 대비 대가 표시)
+  function balRun() {
+    if (RS.busy) return;
+    if (blank(RS.in.T) || blank(RS.in.i)) { RS.msg = '정답 찾기는 요구 정격 토크와 목표 감속비가 필요합니다.'; recRender(); return; }
+    const B = baseDesign(), spec = { T: B.req.Trated, ratio: B.req.ratio, OD: B.req.Dmax, H: blank(RS.in.H) ? 0 : B.req.Lmax, hollow: blank(RS.in.hol) ? null : +RS.in.hol,
+      n3: RS.in.np === '3', ring: RS.in.ring, helix: RS.in.helix, shift: RS.in.shift, brg: RS.in.brg || '' };
+    const key = [spec.T, spec.ratio, spec.OD, spec.H, spec.hollow, spec.helix, spec.shift, spec.brg].join('|'), free = !spec.n3 && spec.ring === 'any';
+    RS.ran = { T: spec.T, OD: blank(RS.in.OD) ? null : spec.OD, H: blank(RS.in.H) ? null : B.req.Lmax, explore: false };
+    RS.busy = true; RS.recs = []; RS.extras = []; RS.pick = -1; RS.msg = ''; recRender(); barSet({ phase: 'search', pct: 0 });
+    const w = RS.w = new Worker('rec-worker-v2.js?v=' + Date.now());
+    w.onmessage = ({ data }) => {
+      if (data.progress) { barSet(data.progress); return; }
+      w.terminate(); RS.w = null; RS.busy = false; barSet(null);
+      if (data.error) { RS.msg = '계산 오류: ' + data.error; recRender(); return; }
+      const res = data.result, rows = res.rows || [];
+      if (free && rows[0]) RS.answer = { key, mass: rows[0].mass, vol: rows[0].OD * rows[0].OD * rows[0].H };
+      const ans = RS.answer && RS.answer.key === key ? RS.answer : null, tag = [spec.n3 && '유성 3개', spec.ring === 'shared' && '링 공유', spec.ring === 'sep' && '링 분리'].filter(Boolean).join(' + ');
+      rows.forEach((r, k) => { r.role = k === 0 ? (free ? '정답 · 가장 가벼운 안' : `타협안 · ${tag}`) : `후보 ${k + 1}`; r.vsBest = rows[0] ? (r.mass / rows[0].mass - 1) * 100 : 0; r.vsAnswer = !free && ans ? (r.mass / ans.mass - 1) * 100 : null; });
+      RS.recs = rows.slice(0, 1); RS.extras = rows.slice(1);
+      RS.msg = !rows.length ? (res.why || '조건을 만족하는 조합이 없습니다.') : `조합 ${(+res.pairs).toLocaleString()}개 중 ${res.evaluated}개 계산 · 성립 ${res.found}안 · ${(res.ms / 1000).toFixed(0)}초` + (!free && !ans ? ' — 대가(%)를 보려면 제한 없이 먼저 정답을 찾으세요.' : '');
+      recRender(); if (rows.length) recApply(0);
+    };
+    w.onerror = e => { w.terminate(); RS.w = null; RS.busy = false; barSet(null); RS.msg = '계산 스레드 오류: ' + (e.message || ''); recRender(); };
+    w.postMessage({ design: B, spec, exhaustive: false, engine: 'bal', brg: spec.brg });
   }
   function recRun(exhaustive) {
     if (RS.busy) return; const B = baseDesign(), explore = blank(RS.in.T) || blank(RS.in.i), strict = RS.in.relax === 'strict';
@@ -493,12 +520,24 @@ footer b{color:var(--text)}
     if (RS.in.brg) bpMaker = (BRGS().find(b => b.model === RS.in.brg) || {}).maker || bpMaker;
     draw();
   }
+  // 정답안에서 설계자가 확인할 제작상 사실 (판단은 설계자 몫)
+  const notesOf = r => { const o = [];
+    r.stages.forEach((s, i) => { if (s.m < 0.5) o.push(`${i + 1}단 모듈 ${s.m} — 미세 모듈: 연삭 · 검사 난이도`); if (s.s < 17) o.push(`${i + 1}단 썬 잇수 ${s.s} — 잇수 적음: 언더컷 · 전위 확인`);
+      if (s.n >= 4) o.push(`${i + 1}단 유성 ${s.n}개 — 조립 위상 · 하중 분담(규격 표값 가정) 확인`); if (s.b <= Math.max(2.5, 5 * s.m) + 1e-9) o.push(`${i + 1}단 치폭 ${s.b} mm — 가공 하한(5 × 모듈)이라 더 줄이지 못함`); });
+    const low = (r.parts || []).filter(p => p.U < 0.7 && /핀|캐리어/.test(p.part)).length; if (low) o.push(`핀 · 캐리어 ${low}곳은 강도가 아니라 최소 치수(가공 하한) 때문에 남는 살이 있습니다`);
+    if (r.type === 'sep') o.push('링기어 단별 분리 — 링 2종 관리'); return o; };
   const seg = (k, opts) => `<div class="sg" data-sk="${k}">${opts.map(([v, t]) => `<span data-v="${v}" class="${RS.in[k] === v ? 'on' : ''}">${t}</span>`).join('')}</div>`;
   function recRender() {
     if (!document.body.classList.contains('recmode')) return;
     const keepY = $('#recL').scrollTop;
     const L = $('#recL'), Rr = $('#recR'), fld = (l, k, ph) => `<label>${l}<input data-rk="${k}" value="${RS.in[k] ?? ''}" placeholder="${ph || ''}"></label>`;
-    const card = (r, k) => `<div class="cd${k === RS.pick ? ' on' : ''}" data-k="${k}"><div class="t"><b>${r.role || '후보'}</b>${light(r)}</div>
+    const ubar = (u, cls) => `<i class="ub"><i style="width:${Math.min(100, u * 100).toFixed(0)}%;background:${u > 1 ? 'var(--bad)' : u >= .85 ? 'var(--acc)' : u >= .7 ? '#b99554' : '#6d6257'}"></i></i>`;
+    const balCard = (r, k) => `<div class="cd${k === RS.pick ? ' on' : ''}" data-k="${k}"><div class="t"><b>${r.role}</b>${r.vsAnswer != null && k < 100 ? `<span class="lt warn">정답 대비 ${r.vsAnswer >= 0 ? '+' : ''}${r.vsAnswer.toFixed(0)} %</span>` : k >= 100 ? `<span class="lt warn">+${Math.max(0, r.vsBest).toFixed(0)} %</span>` : '<span class="lt">충족</span>'}</div>
+      <div class="big">${massG(r)} <small>g · 한계 ${capOf(r).toFixed(1)} N·m (요구 ${reqT().toFixed(1)})</small></div>
+      <div class="mt"><div>외경×높이 · 링<b>Ø${odOf(r).toFixed(0)}×${(+r.H).toFixed(0)} · ${modeOf(r)}</b></div><div>출력 베어링<b>${r.bearing?.model || '—'}</b></div>
+      <div style="grid-column:1/3">구성<b>${r.stages.map(s => `m${s.m} ${s.s}/${s.p}/${s.R}×${s.n} b${s.b}`).join(' + ')}</b></div>
+      <div style="grid-column:1/3">이용률 — 기어 ${r.Us.gear.toFixed(2)} ${ubar(r.Us.gear)} 베어링 ${r.Us.brg.toFixed(2)} ${ubar(r.Us.brg)} 핀·캐리어 ${r.Us.str.toFixed(2)} ${ubar(r.Us.str)}</div></div></div>`;
+    const card = (r, k) => r.bal ? balCard(r, k) : `<div class="cd${k === RS.pick ? ' on' : ''}" data-k="${k}"><div class="t"><b>${r.role || '후보'}</b>${light(r)}</div>
       <div class="big">${capOf(r).toFixed(1)} <small>N·m (허용 정격)</small></div>
       <div class="mt"><div>여유율 (요구 ${reqT().toFixed(1)} 대비)<b class="${marg(r) >= 0 ? 'good' : 'badc'}">${RS.ran?.T ? sg(marg(r)) : '—'}</b></div><div>베어링 · 정격/비상 fs<b>${r.bearing?.model || '—'} · fs ${fFs(brgFs(r))} / ${fFs(brgFsE(r))}</b></div>
       <div>피크 · 비상 (×2 / ×3)<b>${(reqT() * 2).toFixed(0)} · ${(reqT() * 3).toFixed(0)} N·m</b></div><div>질량 · 외경×길이<b>${massG(r)} g · Ø${odOf(r).toFixed(0)}×${(+r.H).toFixed(0)} · ${modeOf(r)}</b></div></div></div>`;
@@ -506,10 +545,10 @@ footer b{color:var(--text)}
       <h6>요구 조건 입력</h6>
       <div class="ig">${fld('요구 정격 토크 N·m', 'T')}${fld('목표 감속비', 'i')}<label>출력 베어링<button type="button" class="bsel${RS.in.brg ? ' on' : ''}" id="bSel">${RS.in.brg ? brgLabel(RS.in.brg) : '미선택'}<i>▾</i></button></label>${fld('목표 외경 mm', 'OD', '빈칸=자동')}${fld('목표 길이 mm', 'H', '빈칸=자동')}${fld('중공 지름 mm', 'hol', '빈칸=자동')}</div>
       <div class="og"><div>헬리컬${seg('helix', [['any', '자동'], ['spur', '스퍼만'], ['helical', '헬리컬만']])}</div><div>전위${seg('shift', [['any', '허용'], ['none', '무전위만']])}</div>
-        <div>링기어${seg('ring', [['any', '자동'], ['shared', '공유만'], ['sep', '분리만']])}</div><div>공석 완화${seg('relax', [['relax', '완화 허용'], ['strict', '엄격 기준']])}</div></div>
-      <div class="go"><button class="p" id="rGo" ${RS.busy ? 'disabled' : ''}>추천 제원 찾기</button><button id="rAll" ${RS.busy ? 'disabled' : ''}>전체 조합 탐색</button></div>
-      ${RS.recs.length ? `<h6>추천 후보 ${RS.recs.length}안</h6>${RS.recs.map(card).join('')}` : ''}
-      ${RS.extras.length ? `<h6 style="margin-top:14px">추가 후보 ${RS.extras.length}개</h6>${RS.extras.map((r, j) => card(r, 100 + j)).join('')}` : ''}
+        <div>링기어${seg('ring', [['any', '자동'], ['shared', '공유만'], ['sep', '분리만']])}</div><div>유성 수${seg('np', [['any', '자동'], ['3', '3개만']])}</div></div>
+      <div class="go"><button class="p" id="rBal" ${RS.busy ? 'disabled' : ''}>정답 찾기 (토크 밸런스)</button><button id="rGo" ${RS.busy ? 'disabled' : ''}>기존 3안 추천</button></div>
+      ${RS.recs.length ? `<h6>${RS.recs[0].bal ? '가장 가벼운 안' : `추천 후보 ${RS.recs.length}안`}</h6>${RS.recs.map(card).join('')}` : ''}
+      ${RS.extras.length ? `<h6 style="margin-top:14px">${RS.extras[0].bal ? '그다음 가벼운 후보' : '추가 후보'} ${RS.extras.length}개</h6>${RS.extras.map((r, j) => card(r, 100 + j)).join('')}` : ''}
       ${RS.msg ? `<div class="rmsg">${RS.msg}</div>` : ''}`;
     const r = recOf(RS.pick);
     if (!r) { Rr.innerHTML = `<div class="rmsg">왼쪽에서 요구 조건을 넣고 <b>추천 제원 찾기</b>를 누르면, 후보를 고를 때마다 3D와 이 설명이 바뀝니다.</div>`; }
@@ -526,6 +565,10 @@ footer b{color:var(--text)}
         ${(r.fails || []).length ? `<div class="ln" style="color:var(--bad)">미달: ${r.fails.map(x => x.label).join(' · ')}</div>` : ''}
         <div class="ln">적용 기준(가정값): ISO 6급 · 사용계수 KA 1.25 · 정격 수명 20,000 h · 관절 외력 Fr 4·T N · Fa 1.5·T N · M 0.5·T N·m · 피크·비상 정격 SF ≥ 1.2</div>
         <div class="act"><button class="p" id="rEdit">이 안으로 편집 시작</button></div>
+        ${r.bal ? `<h6>부품별 이용률 (요구 토크 ÷ 한계 토크)</h6><div class="ut">${r.parts.map(p => `<div><span>${p.part} <small>${p.mode}</small></span>${ubar(p.U)}<b class="${p.U > 1 ? 'badc' : ''}">${p.U.toFixed(2)}</b></div>`).join('')}</div>
+          <div class="ln">1.00 = 한계에 딱 맞음 · 0.70 미만(회색) = 남는 살. 기어가 가장 먼저 한계에 오고, 베어링 · 핀 · 캐리어는 그보다 낮게 맞춥니다.</div>
+          ${notesOf(r).length ? `<h6>설계자 검토 범위</h6><div class="ln">${notesOf(r).map(t => '· ' + t).join('<br>')}</div>` : ''}
+          ${(r.log || []).length ? `<h6>균형 과정</h6><div class="ln">${r.log.join('<br>')}</div>` : ''}` : ''}
         <h6>기어 제원</h6><div class="ln">링기어 <b>${D.config.stages > 1 ? (D.config.sharedRing ? '1·2단 공유' : '단별 분리') : '1단'}</b> · 총 감속비 <b>${(R.ctx?.ratio || r.ratio).toFixed?.(3) ?? r.ratio}</b></div>${st.map(gt).join('')}`;
       $('#rEdit').onclick = recClose;
     }
@@ -534,7 +577,7 @@ footer b{color:var(--text)}
     L.querySelectorAll('.sg').forEach(g => g.querySelectorAll('span').forEach(x => x.onclick = () => { RS.in[g.dataset.sk] = x.dataset.v; recRender(); }));
     const readIn = () => L.querySelectorAll('input[data-rk]').forEach(el => { RS.in[el.dataset.rk] = el.value; });
     $('#bSel').onclick = e => { readIn(); brgPick(e.currentTarget); };
-    $('#rGo').onclick = () => { readIn(); recRun(false); }; $('#rAll').onclick = () => { readIn(); recRun(true); };
+    $('#rGo').onclick = () => { readIn(); recRun(false); }; $('#rBal').onclick = () => { readIn(); balRun(); };
     L.querySelectorAll('[data-k]').forEach(el => el.onclick = () => recApply(+el.dataset.k));
     L.scrollTop = keepY;   // 카드 선택 후에도 스크롤 위치 유지
   }
