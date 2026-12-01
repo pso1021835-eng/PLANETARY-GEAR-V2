@@ -1,3 +1,7 @@
 
 # 시각 회귀 기준 이미지: 만든 PC 환경에 묶이므로 저장소에 올리지 않음 (tests/visual-baseline.cjs update 로 생성)
 tests/visual/
+
+# 집합 기반 라이브러리 생성물
+setbased-lib.json
+tools/_sb/
