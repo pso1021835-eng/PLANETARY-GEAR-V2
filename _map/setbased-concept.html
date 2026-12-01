@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>집합 기반 설계 · 컨셉</title>
+<style>
+:root{--bg:#17130f;--panel:#1f1813;--raised:#2b2119;--line:rgba(205,165,110,.25);--text:#e8ddcc;--mute:#a59078;--acc:#e9a45a;--ok:#5fbf86;--bad:#ef6b5b;--warn:#e9c05a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "Pretendard","Malgun Gothic",sans-serif;overflow:hidden}
+header{height:48px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}
+.tag{padding:3px 10px;border-radius:10px;background:#3a2a1a;color:var(--acc);font-size:12px;font-weight:700}.note{color:var(--mute);font-size:12px;line-height:1.5}
+.wrap{position:fixed;top:48px;left:0;right:0;bottom:0;display:grid;grid-template-columns:360px 1fr 340px}
+.col{border-right:1px solid var(--line);overflow:auto;padding:12px 14px}.col:last-child{border-right:0;border-left:1px solid var(--line)}
+h6{margin:12px 0 8px;font-size:12px;color:var(--acc)}h6:first-child{margin-top:0}
+.funnel{display:flex;flex-direction:column;gap:4px;margin:4px 0}.funnel div{display:flex;align-items:center;gap:8px;font-size:12px}.funnel i{height:16px;border-radius:4px;background:linear-gradient(90deg,#8a5a24,var(--acc))}.funnel span{color:var(--mute);min-width:110px}.funnel b{margin-left:auto}
+.ctabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.ctabs span{padding:4px 9px;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--mute);font-size:12px}.ctabs span.on{background:#3a2a1a;color:var(--acc);border-color:#6b4f2a;font-weight:700}
+.sl{background:var(--raised);border-radius:9px;padding:8px 10px;margin-bottom:6px}.sl .h{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#d8cfc4;margin-bottom:4px}.sl .v{font-family:Consolas,monospace;font-size:13px;color:var(--acc);background:#16110d;border-radius:6px;padding:1px 7px}.sl small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+input[type=range]{width:100%;accent-color:#e9a45a;margin:0}.fix{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.fix span{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:2px 8px}
+canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--line);border-radius:8px;display:block}
+#vp{position:relative;flex:1;min-height:0}.views{position:absolute;left:12px;top:10px;display:flex;gap:4px;background:#1f1813e8;border:1px solid var(--line);border-radius:9px;padding:3px;z-index:2}
+.views span{padding:5px 11px;border-radius:7px;cursor:pointer;color:var(--mute)}.views span.on{background:var(--raised);color:var(--text)}
+.legend{position:absolute;left:12px;bottom:12px;background:#1f1813e8;border:1px solid var(--line);border-radius:9px;padding:8px 10px;z-index:2;font-size:12px;max-width:470px}.legend div{margin:3px 0;color:#d8cfc4}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+.lab{position:fixed;pointer-events:none;font-size:12px;font-weight:700;color:var(--acc);text-shadow:0 1px 3px #000;white-space:nowrap}.lab.tk{color:#8a7a68;font-weight:400;font-size:10.5px}
+.card{background:#16110d;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:8px}.card .t{display:flex;justify-content:space-between;align-items:center}.big{font-size:22px;font-weight:800}.big small{font-size:11px;color:var(--mute);font-weight:400}
+.lt{font-size:11px;padding:2px 8px;border-radius:10px;background:#1e3324;color:#7fd39a}.lt.bad{background:#3a1d18;color:var(--bad)}.lt.mid{background:#33291a;color:var(--warn)}
+.ut>div{display:grid;grid-template-columns:1fr 92px 58px;align-items:center;gap:6px;font-size:11.5px;padding:3px 2px;border-bottom:1px solid #2a221c;color:#d8cfc4;cursor:pointer;border-radius:4px}.ut>div:hover{background:#2b2119}.ut small{color:var(--mute)}
+.ub{position:relative;height:7px;border-radius:3px;background:#2a221c}.ub i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;transition:width .15s ease,background .15s}.ub em{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.85}.ub u{position:absolute;top:-2px;bottom:-2px;width:1px;background:#ef6b5b;left:calc(100% / 1.2)}.ut b{text-align:right;font-family:Consolas,monospace;font-size:11px}
+.delta{background:#2a1712;border:1px solid #6b3a22;border-radius:8px;padding:8px 10px;color:#f1c9a6;font-size:12px;line-height:1.55;margin-bottom:6px}.delta.info{background:#1c1914;border-color:var(--line);color:#d8cfc4}
+.lgst{cursor:pointer;user-select:none;border-radius:5px;padding:1px 4px;margin:1px -4px}.lgst:hover{background:#2b2119}.lgst.off{opacity:.38;text-decoration:line-through}.lgst .cost{float:right;margin-left:14px;color:var(--acc);font-family:Consolas,monospace}
+#tip{position:fixed;z-index:9;pointer-events:none;background:#0f0c09f2;border:1px solid #6b4f2a;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.55;display:none;max-width:300px}#tip small{color:var(--mute)}
+.mtabs{display:flex;gap:4px;margin-bottom:6px}.mtabs span{flex:1;text-align:center;padding:4px 0;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--mute);font-size:11.5px}.mtabs span.on{background:#3a2a1a;color:var(--acc);border-color:#6b4f2a;font-weight:700}
+.cands{display:flex;flex-direction:column;gap:3px;margin-bottom:4px}.cands>div{display:grid;grid-template-columns:20px 10px 1fr auto;gap:4px 6px;align-items:center;padding:5px 8px;border-radius:7px;background:#16110d;border:1px solid transparent;cursor:pointer;font-size:12px}.cands>div:hover{border-color:#6b4f2a}.cands>div.on{border-color:var(--acc);background:#2b2119}.cands i{width:9px;height:9px;border-radius:50%;display:inline-block}.cands small{color:var(--mute)}.cands .sub{grid-column:3 / 5;font-size:11px;color:var(--mute)}.cands .gov{color:#f1c9a6}.cands .none{color:var(--bad)}
+.chg{margin-top:8px;background:#16110d;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;color:#f3dfb8;line-height:1.5}
+#pcw{height:200px;border-top:1px solid var(--line);position:relative;background:#16110d}#pc{width:100%;height:100%;display:block;cursor:crosshair}
+.pch{position:absolute;left:10px;top:6px;font-size:11.5px;color:var(--mute);display:flex;gap:8px;align-items:center}.pch b{color:var(--acc)}.pch .badge{background:#3a2a1a;color:var(--acc);border-radius:9px;padding:1px 8px;font-weight:700}.pch button{background:#2b2119;color:var(--text);border:1px solid #6b4f2a;border-radius:6px;font-size:11px;padding:1px 8px;cursor:pointer}
+#status{position:absolute;right:12px;bottom:12px;z-index:2;background:#1f1813e8;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12px;color:#f3dfb8;max-width:360px;display:none}
+.btn{display:inline-block;padding:4px 12px;border-radius:10px;background:#3a2a1a;color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;border:1px solid #6b4f2a}
+#toast{position:fixed;right:16px;bottom:16px;z-index:20;width:380px;background:#1f1813;border:1px solid #6b4f2a;border-radius:10px;padding:10px 12px;font-size:12px;display:none;box-shadow:0 6px 24px #000a}#toast pre{max-height:180px;overflow:auto;background:#16110d;border-radius:6px;padding:6px;font-size:10.5px;color:#d8cfc4;white-space:pre-wrap}
+</style></head><body>
+<header><b>집합 기반 설계</b><span class="tag">컨셉 · 예시 데이터</span><span class="note">스펙(하드 제약) → 교차범위 → 평행 축 2차 필터 → 후보 · 근거 → 3D 조립 불러오기. 숫자는 가짜 데이터 공급부(교체 가능)에서 나옵니다</span></header>
+<div class="wrap">
+  <!-- 왼쪽: 스펙 · 걸러지는 과정 · 부품별 분포 -->
+  <div class="col">
+    <h6>① 요구 스펙 · 조작 패널 <span class="note" style="font-weight:400">(1차 하드 제약)</span></h6>
+    <div class="sl"><div class="h">정격 토크 N·m<span class="v" id="vT"></span></div><input type="range" id="T" min="10" max="60" step="1" value="20"><small id="sT"></small></div>
+    <div class="sl"><div class="h">감속비 i (±1 %)<span class="v" id="vI"></span></div><input type="range" id="I" min="4" max="40" step="0.5" value="16"><small>9 이하는 1단도 후보 · 단별 배분은 조합마다</small></div>
+    <div class="sl"><div class="h">최대 외경 mm<span class="v" id="vD"></span></div><input type="range" id="D" min="40" max="120" step="1" value="90"><small>3D 설계 공간의 붉은 절단면과 연동</small></div>
+    <div class="sl"><div class="h">요구 여유 배수 (안전율 위에)<span class="v" id="vS"></span></div><input type="range" id="S" min="1" max="1.5" step="0.01" value="1"><small>기어 · 베어링 · 구조 모두 허용 ÷ 요구 ≥ 이 값</small></div>
+    <div class="sl"><div class="h">기어 우선 정도 k<span class="v" id="vK"></span></div><input type="range" id="K" min="0.8" max="1" step="0.01" value="0.92"><small>베어링 · 구조 이용률 ≤ 기어 이용률 × k</small></div>
+    <div class="fix"><span>수명 20,000 h</span><span>6급 · KA 1.25 (고정)</span><span>외력 Fr 4T · Fa 1.5T · M 0.5T</span></div>
+    <div class="chg" id="chg">조건을 바꾸면 무엇이 달라졌는지 여기에 표시됩니다</div>
+    <h6>② 걸러지는 과정</h6>
+    <div class="funnel" id="funnel"></div>
+    <h6>③ 부품별 분포와 목표 띠 <span class="note" style="font-weight:400">(십자 = 선택 조합 · 반짝임 = 마우스 올린 조합)</span></h6>
+    <div class="ctabs" id="ctabs"></div>
+    <canvas class="map" id="map"></canvas>
+    <div class="note" id="mapNote" style="margin-top:6px"></div>
+  </div>
+  <!-- 가운데: 3D + 평행 축 -->
+  <div class="col" style="padding:0;overflow:hidden;display:flex;flex-direction:column">
+    <div id="vp">
+      <div class="views" id="space"><span data-s="ds" class="on">설계 공간 (외경 × 감속비)</span><span data-s="mg">여유 지도 (기어 × 베어링)</span></div>
+      <div class="views" id="views" style="top:52px"><span data-v="iso" class="on">등각</span><span data-v="xy">위에서</span><span data-v="xz">옆에서</span></div>
+      <div class="views" id="dsmode" style="left:auto;right:12px"><span data-m="actual" class="on">실제 외경 분포</span><span data-m="env">상한 포락면</span></div>
+      <div class="views" id="gmode" style="left:auto;right:12px;display:none"><span data-g="pts" class="on">점</span><span data-g="con">등고선</span></div>
+      <div class="legend"><div><b style="color:var(--acc)">④ 구조 대결</b> <span style="color:var(--mute)">(눌러서 제외 → 차순위 구조가 메움 · 오른쪽 = 전체 1위 대비 무게)</span></div><div id="lgSt"></div><div id="lgA" style="color:var(--mute)"></div><div id="lgB" style="color:var(--mute)"></div></div>
+      <div id="status"></div>
+    </div>
+    <div id="pcw"><div class="pch"><b>평행 축</b><span>선 = 통과 조합 · 축 위를 드래그 = 2차 필터(범위) · 축 클릭 = 그 축 해제</span><span class="badge" id="pcBadge" style="display:none"></span><button id="pcReset" style="display:none">브러시 초기화</button></div><canvas id="pc"></canvas></div>
+  </div>
+  <!-- 오른쪽: 후보 · 근거 -->
+  <div class="col">
+    <h6>⑤ 후보</h6>
+    <div class="mtabs" id="cmode"><span data-c="struct" class="on">구조별 1위 (4종)</span><span data-c="all">전체 가벼운 순</span></div>
+    <div class="cands" id="cands"></div>
+    <h6>선택한 조합</h6>
+    <div id="insp"></div>
+  </div>
+</div>
+<div id="tip"></div>
+<div id="toast"></div>
+<script src="../vendor/three/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), fin = Number.isFinite, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const TOPO = ['ring_split_p45', 'ring_split_p3', 'ring_shared_p45', 'ring_shared_p3'];
+  const TNAME = { ring_split_p45: '링 분리 · 유성 4~5', ring_split_p3: '링 분리 · 유성 3', ring_shared_p45: '링 공유 · 유성 4~5', ring_shared_p3: '링 공유 · 유성 3' };
+  const TCOL = { ring_split_p45: 0x58a6ff, ring_split_p3: 0x56d4a0, ring_shared_p45: 0xe9a45a, ring_shared_p3: 0xe0607a };
+  const hex = c => '#' + c.toString(16).padStart(6, '0');
+  const COMP = [{ k: 'g2', name: '2단(출력단) 기어 세트' }, { k: 'g1', name: '1단 기어 세트' }, { k: 'pin', name: '핀 + 니들' }, { k: 'ob', name: '출력 베어링' }, { k: 'sb', name: '썬 지지 베어링' }];
+
+  // =====================================================================================
+  // 데이터 공급부 (DesignSpaceProvider) — 화면은 solveDesignSpace(요구) 하나만 부른다.
+  // 지금은 가짜(Mock) 구현. 실제 V2 단별 기어 DB + 베어링 DB 워커 솔버로 같은 모양(DesignSpaceResult)만 돌려주면 그대로 교체됨.
+  //   DesignRequirements = { torqueNm, targetRatio, ratioTolPct, maxOuterDiaMm, marginMultiple, gearFirstK, allowedTopologies[] }
+  //   DesignSpaceResult  = { combos[] (전 감속비 풀, 판정 포함), baseIds[] (1차 통과), funnel[], grids{S: cell[]}, axes, meta }
+  // =====================================================================================
+  const MockProvider = (() => {
+    const cache = new Map();
+    const OBRG = [{ code: 'RB2508', d: 25, D: 41, B: 8, g: 48 }, { code: 'RAU5005', d: 50, D: 61, B: 5, g: 32 }, { code: 'RB3510', d: 35, D: 55, B: 10, g: 95 }, { code: 'RAU7005', d: 70, D: 81, B: 5, g: 44 }, { code: 'RB4510', d: 45, D: 65, B: 10, g: 120 }];
+    const SBRG = [{ code: '6800', d: 10, D: 19, B: 5 }, { code: '6801', d: 12, D: 21, B: 5 }, { code: '6700', d: 10, D: 15, B: 4 }, { code: '6802', d: 15, D: 24, B: 5 }];
+    function gen(T) {   // 토크별 풀 (결정적 난수)
+      if (cache.has(T)) return cache.get(T);
+      let seed = 20261201; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return u / 6 - .5; };
+      const k = Math.cbrt(T / 20), pool = [];
+      const mkStage = (iS, n, mod, b) => { let zs = 14 + Math.floor(rnd() * 12), zr = Math.round(zs * (iS - 1)); while ((zs + zr) % n) zr++; const zp = Math.floor((zr - zs) / 2);
+        const xs = +(g() * .4).toFixed(3), xp = +(g() * .3).toFixed(3), xr = +(xs + 2 * xp).toFixed(3) * 0 + +(g() * .2).toFixed(3);
+        return { module: mod, helixAngleDeg: rnd() < .4 ? 12 : 0, nPlanets: n, teeth: { sun: zs, planet: zp, ring: zr }, profileShift: { sun: xs, planet: xp, ring: xr },
+          workingCenterDistanceMm: +(mod * (zs + zp) / 2 + mod * (xs + xp) * .95).toFixed(3), faceWidthMm: b, ringOuterDiaMm: +(mod * zr + 6 * mod + 4).toFixed(1), ratio: 1 + zr / zs,
+          planetBearing: { code: `풀니들 Ø${(mod * 2.5).toFixed(1)}×${b}`, d: +(mod * 5).toFixed(1), D: +(mod * 10).toFixed(1), B: b, rows: 1 } }; };
+      for (let id = 1; id <= 16000; id++) {
+        const two = rnd() > .22, topo = two ? TOPO[Math.floor(rnd() * 4)] : (rnd() < .6 ? TOPO[0] : TOPO[1]), n3 = /p3$/.test(topo), shared = /shared/.test(topo);
+        const nP = n3 ? 3 : (rnd() < .5 ? 4 : 5), mods = [0.4, 0.5, 0.6, 0.8, 1.0].map(m => +(m * Math.max(.8, k)).toFixed(2));
+        let stages;
+        if (!two) { const iS = 3.5 + 6.5 * rnd(); stages = [mkStage(iS, nP, mods[1 + Math.floor(rnd() * 4)], +(4 + 8 * rnd()).toFixed(1))]; }
+        else { const r = 8 + 32 * Math.pow(rnd(), 1.1), i2 = Math.sqrt(r) * (.8 + .35 * rnd()), i1 = r / i2;
+          stages = [mkStage(clamp(i1, 2.5, 10), shared ? nP : (rnd() < .5 ? 3 : nP), mods[Math.floor(rnd() * 3)], +(3 + 6 * rnd()).toFixed(1)), mkStage(clamp(i2, 2.5, 10), nP, mods[1 + Math.floor(rnd() * 3)], +(4 + 8 * rnd()).toFixed(1))]; }
+        const ratio = stages.reduce((p, s) => p * s.ratio, 1);
+        const Xg = 1 + .75 * Math.pow(rnd(), 1.5), c = .78 + .6 * rnd();
+        const ODnat = k * (44 + (two ? 6 : 0) + .32 * ratio + (n3 ? -2 : 0) + (shared ? -3 : 0)), OD = +(ODnat * c).toFixed(1);
+        const pen = { ring_split_p45: 0, ring_split_p3: .9, ring_shared_p45: .6, ring_shared_p3: 1.5 }[topo];
+        const w = (8.6 + .055 * ratio + (two ? 2.0 : 0) + pen) * (.7 + .28 * c * c + .34 / (c * c * c)) * Math.pow(Xg, .85) * (1 + .06 * g());
+        const mass = +(20 * k * k * k * w).toFixed(1), Y = Xg / .92 * (.82 + .6 * rnd());
+        const st = two ? ['1단', '2단'] : ['1단'], last = st[st.length - 1];
+        const P = (key, label, mode, cls, comp, U) => ({ key, label, mode, cls, comp, U: +U.toFixed(3) });
+        const parts = [P('g_last_bend', `${last} 유성`, '치근 굽힘', 'gear', 'g2', 1 / Xg), P('g_last_pit', `${last} 썬`, '치면 피팅', 'gear', 'g2', (.84 + .15 * rnd()) / Xg)];
+        if (two) parts.push(P('g_first_pit', '1단 썬', '치면 피팅', 'gear', 'g1', (.78 + .21 * rnd()) / Xg), P('g_first_bend', '1단 유성', '치근 굽힘', 'gear', 'g1', (.7 + .25 * rnd()) / Xg));
+        parts.push(P('ob_l10', '출력 베어링', '수명 L10', 'bearing', 'ob', 1 / Y), P('pb_last', `${last} 유성 베어링`, '수명 L10', 'bearing', 'pin', (.62 + .3 * rnd()) / Y * 1.05),
+          P('pin_last', `${last} 유성 핀`, '굽힘', 'structure', 'pin', (.3 + .5 * rnd()) / Xg), P('web_last', `${last} 캐리어`, '기둥 굽힘', 'structure', 'pin', (.2 + .55 * rnd()) / Xg));
+        if (two) parts.push(P('pb_first', '1단 유성 베어링', '수명 L10', 'bearing', 'pin', (.5 + .35 * rnd()) / Y), P('sb_l10', '2단 썬 지지 베어링', '수명 L10', 'bearing', 'sb', .3 + .35 * rnd()));
+        const ob = OBRG[Math.min(OBRG.length - 1, Math.floor(rnd() * 3 + (OD > 70 ? 1 : 0)))];
+        const share = { g2: two ? .4 : .6, g1: two ? .2 : 0, pin: .12, ob: ob.g / mass, sb: two ? .03 : 0 };
+        const compMass = {}; for (const kk in share) compMass[kk] = share[kk] ? +(mass * share[kk] * (1 + .15 * g())).toFixed(1) : 0;
+        pool.push({ id, topology: topo, stageCount: two ? 2 : 1, ratio: +ratio.toFixed(3), OD, mass, density: +(T / (mass / 1000)).toFixed(2), stages, parts, Xg, Y,
+          outputBearing: { code: ob.code, d: ob.d, D: ob.D, B: ob.B }, sunSupportBearing: two ? SBRG[Math.floor(rnd() * SBRG.length)] : null, interStageGapMm: two ? +(1 + rnd()).toFixed(1) : 0,
+          compMass, v0: rnd() > .03 });
+      }
+      cache.set(T, pool); return pool;
+    }
+    // 판정: 요구 여유 S · 기어 우선 k · 검증. (감속비 · 외경 · 구조는 1차 통과 집합에서)
+    function judge(c, S, k) {
+      const gU = Math.max(...c.parts.filter(p => p.cls === 'gear').map(p => p.U)), worst = c.parts.reduce((m, p) => p.U > m.U ? p : m, c.parts[0]);
+      const other = c.parts.filter(p => p.cls !== 'gear').reduce((m, p) => p.U > m.U ? p : m, { U: 0 });
+      if (worst.U * S > 1 + 1e-9) return { ok: false, code: 'U', part: worst, why: `${worst.label} ${worst.mode} 이용률 ${(worst.U * S).toFixed(2)} 초과` };
+      if (other.U > Math.max(gU * k, .7)) return { ok: false, code: 'ORDER', part: other, why: `${other.label} ${other.mode}이 기어보다 먼저 한계 (${other.U.toFixed(2)} > ${gU.toFixed(2)} × ${k})` };
+      if (!c.v0) return { ok: false, code: 'VERIFY', part: null, why: '정밀 검증 탈락 (핀 처짐 → 하중 쏠림)' };
+      return { ok: true, code: '', part: worst, why: '' };
+    }
+    const AX = { od: [40, 120], ratio: [4, 40], nd: 20, ni: 24 };   // 칸 = 외경 4 mm × 감속비 1.5
+    function grid(pool, S, k, allow, env) {   // 격자점 = 칸 중심. 통과 조합이 없으면 null (구멍)
+      const N1 = AX.nd + 1, cells = new Array(N1 * (AX.ni + 1)).fill(null), dOd = (AX.od[1] - AX.od[0]) / AX.nd, dR = (AX.ratio[1] - AX.ratio[0]) / AX.ni;
+      for (const c of pool) { if (!allow.has(c.topology) || !judge(c, S, k).ok) continue;
+        const j = Math.round((c.ratio - AX.ratio[0]) / dR); if (j < 0 || j > AX.ni) continue;
+        if (env) { const i0 = Math.max(0, Math.ceil((c.OD - AX.od[0]) / dOd - 1e-9)); for (let i = i0; i <= AX.nd; i++) { const q = j * N1 + i; if (!cells[q] || c.density > cells[q].d) cells[q] = { d: c.density, id: c.id, topo: c.topology, stage: c.stageCount }; } }
+        else { const i = Math.round((c.OD - AX.od[0]) / dOd); if (i < 0 || i > AX.nd) continue; const q = j * N1 + i; if (!cells[q] || c.density > cells[q].d) cells[q] = { d: c.density, id: c.id, topo: c.topology, stage: c.stageCount }; } }
+      return cells;
+    }
+    async function solveDesignSpace(R) {
+      const pool = gen(R.torqueNm), allow = new Set(R.allowedTopologies), S = R.marginMultiple, k = R.gearFirstK, tol = R.ratioTolPct / 100;
+      const combos = pool.map(c => { const j = judge(c, S, k), inRatio = Math.abs(c.ratio / R.targetRatio - 1) <= tol, inOD = c.OD <= R.maxOuterDiaMm, allowed = allow.has(c.topology);
+        return Object.assign(c, { judge: j, inRatio, inOD, allowed, base: j.ok && inRatio && inOD && allowed }); });
+      const win = combos.filter(c => c.inRatio), f1 = win.filter(c => c.inOD), f2 = f1.filter(c => c.judge.code !== 'U' && c.judge.code !== 'ORDER'), f3 = f2.filter(c => c.allowed), f4 = f3.filter(c => c.judge.ok);
+      const funnel = [['생성 조합 (전 감속비)', combos.length], [`감속비 ${R.targetRatio} ±${R.ratioTolPct} %`, win.length], [`외경 ≤ Ø${R.maxOuterDiaMm}`, f1.length], ['여유 · 기어 우선 통과', f2.length], ['구조 선택', f3.length], ['정밀 검증 통과', f4.length]];
+      const env = !!R.envelope, grids = {}; for (const s of [1.0, 1.2, 1.4, S]) grids[s.toFixed(2)] = grid(combos, s, k, allow, env);
+      return { combos, baseIds: f4.map(c => c.id), funnel, grids, axes: AX, meta: { provider: 'mock', T: R.torqueNm } };
+    }
+    return { solveDesignSpace, judge };
+  })();
+  const provider = MockProvider;   // ← 실제 엔진: { solveDesignSpace: req => workerCall('solve', req) }
+
+  // =====================================================================================
+  // 단일 상태 (SSOT): 계층 1 스펙(하드) → baseFeasibleSet / 계층 2 3D 클릭 → selectedId / 계층 3 평행 축 브러시 → filteredSet
+  // =====================================================================================
+  const state = { req: { T: 20, i: 16, D: 90, S: 1, K: .92 }, allow: new Set(TOPO), envelope: false, space: 'ds', gmode: 'pts', cmode: 'struct', comp: 'g2',
+    brush: {}, selectedId: null, hoveredId: null, result: null, byId: new Map(), base: [], filtered: [], prev: null };
+  const PCAX = [{ k: 'ratio', n: '감속비', f: c => c.ratio }, { k: 'OD', n: '외경 mm', f: c => c.OD }, { k: 'gm', n: '기어 여유', f: c => gearMargin(c) }, { k: 'bm', n: '베어링 여유', f: c => brgMargin(c) }, { k: 'den', n: '토크 밀도 N·m/kg', f: c => c.density }];
+  const gearU = c => Math.max(...c.parts.filter(p => p.cls === 'gear').map(p => p.U)), brgU = c => Math.max(...c.parts.filter(p => p.cls === 'bearing').map(p => p.U));
+  const gearMargin = c => 1 / gearU(c), brgMargin = c => 1 / brgU(c), worstPart = c => c.parts.reduce((m, p) => p.U > m.U ? p : m, c.parts[0]);
+  const get = id => state.byId.get(id);
+
+  let solveTimer = null, reqSeq = 0;
+  function requestSolve() { clearTimeout(solveTimer); solveTimer = setTimeout(runSolve, 50); }   // 50 ms 디바운스
+  async function runSolve() {
+    const my = ++reqSeq, r = state.req;
+    const res = await provider.solveDesignSpace({ torqueNm: r.T, targetRatio: r.i, ratioTolPct: 1, maxOuterDiaMm: r.D, marginMultiple: r.S, gearFirstK: r.K, allowedTopologies: [...state.allow], envelope: state.envelope });
+    if (my !== reqSeq) return;   // 최신 요청만 반영
+    state.result = res; state.byId = new Map(res.combos.map(c => [c.id, c]));
+    state.base = res.baseIds.map(get).sort((a, b) => a.mass - b.mass);
+    applyBrush(); summarizeChange(); invalidate('all');
+  }
+  function applyBrush() {
+    const act = Object.entries(state.brush).filter(([, v]) => v);
+    state.filtered = state.base.filter(c => act.every(([k, [a, b]]) => { const v = PCAX.find(x => x.k === k).f(c); return v >= a && v <= b; }));
+  }
+  const best = () => state.filtered[0] || null;
+  function summarizeChange() {
+    const b = state.base[0], cur = { n: state.base.length, m: b ? b.mass : null, id: b ? b.id : -1 }, p = state.prev;
+    if (p && (p.n !== cur.n || p.id !== cur.id || Math.abs((p.m || 0) - (cur.m || 0)) > .5))
+      $('chg').innerHTML = `통과 ${p.n.toLocaleString()} → <b>${cur.n.toLocaleString()}</b>개` + (cur.m && p.m ? ` · 1위 ${p.m.toFixed(0)} → <b>${cur.m.toFixed(0)}</b> g (${cur.m >= p.m ? '+' : ''}${((cur.m / p.m - 1) * 100).toFixed(1)} %)` + (p.id !== cur.id ? ' · <b>1위 조합이 바뀜</b>' : '') : cur.m ? '' : ' · <b style="color:var(--bad)">통과 조합 없음</b>');
+    state.prev = cur;
+  }
+
+  // ---------------- 렌더 스케줄 (requestAnimationFrame 묶음) ----------------
+  const dirty = new Set(); let raf = 0;
+  function invalidate(...what) { what.forEach(w => dirty.add(w)); if (!raf) raf = requestAnimationFrame(flush); }
+  function flush() { raf = 0; const fl = new Set(dirty); dirty.clear(); if (!state.result) return; const all = fl.has('all'), d = k => all || fl.has(k);
+    if (all) { renderFunnel(); renderLegend(); build3D(); }
+    if (d('filter')) { renderBadge(); place3DMarkers(); }
+    if (all || d('filter') || d('list')) renderCands();
+    if (all || d('filter') || d('sel')) renderInspector();
+    if (all || d('filter') || d('sel') || d('hover')) { renderBars(); drawMap(); drawPC(); place3DMarkers(); }
+  }
+
+  // ---------------- 왼쪽 ----------------
+  function renderFunnel() { const F = state.result.funnel, mx = Math.log10(F[0][1]);
+    $('funnel').innerHTML = F.map(([k, n]) => `<div><span>${k}</span><i style="width:${Math.max(6, Math.log10(Math.max(1, n)) / mx * 150).toFixed(0)}px"></i><b>${n.toLocaleString()}</b></div>`).join('');
+    $('sT').textContent = `피크 ${state.req.T * 2} · 비상 ${state.req.T * 3} N·m`; }
+  $('ctabs').innerHTML = COMP.map(c => `<span data-k="${c.k}" class="${c.k === state.comp ? 'on' : ''}">${c.name}</span>`).join('');
+  $('ctabs').onclick = e => { const k = e.target.dataset?.k; if (k) setComp(k); };
+  function setComp(k) { state.comp = k; document.querySelectorAll('#ctabs span').forEach(s => s.classList.toggle('on', s.dataset.k === k)); drawMap(); }
+  const compMargin = (c, k) => { const ps = c.parts.filter(p => p.comp === k); return ps.length ? 1 / Math.max(...ps.map(p => p.U)) : NaN; };
+  let pulse = 0;
+  function drawMap() {
+    if (!state.result) return; const cv = $('map'), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; const x = cv.getContext('2d'); x.scale(dpr, dpr);
+    const k = state.comp, S = state.req.S, K = state.req.K, gear = k === 'g2' || k === 'g1', band = gear ? [S, S / .85] : [S / K, 99];
+    const win = state.result.combos.filter(c => c.inRatio && fin(compMargin(c, k)) && c.compMass[k] > 0);
+    if (!win.length) { x.fillStyle = '#a59078'; x.font = '12px Malgun Gothic'; x.fillText('이 감속비에는 이 부품이 없음 (예: 1단 감속기는 1단 · 썬 지지 없음)', 12, H / 2); $('mapNote').textContent = ''; return; }
+    const ms = win.map(c => c.compMass[k]), m0 = Math.min(...ms) * .9, m1 = Math.max(...ms) * 1.05, xr = [.6, 5];
+    const L = 40, R = W - 10, T = 12, B = H - 28, X = v => L + (Math.log(clamp(v, xr[0], xr[1])) - Math.log(xr[0])) / (Math.log(xr[1]) - Math.log(xr[0])) * (R - L), Y = v => B - (v - m0) / (m1 - m0) * (B - T);
+    x.fillStyle = 'rgba(233,164,90,.13)'; x.fillRect(X(band[0]), T, X(Math.min(band[1], xr[1])) - X(band[0]), B - T);
+    x.strokeStyle = '#e9a45a'; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(X(1), T); x.lineTo(X(1), B); x.stroke(); x.setLineDash([]);
+    for (const c of win) { const mg = compMargin(c, k), inb = mg >= band[0] && mg <= band[1]; x.fillStyle = c.base ? (inb ? '#e9a45a' : '#8a7a68') : (mg < 1 ? '#7a3a2e' : '#4a3f36'); x.beginPath(); x.arc(X(mg), Y(c.compMass[k]), c.base ? 2.2 : 1.5, 0, 7); x.fill(); }
+    x.fillStyle = '#a59078'; x.font = '11px Malgun Gothic'; x.fillText('허용 ÷ 요구 (로그) →', L, H - 9); x.save(); x.translate(12, B); x.rotate(-Math.PI / 2); x.fillText('부품 질량 g →', 0, 0); x.restore();
+    x.fillStyle = '#e9a45a'; x.fillText('1.0', X(1) + 3, T + 10); x.fillText('목표 띠', X(band[0]) + 3, T + 24);
+    const s = get(state.selectedId);
+    if (s && fin(compMargin(s, k)) && s.compMass[k] > 0) { const px = X(compMargin(s, k)), py = Y(s.compMass[k]);
+      x.strokeStyle = '#ffffff'; x.lineWidth = 1; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(px, T); x.lineTo(px, B); x.moveTo(L, py); x.lineTo(R, py); x.stroke(); x.setLineDash([]);
+      x.beginPath(); x.arc(px, py, 5, 0, 7); x.stroke(); x.fillStyle = '#fff'; x.fillText(`선택 #${s.id} · ${compMargin(s, k).toFixed(2)} · ${s.compMass[k].toFixed(0)} g`, Math.min(px + 7, R - 150), Math.max(py - 7, T + 10)); }
+    const h = get(state.hoveredId);
+    if (h && h !== s && fin(compMargin(h, k)) && h.compMass[k] > 0) { const ph = .5 + .5 * Math.sin(pulse); x.strokeStyle = `rgba(120,220,255,${.5 + .5 * ph})`; x.lineWidth = 2; x.beginPath(); x.arc(X(compMargin(h, k)), Y(h.compMass[k]), 5 + 4 * ph, 0, 7); x.stroke(); }
+    const nb = win.filter(c => c.base && compMargin(c, k) >= band[0] && compMargin(c, k) <= band[1]).length;
+    $('mapNote').innerHTML = `<b style="color:var(--text)">${COMP.find(c => c.k === k).name}</b> · 감속비 구간 ${win.length}개 중 통과 · 띠 안 <b style="color:var(--acc)">${nb}</b>개 · 띠 = ${gear ? `${band[0].toFixed(2)}~${band[1].toFixed(2)} (기어 이용률 0.85~1.00)` : `≥ ${band[0].toFixed(2)} (기어보다 먼저 한계 금지)`}<br>주황 = 통과 · 띠 안 / 회색 = 통과 · 과잉 / 붉은 = 1.0 미만 탈락`;
+  }
+
+  // ---------------- 3D ----------------
+  const host = $('vp'), TH = THREE, renderer = new TH.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); host.appendChild(renderer.domElement);
+  const scene = new TH.Scene(); scene.background = new TH.Color(0x17130f); const cam = new TH.PerspectiveCamera(38, 1, .1, 200);
+  scene.add(new TH.HemisphereLight(0xffffff, 0x2a1d12, 1)); const dl = new TH.DirectionalLight(0xffffff, .55); dl.position.set(5, 10, 6); scene.add(dl);
+  const gridH = new TH.GridHelper(10, 10, 0x6b4f2a, 0x2e2620); gridH.position.set(5, 0, 5); scene.add(gridH);
+  const axisMat = new TH.LineBasicMaterial({ color: 0xe9a45a }); [[[0, 0, 0], [10.6, 0, 0]], [[0, 0, 0], [0, 6.4, 0]], [[0, 0, 0], [0, 0, 10.6]]].forEach(([a, b]) => scene.add(new TH.Line(new TH.BufferGeometry().setFromPoints([new TH.Vector3(...a), new TH.Vector3(...b)]), axisMat)));
+  const dsG = new TH.Group(), mgG = new TH.Group(), mkG = new TH.Group(); scene.add(dsG, mgG, mkG);
+  const Yr = { lo: 30, hi: 100 }, YD = v => (v - Yr.lo) / (Yr.hi - Yr.lo) * 6;
+  const XD = od => (od - 40) / 80 * 10, ZI = r => (r - 4) / 36 * 10, SX = g => (g - .9) / 1.0 * 10, SZ = b => (b - .9) / 2.1 * 10;
+  const pos3 = c => state.space === 'ds' ? new TH.Vector3(XD(c.OD), YD(c.density), ZI(c.ratio)) : new TH.Vector3(SX(gearMargin(c)), c.base ? YD(c.density) : .03, SZ(brgMargin(c)));
+  const labs = [], lab = (cls, t = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = t; document.body.appendChild(d); const o = { d, v: new TH.Vector3(), on: true }; labs.push(o); return o; };
+  const L = { x: lab('lab'), y: lab('lab', '토크 밀도 N·m/kg ↑'), z: lab('lab'), best: lab('lab'), sel: lab('lab'), ticks: Array.from({ length: 14 }, () => lab('lab tk')), lay: [lab('lab'), lab('lab'), lab('lab')] };
+  L.y.v.set(0, 6.7, 0);
+  const disposeGroup = g => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose?.(); }); g.clear(); };
+  const segLines = (arr, mat) => { const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(arr, 3)); const l = new TH.LineSegments(g, mat); if (mat.isLineDashedMaterial) l.computeLineDistances(); return l; };
+  let dsSurf = null, mgPts = null, mgIds = [], mgSurf = null;
+  function setTicks(xs, zs, ys) { let n = 0; for (const [t, v] of [...xs, ...zs, ...ys]) { const o = L.ticks[n++]; o.d.textContent = t; o.v.copy(v); o.on = true; } for (; n < L.ticks.length; n++) L.ticks[n].on = false; }
+  function build3D() {
+    const res = state.result, ds = state.space === 'ds'; dsG.visible = ds; mgG.visible = !ds;
+    $('dsmode').style.display = ds ? 'flex' : 'none'; $('gmode').style.display = ds ? 'none' : 'flex';
+    // 높이 범위: 통과 조합 토크 밀도
+    const dens = res.combos.filter(c => c.judge.ok && c.allowed).map(c => c.density).sort((a, b) => a - b);
+    if (dens.length) { Yr.lo = dens[Math.floor(dens.length * .02)] * .92; Yr.hi = dens[dens.length - 1] * 1.02; }
+    const yt = [0, 1, 2].map(n => Yr.lo + (Yr.hi - Yr.lo) * (n + 1) / 4).map(v => [v.toFixed(0), new TH.Vector3(-.5, YD(v), 0)]);
+    disposeGroup(dsG); disposeGroup(mgG); dsSurf = mgPts = mgSurf = null;
+    if (ds) buildDS(res, yt); else buildMG(res, yt);
+  }
+  function buildDS(res, yt) {
+    const AX = res.axes, N1 = AX.nd + 1, D = state.req.D, cells = res.grids[state.req.S.toFixed(2)];
+    const geo = new TH.PlaneGeometry(10, 10, AX.nd, AX.ni); geo.rotateX(-Math.PI / 2); geo.translate(5, 0, 5);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), cc = new TH.Color(), idx = [];
+    for (let q = 0; q < pos.count; q++) { const c = cells[q]; pos.setY(q, c ? YD(c.d) : 0);
+      if (c) { const od = AX.od[0] + (AX.od[1] - AX.od[0]) * (q % N1) / AX.nd, out = od > D; cc.setHex(TCOL[c.topo]); const t = (out ? .28 : .55) + (out ? 0 : .45) * clamp((c.d - Yr.lo) / (Yr.hi - Yr.lo), 0, 1); col.set([cc.r * t, cc.g * t, cc.b * t], q * 3); } }
+    for (let j = 0; j < AX.ni; j++) for (let i = 0; i < AX.nd; i++) { const a = j * N1 + i, b = a + 1, c = a + N1, d = c + 1; if (cells[a] && cells[b] && cells[c] && cells[d]) idx.push(a, c, b, c, d, b); }   // 빈칸은 비워 둠 (보간 없음)
+    geo.setIndex(idx); geo.setAttribute('color', new TH.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    dsSurf = new TH.Mesh(geo, new TH.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: TH.DoubleSide, transparent: true, opacity: .84 })); dsG.add(dsSurf);
+    // 점(통과 칸 중심)도 찍어 구멍 사이 고립 칸을 보이게
+    const vx = (q, c) => [10 * (q % N1) / AX.nd, YD(c.d), 10 * Math.floor(q / N1) / AX.ni];
+    // 안전율 층 (현재 요구 여유에 가까운 층 하이라이트)
+    [[1.0, 0x9fc3ff], [1.2, 0xe9c05a], [1.4, 0xef6b5b]].forEach(([s, hc], li) => { const G = res.grids[s.toFixed(2)], arr = [], on = Math.abs(s - state.req.S) < .05;
+      for (let j = 0; j <= AX.ni; j += 2) for (let i = 0; i < AX.nd; i++) { const a = j * N1 + i; if (G[a] && G[a + 1]) arr.push(...vx(a, G[a]), ...vx(a + 1, G[a + 1])); }
+      for (let i = 0; i <= AX.nd; i += 2) for (let j = 0; j < AX.ni; j++) { const a = j * N1 + i; if (G[a] && G[a + N1]) arr.push(...vx(a, G[a]), ...vx(a + N1, G[a + N1])); }
+      dsG.add(segLines(arr, new TH.LineBasicMaterial({ color: hc, transparent: true, opacity: on ? .95 : .28 })));
+      const edge = [...Array(AX.ni + 1).keys()].map(j => G[j * N1 + AX.nd] ? [j, G[j * N1 + AX.nd]] : null).filter(Boolean)[0];
+      L.lay[li].d.textContent = edge ? `안전율 ${s.toFixed(1)}${on ? ' ◀ 현재' : ''}` : ''; L.lay[li].d.style.color = hex(hc); L.lay[li].on = !!edge; if (edge) L.lay[li].v.set(10.4, YD(edge[1].d), 10 * edge[0] / AX.ni); });
+    // 단수 전환(1단 한계 / 2단) 점선 · 구조 승자 경계 실선
+    const stg = [], top = [], mid = (a, b) => { const p = vx(a, cells[a]), q = vx(b, cells[b]); return [(p[0] + q[0]) / 2, Math.max(p[1], q[1]) + .03, (p[2] + q[2]) / 2]; };
+    const hx = 5 / AX.nd, hz = 5 / AX.ni;
+    for (let j = 0; j <= AX.ni; j++) for (let i = 0; i <= AX.nd; i++) { const a = j * N1 + i; if (!cells[a]) continue;
+      if (i < AX.nd && cells[a + 1]) { const m = mid(a, a + 1), seg = [m[0], m[1], m[2] - hz, m[0], m[1], m[2] + hz]; if (cells[a].stage !== cells[a + 1].stage) stg.push(...seg); else if (cells[a].topo !== cells[a + 1].topo) top.push(...seg); }
+      if (j < AX.ni && cells[a + N1]) { const m = mid(a, a + N1), seg = [m[0] - hx, m[1], m[2], m[0] + hx, m[1], m[2]]; if (cells[a].stage !== cells[a + N1].stage) stg.push(...seg); else if (cells[a].topo !== cells[a + N1].topo) top.push(...seg); } }
+    dsG.add(segLines(stg, new TH.LineDashedMaterial({ color: 0xffffff, dashSize: .12, gapSize: .08 })));   // 구조 경계는 곡면 색으로만 (격자 계단선 제거 — 사용자 지적)
+    // 최대 외경 절단면 (반투명 수직 벽) + 목표 감속비 바닥선
+    const wall = new TH.Mesh(new TH.PlaneGeometry(10, 6.2), new TH.MeshBasicMaterial({ color: 0xef6b5b, transparent: true, opacity: .13, side: TH.DoubleSide, depthWrite: false })); wall.rotation.y = Math.PI / 2; wall.position.set(XD(D), 3.1, 5); dsG.add(wall);
+    dsG.add(segLines([XD(D), 0, 0, XD(D), 0, 10, XD(D), 6.2, 0, XD(D), 6.2, 10], new TH.LineBasicMaterial({ color: 0xef6b5b })), segLines([0, .02, ZI(state.req.i), 10, .02, ZI(state.req.i)], new TH.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7 })));
+    L.x.d.textContent = state.envelope ? '외경 상한 mm (포락) →' : '실제 외경 mm →'; L.x.v.set(10.9, 0, 0); L.z.d.textContent = '감속비 →'; L.z.v.set(0, 0, 10.9);
+    setTicks([40, 60, 80, 100, 120].map(v => [v, new TH.Vector3(XD(v), 0, -.5)]), [4, 10, 16, 25, 32, 40].map(v => [v, new TH.Vector3(-.5, 0, ZI(v))]), yt);
+    $('lgA').innerHTML = `곡면 = (${state.envelope ? '외경 상한' : '실제 외경'}, 감속비) 칸의 최고 토크 밀도 · 색 = 이기는 구조 · <b style="color:#fff">흰 점선 = 1단 한계 / 2단 전환</b> · 색이 바뀌는 곳 = 구조 경계`;
+    $('lgB').innerHTML = `선 그물 = 안전율 1.0 / 1.2 / 1.4 층 (현재 층 밝게) · 붉은 벽 = 최대 외경 Ø${D} (바깥 어둡게) · 빈칸 = 통과 조합 0개 · 클릭 = 가장 가까운 실존 조합으로 스냅`;
+  }
+  function buildMG(res, yt) {
+    const S = state.req.S, K = state.req.K, win = res.combos.filter(c => c.inRatio); mgIds = win.map(c => c.id);
+    const m = new TH.InstancedMesh(new TH.SphereGeometry(.08, 10, 8), new TH.MeshStandardMaterial({ roughness: .5 }), Math.max(1, win.length)), m4 = new TH.Matrix4(), q = new TH.Quaternion(), cc = new TH.Color();
+    win.forEach((c, n) => { const ok = c.base, sc = ok ? 1 : .6; m4.compose(pos3(c), q, new TH.Vector3(sc, ok ? 1 : .25, sc)); m.setMatrixAt(n, m4); cc.setHex(ok ? TCOL[c.topology] : c.judge.code === 'VERIFY' ? 0xb0503e : 0x3a322b); m.setColorAt(n, cc); });
+    m.count = win.length; mgPts = m; m.visible = state.gmode === 'pts'; mgG.add(m);
+    if (state.gmode === 'con') { // 등고선: 통과 조합 토크 밀도의 부드러운 최대 껍질
+      const NG = 48, N1 = NG + 1, D = new Float32Array(N1 * N1), W = new Float32Array(N1 * N1);
+      for (const c of win) if (c.base) { const i = Math.round(SX(gearMargin(c)) / 10 * NG), j = Math.round(SZ(brgMargin(c)) / 10 * NG); for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii > NG || jj > NG) continue; const w = Math.exp(-(di * di + dj * dj) / 12), k2 = jj * N1 + ii; W[k2] += w; D[k2] = Math.max(D[k2], YD(c.density) * Math.min(1, w * 1.6)); } }
+      const geo = new TH.PlaneGeometry(10, 10, NG, NG); geo.rotateX(-Math.PI / 2); geo.translate(5, 0, 5); const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+      for (let k2 = 0; k2 < pos.count; k2++) { pos.setY(k2, D[k2]); const t = D[k2] / 6; col.set([.35 + .65 * t, .2 + .6 * t, .1 + .3 * t], k2 * 3); }
+      geo.setAttribute('color', new TH.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); mgSurf = new TH.Mesh(geo, new TH.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: TH.DoubleSide, transparent: true, opacity: .9 })); mgG.add(mgSurf); }
+    mgG.add(segLines([SX(S), .01, 0, SX(S), .01, 10, 0, .01, SZ(S), 10, .01, SZ(S)], new TH.LineBasicMaterial({ color: 0xef6b5b })), segLines([SX(1), .015, SZ(1 / K), SX(1.9), .015, SZ(Math.min(3, 1.9 / K))], new TH.LineDashedMaterial({ color: 0xe9a45a, dashSize: .25, gapSize: .2 })));
+    L.x.d.textContent = '기어 여유 (허용 ÷ 요구) →'; L.x.v.set(10.9, 0, 0); L.z.d.textContent = '베어링 여유 →'; L.z.v.set(0, 0, 10.9); L.lay.forEach(o => o.on = false);
+    setTicks([1, 1.2, 1.4, 1.6, 1.8].map(v => [v.toFixed(1), new TH.Vector3(SX(v), 0, -.5)]), [1, 1.5, 2, 2.5, 3].map(v => [v.toFixed(1), new TH.Vector3(-.5, 0, SZ(v))]), yt);
+    $('lgA').innerHTML = `감속비 ${state.req.i} ±1 % 조합만 · 높이 = 토크 밀도 · 바닥에 깔린 점 = 탈락 (마우스 올리면 사유) · 붉은 선 = 요구 여유 ${S.toFixed(2)}`;
+    $('lgB').innerHTML = `점선 = 기어 우선 균형선 (베어링 여유 = 기어 여유 ÷ ${K})`;
+  }
+  const mBest = new TH.Mesh(new TH.OctahedronGeometry(.24), new TH.MeshStandardMaterial({ color: 0xffd54a, emissive: 0x664400 }));
+  const mSel = new TH.Mesh(new TH.TorusGeometry(.38, .035, 8, 40), new TH.MeshBasicMaterial({ color: 0xffffff })), mHov = new TH.Mesh(new TH.TorusGeometry(.28, .03, 8, 32), new TH.MeshBasicMaterial({ color: 0x78dcff }));
+  mSel.rotation.x = mHov.rotation.x = Math.PI / 2; mkG.add(mBest, mSel, mHov);
+  function place3DMarkers() {
+    const b = best(), s = get(state.selectedId), h = get(state.hoveredId);
+    mBest.visible = !!b; L.best.on = !!b; if (b) { const p = pos3(b); mBest.position.copy(p).add(new TH.Vector3(0, .2, 0)); L.best.v.copy(p).add(new TH.Vector3(0, .75, 0)); L.best.d.textContent = `★ 정답${Object.values(state.brush).some(Boolean) ? '(필터 내)' : ''} ${b.density.toFixed(0)} N·m/kg · ${b.mass.toFixed(0)} g · Ø${b.OD.toFixed(0)}`; }
+    mSel.visible = !!s; L.sel.on = !!s && s !== b; if (s) { const p = pos3(s); mSel.position.copy(p); L.sel.v.copy(p).add(new TH.Vector3(0, -.45, 0)); L.sel.d.textContent = `선택 #${s.id}`; L.sel.d.style.color = '#fff'; }
+    mHov.visible = !!h && h !== s; if (h) mHov.position.copy(pos3(h));
+  }
+
+  // ---------------- 3D 조작 · 선택 (계층 2) ----------------
+  const tgt = new TH.Vector3(5, 1.8, 5); let az = .65, el = .5, dist = 21; const goal = { az, el }, VIEWS = { iso: [.65, .5], xy: [0, Math.PI / 2 - .001], xz: [0, .02] };
+  document.querySelectorAll('#views span').forEach(s => s.onclick = () => { document.querySelectorAll('#views span').forEach(x => x.classList.toggle('on', x === s)); [goal.az, goal.el] = VIEWS[s.dataset.v]; });
+  let drag = null; renderer.domElement.onpointerdown = e => drag = { x: e.clientX, y: e.clientY, moved: false };
+  addEventListener('pointerup', e => { if (drag && !drag.moved && e.target === renderer.domElement) pick3D(e); drag = null; });
+  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; goal.az -= dx * .008; goal.el = clamp(goal.el + dy * .008, -.05, 1.56); drag.x = e.clientX; drag.y = e.clientY; });
+  renderer.domElement.onwheel = e => { e.preventDefault(); dist = clamp(dist * (e.deltaY > 0 ? 1.1 : .9), 8, 50); };
+  const ray = new TH.Raycaster(), mouse = new TH.Vector2(), floor = new TH.Plane(new TH.Vector3(0, 1, 0), 0);
+  function rayAt(e) { const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam); }
+  function dsPoint(e) { rayAt(e); const h = dsSurf && ray.intersectObject(dsSurf)[0]; let p = h ? h.point : ray.ray.intersectPlane(floor, new TH.Vector3()); if (!p || p.x < -.3 || p.x > 10.3 || p.z < -.3 || p.z > 10.3) return null;
+    return { od: 40 + clamp(p.x, 0, 10) / 10 * 80, r: 4 + clamp(p.z, 0, 10) / 10 * 36, onSurf: !!h }; }
+  const validPool = () => state.result.combos.filter(c => c.judge.ok && c.allowed);
+  function snap(od, r) { let bc = null, bd = Infinity; for (const c of validPool()) { const d = ((c.OD - od) / 20) ** 2 + ((c.ratio - r) / 3) ** 2; if (d < bd) { bd = d; bc = c; } } return bc; }
+  function pick3D(e) {
+    if (state.space === 'ds') { const p = dsPoint(e); if (!p) return; const c = snap(p.od, p.r); if (!c) return;
+      state.selectedId = c.id; const r = state.req, sync = [];
+      if (Math.abs(c.ratio / r.i - 1) > .01) { r.i = +c.ratio.toFixed(2); $('I').value = Math.round(r.i * 2) / 2; $('vI').textContent = r.i; sync.push(`감속비 → ${r.i}`); }
+      if (c.OD > r.D) { r.D = Math.ceil(c.OD); $('D').value = r.D; $('vD').textContent = r.D; sync.push(`최대 외경 → Ø${r.D}`); }
+      showStatus(`클릭 (Ø${p.od.toFixed(0)}, i ${p.r.toFixed(1)})${p.onSurf ? '' : ' 빈칸'} → 실존 조합 #${c.id} (Ø${c.OD.toFixed(1)}, i ${c.ratio.toFixed(2)})로 스냅 · 차이 ${(c.OD - p.od >= 0 ? '+' : '') + (c.OD - p.od).toFixed(1)} mm / ${(c.ratio - p.r >= 0 ? '+' : '') + (c.ratio - p.r).toFixed(2)}${sync.length ? ' · 스펙 동기화: ' + sync.join(', ') : ''}`);
+      if (sync.length) requestSolve(); else invalidate('sel'); }
+    else { const c = mgHit(e); if (c) { state.selectedId = c.id; invalidate('sel'); } }
+  }
+  function mgHit(e) { rayAt(e); if (state.gmode === 'pts' && mgPts) { const h = ray.intersectObject(mgPts)[0]; return h ? get(mgIds[h.instanceId]) : null; }
+    if (mgSurf) { const h = ray.intersectObject(mgSurf)[0]; if (!h) return null; let bc = null, bd = .8; for (const id of mgIds) { const c = get(id); if (!c.base) continue; const d = Math.hypot(SX(gearMargin(c)) - h.point.x, SZ(brgMargin(c)) - h.point.z); if (d < bd) { bd = d; bc = c; } } return bc; } return null; }
+  let stTimer = 0; function showStatus(t) { const s = $('status'); s.textContent = t; s.style.display = 'block'; clearTimeout(stTimer); stTimer = setTimeout(() => s.style.display = 'none', 6000); }
+  const tip = $('tip'); let hovQ = null;
+  renderer.domElement.addEventListener('pointermove', e => { if (drag && drag.moved) { tip.style.display = 'none'; hovQ = null; return; } hovQ = e; });
+  renderer.domElement.addEventListener('pointerleave', () => { hovQ = null; tip.style.display = 'none'; if (state.space === 'mg') setHover(null); });
+  function hover3D() { if (!hovQ || !state.result) return; const e = hovQ; hovQ = null; let html = '';
+    if (state.space === 'ds') { const p = dsPoint(e); if (p) { const c = snap(p.od, p.r); html = `<b>Ø${p.od.toFixed(0)} · i ${p.r.toFixed(1)}</b> ${p.onSurf ? '' : '<span style="color:var(--bad)">(빈칸 · 통과 조합 없음)</span>'}<br>` + (c ? `스냅 대상: #${c.id} ${TNAME[c.topology]} · ${c.stageCount}단<br>Ø${c.OD.toFixed(1)} · i ${c.ratio.toFixed(2)} · ${c.density.toFixed(1)} N·m/kg · ${c.mass.toFixed(0)} g` : '') + '<br><small>누르면 이 조합 선택 (필요 시 스펙 동기화)</small>'; } }
+    else { const c = mgHit(e); setHover(c ? c.id : null); if (c) html = comboTip(c); }
+    if (!html) { tip.style.display = 'none'; renderer.domElement.style.cursor = ''; return; }
+    renderer.domElement.style.cursor = 'pointer'; tip.innerHTML = html; tip.style.left = Math.min(innerWidth - 310, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.display = 'block'; }
+  const comboTip = c => `<b>#${c.id}</b> · ${TNAME[c.topology]} · ${c.stageCount}단<br>${c.density.toFixed(1)} N·m/kg · ${c.mass.toFixed(0)} g · Ø${c.OD.toFixed(1)} · i ${c.ratio.toFixed(2)}<br>기어 여유 ${gearMargin(c).toFixed(2)} · 베어링 여유 ${brgMargin(c).toFixed(2)}<br>` + (c.base ? '<span style="color:var(--ok)">통과</span>' : `<span style="color:var(--bad)">탈락: ${failWhy(c)}</span>`);
+  const failWhy = c => !c.inRatio ? `감속비 ${c.ratio.toFixed(2)} (목표 ±1 % 밖)` : !c.inOD ? `외경 Ø${c.OD.toFixed(1)} > 허용 Ø${state.req.D}` : !c.judge.ok ? c.judge.why : !c.allowed ? '구조 제외됨' : '';
+  function setHover(id) { if (state.hoveredId === id) return; state.hoveredId = id; invalidate('hover'); }
+
+  // ---------------- 범례 (구조 토글 = 하드 제약 → 다시 풀기) ----------------
+  function renderLegend() {
+    const b0 = state.base[0]; const all = state.result.combos.filter(c => c.inRatio && c.inOD && c.judge.ok).sort((a, b) => a.mass - b.mass), top = all[0];
+    $('lgSt').innerHTML = TOPO.map(t => { const b = all.find(c => c.topology === t), cost = !b ? '통과 없음' : b === top ? '★ 1위' : '+' + ((b.mass / top.mass - 1) * 100).toFixed(1) + ' %';
+      return `<div class="lgst ${state.allow.has(t) ? '' : 'off'}" data-t="${t}"><i style="background:${hex(TCOL[t])}"></i>${TNAME[t]}<span class="cost">${cost}</span></div>`; }).join('');
+    document.querySelectorAll('.lgst').forEach(d => d.onclick = () => { const t = d.dataset.t; if (state.allow.has(t)) { if (state.allow.size > 1) state.allow.delete(t); } else state.allow.add(t); requestSolve(); });
+  }
+
+  // ---------------- 평행 축 (계층 3: 2차 필터) ----------------
+  const pc = $('pc'); let pcG = null, pcDrag = null;
+  function pcRanges() { const B = state.base.length ? state.base : [{ ratio: state.req.i, OD: 60, parts: [{ cls: 'gear', U: 1 }, { cls: 'bearing', U: 1 }], density: 60 }];
+    return PCAX.map(a => { const v = B.map(a.f), lo = Math.min(...v), hi = Math.max(...v), pad = (hi - lo) * .06 || Math.abs(lo) * .02 || 1; return [lo - pad, hi + pad]; }); }
+  function drawPC() {
+    if (!state.result) return; const W = pc.clientWidth, H = pc.clientHeight, dpr = devicePixelRatio || 1; if (!W) return; pc.width = W * dpr; pc.height = H * dpr; const x = pc.getContext('2d'); x.scale(dpr, dpr);
+    const Lm = 64, R = W - 64, T = 46, B = H - 22, rg = pcRanges(), ax = PCAX.map((a, n) => Lm + (R - Lm) * n / (PCAX.length - 1)), Y = (n, v) => B - (v - rg[n][0]) / (rg[n][1] - rg[n][0]) * (B - T);
+    pcG = { ax, T, B, rg, Y };
+    const fset = new Set(state.filtered.map(c => c.id)), line = (c, st, lw) => { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); PCAX.forEach((a, n) => { const yy = Y(n, a.f(c)); n ? x.lineTo(ax[n], yy) : x.moveTo(ax[n], yy); }); x.stroke(); };
+    for (const c of state.base) if (!fset.has(c.id)) line(c, 'rgba(165,144,120,.12)', 1);
+    for (const c of state.filtered) line(c, hex(TCOL[c.topology]) + '88', 1);
+    const s = get(state.selectedId), h = get(state.hoveredId), b = best();
+    if (b) line(b, '#ffd54a', 2.6); if (s && s !== b) line(s, '#ffffff', 2); if (h && h !== s) line(h, '#78dcff', 2.2);
+    x.font = '11px Malgun Gothic'; x.textAlign = 'center';
+    PCAX.forEach((a, n) => { x.strokeStyle = '#6b4f2a'; x.lineWidth = 1; x.beginPath(); x.moveTo(ax[n], T); x.lineTo(ax[n], B); x.stroke();
+      x.fillStyle = '#e8ddcc'; x.fillText(a.n, ax[n], T - 10); x.fillStyle = '#a59078'; x.textAlign = 'right'; const f = v => Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2);
+      x.fillText(f(rg[n][1]), ax[n] - 8, T + 4); x.fillText(f(rg[n][0]), ax[n] - 8, B); x.textAlign = 'center';
+      const br = state.brush[a.k]; if (br) { x.fillStyle = 'rgba(233,164,90,.28)'; const y1 = Y(n, br[1]), y2 = Y(n, br[0]); x.fillRect(ax[n] - 9, y1, 18, y2 - y1); x.strokeStyle = '#e9a45a'; x.strokeRect(ax[n] - 9, y1, 18, y2 - y1); } });
+  }
+  function renderBadge() { const on = Object.values(state.brush).some(Boolean); $('pcBadge').style.display = $('pcReset').style.display = on ? '' : 'none';
+    $('pcBadge').textContent = `필터 적용: ${state.base.length.toLocaleString()}개 → ${state.filtered.length.toLocaleString()}개`; }
+  $('pcReset').onclick = () => { state.brush = {}; applyBrush(); invalidate('filter'); };
+  const pcAxisAt = px => { let n = -1, bd = 30; pcG.ax.forEach((a, k) => { if (Math.abs(a - px) < bd) { bd = Math.abs(a - px); n = k; } }); return n; };
+  const pcVal = (n, py) => { const [lo, hi] = pcG.rg[n]; return lo + (pcG.B - py) / (pcG.B - pcG.T) * (hi - lo); };
+  pc.onpointerdown = e => { if (!pcG) return; const r = pc.getBoundingClientRect(), n = pcAxisAt(e.clientX - r.left); if (n < 0) return; pcDrag = { n, y0: e.clientY - r.top, moved: false }; pc.setPointerCapture(e.pointerId); };
+  pc.onpointermove = e => { const r = pc.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    if (pcDrag) { if (Math.abs(py - pcDrag.y0) > 3) pcDrag.moved = true; if (pcDrag.moved) { const a = pcVal(pcDrag.n, Math.max(py, pcDrag.y0)), b = pcVal(pcDrag.n, Math.min(py, pcDrag.y0)); state.brush[PCAX[pcDrag.n].k] = [a, b]; applyBrush(); invalidate('filter'); } return; }
+    if (!pcG) return;   // 호버: 마우스 x 위치에서 선 높이가 가장 가까운 조합
+    let seg = 0; while (seg < pcG.ax.length - 2 && px > pcG.ax[seg + 1]) seg++; const t = clamp((px - pcG.ax[seg]) / (pcG.ax[seg + 1] - pcG.ax[seg]), 0, 1);
+    let bc = null, bd = 6; for (const c of state.filtered) { const y = (1 - t) * pcG.Y(seg, PCAX[seg].f(c)) + t * pcG.Y(seg + 1, PCAX[seg + 1].f(c)), d = Math.abs(y - py); if (d < bd) { bd = d; bc = c; } }
+    setHover(bc ? bc.id : null);
+    if (bc) { tip.innerHTML = comboTip(bc) + '<br><small>누르면 선택</small>'; tip.style.left = Math.min(innerWidth - 310, e.clientX + 14) + 'px'; tip.style.top = (e.clientY - 120) + 'px'; tip.style.display = 'block'; } else tip.style.display = 'none'; };
+  pc.onpointerup = e => { if (pcDrag && !pcDrag.moved) { const k = PCAX[pcDrag.n].k; if (state.brush[k]) { delete state.brush[k]; applyBrush(); invalidate('filter'); } else if (state.hoveredId) { state.selectedId = state.hoveredId; invalidate('sel'); } } pcDrag = null; };
+  pc.onpointerleave = () => { setHover(null); tip.style.display = 'none'; };
+
+  // ---------------- 오른쪽: 후보 (구조별 1위 / 전체) ----------------
+  document.querySelectorAll('#cmode span').forEach(s => s.onclick = () => { state.cmode = s.dataset.c; document.querySelectorAll('#cmode span').forEach(x => x.classList.toggle('on', x === s)); invalidate('list'); });
+  const pct = (a, b) => (a / b - 1) * 100, sgn = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
+  const govTag = c => { const w = worstPart(c); return `${w.label} ${w.mode} ${(w.U * state.req.S).toFixed(2)}`; };
+  function structBest(t) { return state.filtered.find(c => c.topology === t) || null; }
+  function nearestFail(t) {   // 그 구조의 감속비 구간 조합 중 가장 덜 넘친 탈락안
+    const c = state.result.combos.filter(x => x.topology === t && x.inRatio && !x.base).sort((a, b) => (a.inOD - b.inOD) || (worstPart(a).U - worstPart(b).U))
+      .sort((a, b) => (b.inOD - a.inOD))[0]; return c; }
+  function renderCands() {
+    const b = best(), el = $('cands');
+    if (state.cmode === 'struct') {
+      el.innerHTML = TOPO.map(t => { const c = structBest(t);
+        if (!state.allow.has(t)) return `<div style="opacity:.5"><b></b><i style="background:${hex(TCOL[t])}"></i><span>${TNAME[t]}</span><small>제외됨</small><span class="sub">범례에서 다시 켜기</span></div>`;
+        if (!c) { const f = nearestFail(t); return `<div><b>–</b><i style="background:${hex(TCOL[t])}"></i><span>${TNAME[t]}</span><small class="none">통과 없음</small><span class="sub">${f ? '가장 가까운 탈락: ' + failWhy(f) : '이 감속비 구간에 조합 없음'}</span></div>`; }
+        return `<div data-id="${c.id}" class="${c.id === state.selectedId ? 'on' : ''}"><b>${c === b ? '★' : ''}</b><i style="background:${hex(TCOL[t])}"></i><span>${TNAME[t]}</span><small><b style="color:var(--text)">${c.density.toFixed(1)}</b> N·m/kg · ${c.mass.toFixed(0)} g</small>
+          <span class="sub">${c === b ? '전체 1위' : `${sgn(pct(c.mass, b.mass))} % 무게 · ${sgn(c.OD - b.OD)} mm 외경`} · <span class="gov">${govTag(c)}</span></span></div>`; }).join('');
+    } else {
+      el.innerHTML = state.filtered.slice(0, 10).map((c, n) => `<div data-id="${c.id}" class="${c.id === state.selectedId ? 'on' : ''}"><b>${c === b ? '★' : n + 1}</b><i style="background:${hex(TCOL[c.topology])}"></i><span>${TNAME[c.topology]}</span><small><b style="color:var(--text)">${c.density.toFixed(1)}</b> · ${c.mass.toFixed(0)} g</small><span class="sub">${c === b ? '1위' : sgn(pct(c.mass, b.mass)) + ' %'} · Ø${c.OD.toFixed(0)} · <span class="gov">${govTag(c)}</span></span></div>`).join('') || '<div class="note">필터 안에 조합 없음</div>';
+    }
+    el.querySelectorAll('div[data-id]').forEach(d => { const id = +d.dataset.id; d.onclick = () => { state.selectedId = id; invalidate('sel', 'list'); }; d.onmouseenter = () => setHover(id); d.onmouseleave = () => setHover(null); });
+  }
+
+  // ---------------- 오른쪽: 선택한 조합 · Delta · 이용률(고스트 비교) ----------------
+  function selOrBest() { let s = get(state.selectedId); if (!s) { s = best(); state.selectedId = s ? s.id : null; } return s; }
+  function deltaLines(s) {
+    const out = [], win = state.result.combos.filter(c => c.inRatio && !c.base && c.allowed && (c.mass < s.mass || c.OD < s.OD - 1));
+    const alt = win.sort((a, b) => Math.abs(a.mass - s.mass) - Math.abs(b.mass - s.mass))[0];
+    if (alt) out.push(`${alt.OD < s.OD - 1 ? `더 작은 대안 Ø${alt.OD.toFixed(0)} mm (${sgn(alt.OD - s.OD)} mm)` : `더 가벼운 대안 ${alt.mass.toFixed(0)} g (${sgn(pct(alt.mass, s.mass))} %)`} 탈락 사유: ${failWhy(alt)}`);
+    const ranks = TOPO.map(structBest).filter(Boolean).sort((a, b) => a.mass - b.mass), me = ranks.findIndex(c => c.topology === s.topology), other = ranks[me === 0 ? 1 : 0];
+    if (other && other.topology !== s.topology) { const dg = gearU(other) - gearU(s);
+      out.push(`${TNAME[other.topology]} 1위 대비 무게 ${sgn(pct(s.mass, other.mass))} %, 외경 ${sgn(s.OD - other.OD)} mm, 기어 이용률 ${Math.abs(dg).toFixed(2)} ${dg >= 0 ? '여유' : '부족'}`); }
+    return out;
+  }
+  function originText(s) { return COMP.filter(c => fin(compMargin(s, c.k)) && s.compMass[c.k] > 0).map(cmp => { const v = compMargin(s, cmp.k), all = state.base.map(c => compMargin(c, cmp.k)).filter(fin).sort((a, b) => a - b), r = all.length ? all.filter(x => x < v).length / all.length : 0;
+    return `${cmp.name} 여유 ${v.toFixed(2)} (통과 중 하위 ${(r * 100).toFixed(0)} %)`; }).join(' · '); }
+  function renderInspector() {
+    const s = selOrBest(), b = best(); if (!s) { $('insp').innerHTML = '<div class="delta">조건을 만족하는 조합이 없습니다. 외경을 늘리거나 요구 여유를 낮춰 보세요.</div>'; return; }
+    const inBase = s.base, inF = state.filtered.includes(s);
+    $('insp').innerHTML = `
+      <div class="card"><div class="t"><b>${s === b ? '★ 정답' : '조합 #' + s.id}</b><span class="lt ${inBase ? (inF ? '' : 'mid') : 'bad'}">${inBase ? (inF ? '통과' : '통과 · 필터 밖') : '탈락'}</span></div>
+        <div class="big">${s.density.toFixed(1)} <small>N·m/kg · ${s.mass.toFixed(0)} g${b && s !== b ? ` · 정답 대비 ${sgn(pct(s.mass, b.mass))} %` : ''}</small></div>
+        <div class="note">${TNAME[s.topology]} · ${s.stageCount}단 · Ø${s.OD.toFixed(1)} mm · i ${s.ratio.toFixed(2)} · 출력 ${s.outputBearing.code}</div></div>
+      ${inBase ? '' : `<div class="delta"><b>탈락</b> — ${failWhy(s)}</div>`}
+      ${deltaLines(s).map(t => `<div class="delta info">${t}</div>`).join('')}
+      <h6>어느 영역에서 왔나 (부품별)</h6><div class="note">${originText(s)}</div>
+      <h6>부품별 이용률 (요구 ÷ 허용) <span class="note" style="font-weight:400">흰 눈금 = 선택 · 막대 = 마우스 올린 조합 · 누르면 ③ 분포로</span></h6>
+      <div class="ut" id="bars"></div>
+      <h6>합격 게이트</h6>
+      <div class="note">치면 SH ≥ 1.0 · 치근 SF ≥ 1.4 · 정적 ≥ 1.2 · 베어링 s0 ≥ 1 · 수명 ≥ 20,000 h (각각 × 요구 여유 ${state.req.S.toFixed(2)}) · 기어 우선 k ${state.req.K} · 장착 · 간섭 · 외경 Ø${state.req.D} 이하</div>
+      <div style="margin-top:10px"><span class="btn" id="loadBtn">이 조합을 3D 조립으로 불러오기</span></div>`;
+    $('loadBtn').onclick = () => loadAssembly(s);
+  }
+  function renderBars() {
+    const s = get(state.selectedId), el = $('bars'); if (!s || !el) return; const h = get(state.hoveredId) || s, S = state.req.S, W = u => clamp(u * S / 1.2 * 100, 0, 100);
+    const parts = s.parts.slice().sort((a, b) => b.U - a.U), hv = k => h.parts.find(p => p.key === k);
+    el.innerHTML = parts.map(p => { const q = hv(p.key), u = q ? q.U : 0, col = u * S > 1 ? 'var(--bad)' : u * S >= .85 ? 'var(--acc)' : u * S >= .7 ? '#b99554' : '#6d6257', d = h !== s && q ? (u - p.U) : 0;
+      return `<div data-comp="${p.comp}" title="${p.label} ${p.mode}"><span>${p.label} <small>${p.mode}</small></span><div class="ub"><i style="width:${W(u)}%;background:${col}"></i><em style="left:calc(${W(p.U)}% - 1px)"></em><u></u></div><b>${q ? (u * S).toFixed(2) : '–'}${d ? `<small style="color:${d > 0 ? 'var(--bad)' : 'var(--ok)'}"> ${d > 0 ? '▲' : '▼'}${Math.abs(d * S).toFixed(2)}</small>` : ''}</b></div>`; }).join('');
+    el.querySelectorAll('div[data-comp]').forEach(d => d.onclick = () => setComp(d.dataset.comp));
+  }
+
+  // ---------------- 3D 조립 불러오기 (표준 페이로드 + 이벤트) ----------------
+  function payloadOf(c) {
+    const w = worstPart(c);
+    return { schema: 'planetary-assembly/1', comboId: c.id, topology: c.topology, stageCount: c.stageCount,
+      stages: c.stages.map(s => ({ module: s.module, helixAngleDeg: s.helixAngleDeg, nPlanets: s.nPlanets, teeth: s.teeth, profileShift: s.profileShift, workingCenterDistanceMm: s.workingCenterDistanceMm, faceWidthMm: s.faceWidthMm, ringOuterDiaMm: s.ringOuterDiaMm, planetBearing: s.planetBearing })),
+      outputBearing: c.outputBearing, sunSupportBearing: c.sunSupportBearing, interStageGapMm: c.interStageGapMm,
+      metrics: { torqueDensityNmPerKg: c.density, massG: c.mass, actualOuterDiaMm: c.OD, actualRatio: c.ratio, gearMargin: +gearMargin(c).toFixed(3), bearingMargin: +brgMargin(c).toFixed(3),
+        dominantBottleneck: `${w.label} ${w.mode}`, partUtilizations: c.parts.map(p => ({ key: p.key, part: p.label, mode: p.mode, class: p.cls, utilization: +(p.U * state.req.S).toFixed(3) })) },
+      requirements: { ...state.req }, source: state.result.meta };
+  }
+  function loadAssembly(c) {
+    const payload = payloadOf(c); window.dispatchEvent(new CustomEvent('planetary:load-assembly', { detail: payload })); window.__lastPayload = payload;
+    const t = $('toast'), json = JSON.stringify(payload, null, 2);
+    t.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="color:var(--acc)">planetary:load-assembly 발행</b><span class="btn" id="tClose" style="padding:1px 8px">닫기</span></div>
+      <div class="note" style="margin:6px 0">#${c.id} · ${TNAME[c.topology]} · ${c.stageCount}단 · ${c.stages.map((s, n) => `${n + 1}단 m${s.module} ${s.teeth.sun}/${s.teeth.planet}/${s.teeth.ring}×${s.nPlanets} b${s.faceWidthMm}`).join(' + ')} · 출력 ${c.outputBearing.code} · ${c.mass.toFixed(0)} g</div>
+      <pre>${json.slice(0, 1600)}${json.length > 1600 ? '\n…' : ''}</pre><span class="btn" id="tCopy">JSON 복사</span> <span class="note" id="tMsg"></span>`;
+    t.style.display = 'block'; $('tClose').onclick = () => t.style.display = 'none';
+    $('tCopy').onclick = async () => { try { await navigator.clipboard.writeText(json); $('tMsg').textContent = '복사됨'; } catch (e) { const ta = document.createElement('textarea'); ta.value = json; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); $('tMsg').textContent = '복사됨 (대체 방식)'; } };
+  }
+  window.addEventListener('planetary:load-assembly', e => console.log('[planetary:load-assembly]', e.detail.comboId, e.detail.topology));
+
+  // ---------------- 계층 1: 스펙 슬라이더 ----------------
+  const bind = (id, key, f) => { const el = $(id), v = $('v' + id); el.oninput = () => { state.req[key] = +el.value; v.textContent = f(+el.value); requestSolve(); }; v.textContent = f(+el.value); };
+  bind('T', 'T', v => v); bind('I', 'i', v => v); bind('D', 'D', v => v); bind('S', 'S', v => v.toFixed(2)); bind('K', 'K', v => v.toFixed(2));
+  document.querySelectorAll('#space span').forEach(s => s.onclick = () => { state.space = s.dataset.s; document.querySelectorAll('#space span').forEach(x => x.classList.toggle('on', x === s)); invalidate('all'); });
+  document.querySelectorAll('#dsmode span').forEach(s => s.onclick = () => { state.envelope = s.dataset.m === 'env'; document.querySelectorAll('#dsmode span').forEach(x => x.classList.toggle('on', x === s)); requestSolve(); });
+  document.querySelectorAll('#gmode span').forEach(s => s.onclick = () => { state.gmode = s.dataset.g; document.querySelectorAll('#gmode span').forEach(x => x.classList.toggle('on', x === s)); invalidate('all'); });
+
+  function size() { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); if (state.result) invalidate('hover'); }
+  addEventListener('resize', size); size(); runSolve();
+  let lastPulse = 0;
+  (function loop(t) {
+    az += (goal.az - az) * .15; el += (goal.el - el) * .15; cam.position.set(tgt.x + dist * Math.cos(el) * Math.sin(az), tgt.y + dist * Math.sin(el), tgt.z + dist * Math.cos(el) * Math.cos(az)); cam.lookAt(tgt);
+    hover3D(); if (state.hoveredId && t - lastPulse > 60) { pulse += .5; lastPulse = t; drawMap(); }
+    mHov.scale.setScalar(1 + .15 * Math.sin((t || 0) / 140));
+    renderer.render(scene, cam); const r = renderer.domElement.getBoundingClientRect();
+    labs.forEach(({ d, v, on }) => { if (!on || !d.textContent) { d.style.display = 'none'; return; } const s = v.clone().project(cam), px = (s.x + 1) / 2 * r.width; d.style.left = (r.left + px) + 'px'; d.style.top = (r.top + (1 - s.y) / 2 * r.height) + 'px'; d.style.display = s.z < 1 && px > 0 && px < r.width - 30 ? 'block' : 'none'; });
+    requestAnimationFrame(loop);
+  })(0);
+  window.__sb = { state, provider, payloadOf };   // 점검용
+})();
+</script></body></html>
