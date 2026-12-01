@@ -107,7 +107,9 @@
     const coneHeight = holeMode === 'blind' ? radius / Math.tan(59 * Math.PI / 180) : 0;
     const depth = holeMode === 'blind' ? (pin.depth ?? fullDepth - coneHeight - .3) : fullDepth;
     if (!positive(depth) || (holeMode === 'blind' && depth + coneHeight >= fullDepth - EPS)) errors.push('막힌 홀의 원통 깊이와 118° 끝을 합한 길이가 가공 가능 깊이를 넘거나 관통합니다.');
-    const end = entry + direction * depth, tip = end + direction * coneHeight;
+    // 보스가 핀 자리를 덮으면 조립홀은 보스에서 막힌 드릴 홀: 원통은 판 끝까지, 118° 드릴 끝(원뿔)은 보스 안으로
+    const drillCone = radius / Math.tan(59 * Math.PI / 180), bossDrill = holeMode !== 'blind' && bossT > 0 && bossCoversPin && bossT >= drillCone + .3;
+    const end = entry + direction * depth, tip = end + direction * (bossDrill ? drillCone : coneHeight);
     const hole = { entry, end, tip, radius, cylinder: interval(entry, end), direction, mode: holeMode, depth, autoDepth: fullDepth - coneHeight - .3 };
     // The cylindrical area supports the pin. The cone is drill clearance.
     const engage = plates.map(z => overlap(z, hole.cylinder));
@@ -149,7 +151,7 @@
       return { x: orbit * Math.cos(angle), y: orbit * Math.sin(angle), angle };
     });
     const slabs = plates.map(z => ({ inner: ri, outer: ro, z, drilling: holeBands(hole, z) }));
-    if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: [] });
+    if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: bossDrill ? holeBands(hole, boss) : [] });
     slabs.sort((x, y) => x.z[0] - y.z[0]);
     // 썬 지지 베어링 장착부 (사용자 2026-12-01): carrier.sunSeat = { D, B } 이면 출력쪽 판 안쪽 면부터 B 깊이까지 내경을 D로 넓힘
     let sunSeat = null;
