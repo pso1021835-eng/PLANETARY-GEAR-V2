@@ -557,6 +557,7 @@ footer b{color:var(--text)}
       const gt = (s, i) => { const g = geo[i]?.geo, cb = Math.cos((+s.beta || 0) * Math.PI / 180), z = g?.parts ? g.parts.map(p => p.z) : [s.s, s.p, s.r || s.s + 2 * s.p];
         return `<div class="ln"><b>${i + 1}단</b> · m ${s.m} · β ${(+s.beta || 0)}° · 유성 ${s.n}개 · 치폭 ${s.b} mm · 단 감속비 <b>${(g?.ratio || 0).toFixed(3)}</b></div>
         <table><tr><th>기어</th><th>잇수</th><th>PCD</th><th>전위</th></tr>${['썬', '유성', '링'].map((nm, j) => `<tr><td>${nm}</td><td>${z[j]}</td><td>${(s.m * z[j] / cb).toFixed(3)}</td><td>${(+[s.xs, s.xp, s.xr][j] || 0).toFixed(3)}</td></tr>`).join('')}</table>`; };
+      const partsU = r.bal ? r.parts : (window.PGDBalance && R && !(R.errors || []).length ? (() => { try { return PGDBalance.byPart(PGDBalance.utilization(R, D)); } catch (e) { return null; } })() : null);   // 기존 3안도 지금 적용된 설계로 이용률 계산
       Rr.innerHTML = `<div class="hd"><b>${r.role || '후보'}</b><span style="margin-left:8px">${light(r)}</span></div>
         <div class="tl"><div>허용 정격 / 요구 정격<b>${capOf(r).toFixed(1)} / ${reqT().toFixed(1)} N·m</b></div><div>여유율 (요구 대비)<b class="${marg(r) >= 0 ? 'good' : 'badc'}">${RS.ran?.T ? sg(marg(r)) : '—'}</b></div>
           <div>피크 · 비상 (×2 / ×3)<b>${(reqT() * 2).toFixed(1)} · ${(reqT() * 3).toFixed(1)} N·m</b></div><div>정격 fs · 비상 fs (M0 용량)<b>${fFs(brgFs(r))} · ${fFs(brgFsE(r))}${fin(brgM0(r)) ? ' · M0 ' + brgM0(r).toFixed(1) : ''}</b></div></div>
@@ -565,10 +566,10 @@ footer b{color:var(--text)}
         ${(r.fails || []).length ? `<div class="ln" style="color:var(--bad)">미달: ${r.fails.map(x => x.label).join(' · ')}</div>` : ''}
         <div class="ln">적용 기준(가정값): ISO 6급 · 사용계수 KA 1.25 · 정격 수명 20,000 h · 관절 외력 Fr 4·T N · Fa 1.5·T N · M 0.5·T N·m · 피크·비상 정격 SF ≥ 1.2</div>
         <div class="act"><button class="p" id="rEdit">이 안으로 편집 시작</button></div>
-        ${r.bal ? `<h6>부품별 이용률 (요구 토크 ÷ 그 부품의 허용 정격)</h6><div class="ut">${r.parts.map(p => `<div><span>${p.part} <small>${p.mode}</small></span>${ubar(p.U)}<b class="${p.U > 1 ? 'badc' : ''}">${p.U.toFixed(2)}</b></div>`).join('')}</div>
+        ${partsU ? `<h6>부품별 이용률 (요구 토크 ÷ 그 부품의 허용 정격)</h6><div class="ut">${partsU.map(p => `<div><span>${p.part} <small>${p.mode}</small></span>${ubar(p.U)}<b class="${p.U > 1 ? 'badc' : ''}">${p.U.toFixed(2)}</b></div>`).join('')}</div>
           <div class="ln">1.00 = 허용 정격이 요구 토크와 같음(여유 0) · 0.70 미만(회색) = 남는 살. 기어의 이용률이 가장 높고, 베어링 · 핀 · 캐리어는 그보다 낮게 맞춥니다.</div>
-          ${notesOf(r).length ? `<h6>설계자 검토 범위</h6><div class="ln">${notesOf(r).map(t => '· ' + t).join('<br>')}</div>` : ''}
-          ${(r.log || []).length ? `<h6>균형 과정</h6><div class="ln">${r.log.join('<br>')}</div>` : ''}` : ''}
+          ${r.bal && notesOf(r).length ? `<h6>설계자 검토 범위</h6><div class="ln">${notesOf(r).map(t => '· ' + t).join('<br>')}</div>` : ''}
+          ${r.bal && (r.log || []).length ? `<h6>균형 과정</h6><div class="ln">${r.log.join('<br>')}</div>` : ''}` : ''}
         <h6>기어 제원</h6><div class="ln">링기어 <b>${D.config.stages > 1 ? (D.config.sharedRing ? '1·2단 공유' : '단별 분리') : '1단'}</b> · 총 감속비 <b>${(R.ctx?.ratio || r.ratio).toFixed?.(3) ?? r.ratio}</b></div>${st.map(gt).join('')}`;
       $('#rEdit').onclick = recClose;
     }
