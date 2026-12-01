@@ -62,7 +62,8 @@
     const errors = [], warnings = [], double = pin.type !== 'single', direction = double && i === 0 ? -1 : 1;  // single support: the plate sits on the output side
     const b = gear.width, orbit = geo.meshes[0].center, count = stage.n;
     const diameter = pin.d;
-    const gap = double ? (carrier.groove ?? b + .6) - b : carrier.axialClearance ?? 0;
+    // 사용자 규칙 2026-12-01: 양단 = 유성 배치 공간 높이 b + 0.2, 편단 = 유성–캐리어 간격 0.2 (직접 지정값이 있으면 그 값)
+    const gap = double ? (carrier.groove ?? b + .2) - b : carrier.axialClearance ?? .2;
     // Carrier thickness (axial, plates + planet seat, boss excluded) is the input. Double support: the plates are
     // symmetric about the centre of the planet seat, each (thickness − seat width) / 2. Single: thickness = the one plate.
     // T29 default (when neither carrier.width nor legacy pin.wall is set): double = b + 10·m, single = 10·m.
@@ -101,7 +102,8 @@
     const plateEnd = supportPlate[direction < 0 ? 0 : 1];
     const boss = bossT > 0 ? interval(plateEnd, plateEnd + direction * bossT) : null;
     const entry = double ? (direction < 0 ? right[1] : left[0]) : supportPlate[direction < 0 ? 1 : 0];
-    const fullDepth = (plateEnd - entry) * direction + (bossCoversPin ? bossT : 0);
+    // 사용자 규칙 2026-12-01: 핀은 보스를 뺀 캐리어 두께까지만 — 보스는 뚫지 않음(비관통). 양단 핀 길이 = 캐리어 두께, 편단 = 판 두께 + 간격 + 유성 두께
+    const fullDepth = (plateEnd - entry) * direction;
     const coneHeight = holeMode === 'blind' ? radius / Math.tan(59 * Math.PI / 180) : 0;
     const depth = holeMode === 'blind' ? (pin.depth ?? fullDepth - coneHeight - .3) : fullDepth;
     if (!positive(depth) || (holeMode === 'blind' && depth + coneHeight >= fullDepth - EPS)) errors.push('막힌 홀의 원통 깊이와 118° 끝을 합한 길이가 가공 가능 깊이를 넘거나 관통합니다.');
@@ -146,7 +148,7 @@
       return { x: orbit * Math.cos(angle), y: orbit * Math.sin(angle), angle };
     });
     const slabs = plates.map(z => ({ inner: ri, outer: ro, z, drilling: holeBands(hole, z) }));
-    if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: bossCoversPin ? holeBands(hole, boss) : [] });
+    if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: [] });
     slabs.sort((x, y) => x.z[0] - y.z[0]);
     // 썬 지지 베어링 장착부 (사용자 2026-12-01): carrier.sunSeat = { D, B } 이면 출력쪽 판 안쪽 면부터 B 깊이까지 내경을 D로 넓힘
     let sunSeat = null;

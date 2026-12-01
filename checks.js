@@ -311,7 +311,8 @@
   // full-complement needle bearing on the pin (ISO 281 roller formula; hardness factor assumed)
   function needleCalc(s, N, R) {
     if (!N?.use) return null;
-    const pinD = s.st.pin.d, Dw = N.Dw, Lw = N.Lw || Math.max(1, s.st.b - .4), Dpw = pinD + Dw;
+    const pinD = s.st.pin.d, Dw = N.Dw, Lw = N.Lw || Math.max(1, s.st.b),   // 사용자 규칙 2026-12-01: 니들 길이 = 그 단의 기어 두께
+      Dpw = pinD + Dw;
     const Zmax = Math.floor(PI * Dpw / Dw - .5), Z = Math.min(N.Z || Zmax, Zmax);   // full complement: total circumferential clearance ≥ 0.5·Dw
     const gamma = Dw / Dpw, fc = lerp(FC, gamma), bm = 1.1;
     const HRC = Math.min(N.HRCpin, N.HRCbore), fH = Math.min(1, Math.pow(HRC / 58, 3.6)), f0H = Math.min(1, Math.pow(HRC / 58, 2));

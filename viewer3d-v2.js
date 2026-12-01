@@ -580,7 +580,7 @@
       if (extras && partOn(D, `needle${sid}`) && x.planetBore > st.pin.d + .6) {
         const rIn = st.pin.d / 2, rOut = x.planetBore / 2, nd = (rOut - rIn) * .92, rc = (rIn + rOut) / 2;
         const cnt = Math.max(6, Math.floor(2 * Math.PI * rc / (nd * 1.08)));
-        needles = new TH.InstancedMesh(new TH.CylinderGeometry(nd / 2, nd / 2, b * .9, 10).rotateX(Math.PI / 2), mkMat('roller'), cnt * st.n);
+        needles = new TH.InstancedMesh(new TH.CylinderGeometry(nd / 2, nd / 2, b, 10).rotateX(Math.PI / 2), mkMat('roller'), cnt * st.n);
         const m4 = new TH.Matrix4(); let k = 0;
         for (const pin of shape.pins) {
           for (let q = 0; q < cnt; q++) { const t = 2 * Math.PI * q / cnt; m4.makeTranslation(pin.x + rc * Math.cos(t), pin.y + rc * Math.sin(t), zb + b / 2); needles.setMatrixAt(k++, m4); }

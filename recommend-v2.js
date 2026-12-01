@@ -910,7 +910,7 @@
           : { d: pin, type: 'single', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null },
         carrier: out
           ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, innerD: null, bossD, bossT, material: 'S45C' }
-          : { width: carrierW, outerD: null, innerD: null, bossT: 0, bossD: null, axialClearance: 0.3, material: 'S45C' },
+          : { width: carrierW, outerD: null, innerD: null, bossT: 0, bossD: null, axialClearance: 0.2, material: 'S45C' },
       });
     });
 
