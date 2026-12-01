@@ -148,6 +148,25 @@
     const slabs = plates.map(z => ({ inner: ri, outer: ro, z, drilling: holeBands(hole, z) }));
     if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: bossCoversPin ? holeBands(hole, boss) : [] });
     slabs.sort((x, y) => x.z[0] - y.z[0]);
+    // 썬 지지 베어링 장착부 (사용자 2026-12-01): carrier.sunSeat = { D, B } 이면 출력쪽 판 안쪽 면부터 B 깊이까지 내경을 D로 넓힘
+    let sunSeat = null;
+    if (carrier.sunSeat && positive(carrier.sunSeat.D) && positive(carrier.sunSeat.B) && direction > 0 && right) {
+      const rs = carrier.sunSeat.D / 2, z0 = right[0], z1 = right[0] + carrier.sunSeat.B, cut = [];
+      const outerMin = Math.min(...slabs.filter(sl => sl.z[1] > z0 + EPS && sl.z[0] < z1 - EPS).map(sl => sl.outer));
+      if (rs > ri + EPS) {
+        for (const sl of slabs.splice(0)) {
+          if (sl.z[1] <= z0 + EPS || sl.z[0] >= z1 - EPS) { cut.push(sl); continue; }
+          if (sl.z[0] < z0 - EPS) cut.push({ ...sl, z: [sl.z[0], z0], drilling: sl.drilling.filter(h => h.z[0] < z0) });
+          cut.push({ ...sl, inner: Math.min(rs, sl.outer - .3), z: [Math.max(sl.z[0], z0), Math.min(sl.z[1], z1)] });
+          if (sl.z[1] > z1 + EPS) cut.push({ ...sl, z: [z1, sl.z[1]], drilling: sl.drilling.filter(h => h.z[1] > z1) });
+        }
+        slabs.push(...cut); slabs.sort((x, y) => x.z[0] - y.z[0]);
+      }
+      const depthAvail = Math.max(...slabs.map(sl => sl.z[1])) - z0;
+      if (depthAvail < carrier.sunSeat.B - EPS) warnings.push(`썬 지지 베어링 폭 ${carrier.sunSeat.B} mm > 출력판+보스 두께 ${depthAvail.toFixed(1)} mm — 보스 두께를 늘리세요.`);
+      if (outerMin - rs < 1) warnings.push(`썬 지지 베어링 장착부 벽 두께 ${(outerMin - rs).toFixed(1)} mm < 1 mm — 보스 외경 또는 베어링을 확인하세요.`);
+      sunSeat = { ...carrier.sunSeat, z: [z0, z1] };
+    }
     const materialVolume = slabs.reduce((sum, s) => sum + Math.PI * (s.outer ** 2 - s.inner ** 2) * (s.z[1] - s.z[0])
       - count * s.drilling.reduce((v, h) => v + Math.PI * (h.z[1] - h.z[0]) * (h.r0 ** 2 + h.r0 * h.r1 + h.r1 ** 2) / 3, 0), 0)
       + (web ? (web.z[1] - web.z[0]) * web.sections.reduce((v, points) => v + area(points), 0) : 0)
@@ -156,7 +175,7 @@
     const lastSupport = midpoint([right?.[0] ?? b, Math.min(right?.[1] ?? b, stock[1])]);
     const span = double ? lastSupport - firstSupport : b + gap;
     return { errors, warnings, double, diameter, outerD, innerD, wall, wallShort, width, widthAuto: !positive(carrier.width), seat, gap, groove: double ? b + gap : null, pocket: double ? pocket : null, pocketR, pocketRAuto, fillets,
-      bossD, bossT, boss, bossCoversPin, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
+      bossD, bossT, boss, bossCoversPin, sunSeat, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
       hole, stock, pinLength: stock[1] - stock[0], engagement: engage, loadInterval, loadStart: double ? -firstSupport : gap,
       span, axial: [Math.min(stock[0], slabs[0].z[0]), Math.max(stock[1], slabs.at(-1).z[1])] };
   }

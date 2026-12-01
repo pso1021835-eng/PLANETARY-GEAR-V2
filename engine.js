@@ -561,7 +561,9 @@
         if (mt.error) errors.push(`${label}: ${mt.error}`);
         mt.warnings.forEach(w => warns.push(`${label}: ${w}`));
       });
-      const carrier = geo.parts.length && geo.meshes[0] ? carrierGeometry.resolve(st, geo, i, D.geom?.['carrier' + (i + 1)]?.plateD) : null;
+      const sunBrg = i > 0 && geo.parts.length && geo.meshes[0] ? resolveSunBearing(st, geo) : null;
+      const stSeat = sunBrg ? { ...st, carrier: { ...(st.carrier || {}), sunSeat: { D: sunBrg.D, B: sunBrg.B, d: sunBrg.d, model: sunBrg.model } } } : st;
+      const carrier = geo.parts.length && geo.meshes[0] ? carrierGeometry.resolve(stSeat, geo, i, D.geom?.['carrier' + (i + 1)]?.plateD) : null;
       carrier?.errors.forEach(msg => errors.push(`${i + 1}단 ${msg}`));
       carrier?.warnings.forEach(msg => warns.push(`${i + 1}단 ${msg}`));
       return { i, st, geo, mats, carrier };
@@ -1163,12 +1165,20 @@
     const e = row[1], Y = row[2];
     return { P: Fa / Math.max(Fr, 1e-9) <= e ? Fr : 0.56 * Fr + Y * Fa, e, Y };
   }
+  // 2단 이후 썬 지지 베어링 (사용자 2026-12-01): stage.sunBearing = 'auto' | 형번 | 'none'(또는 미설정 = 없음)
+  function resolveSunBearing(st, geo) {
+    const want = String(st.sunBearing?.model ?? st.sunBearing ?? '').trim();
+    if (!want || want === 'none') return null;
+    const bore = geo.rims?.[0]?.diameter || 0;
+    if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
+    return SUN_BEARINGS.filter(b => b.d >= bore + 2).sort((a, b) => a.D - b.D || a.B - b.B)[0] || null;
+  }
   function sunSupportLoads(ctx, D, rated, peak) {
     return ctx.stages.map(stg => {
       const i = stg.i, n = stg.st.n, so = rated.stages[i], sp = peak.stages[i];
       const aw = stg.geo.meshes[0].at ?? stg.geo.at, beta = (+stg.st.beta || 0) * Math.PI / 180;
       const loads = s => { const Fn = s.Ft / Math.cos(aw); return { Fr: Math.max(0, s.Kg - 1) * Fn * n / Math.max(1, n - 1), Fa: n * s.Ft * Math.tan(beta) }; };
-      const r = loads(so), p = loads(sp), cat = (() => { const m = String(D.stages[i]?.sunBearing?.model ?? D.stages[i]?.sunBearing ?? '').trim(); return m ? SUN_BEARINGS.find(b => b.model === m) : null; })();
+      const r = loads(so), p = loads(sp), cat = (() => { const m = String(stg.carrier?.sunSeat?.model ?? D.stages[i]?.sunBearing?.model ?? D.stages[i]?.sunBearing ?? '').trim(); return m ? SUN_BEARINGS.find(b => b.model === m) : null; })();
       const rpm = Math.abs(so.nIn || D.req.rpm || 0);
       const judge = b => {
         const Pd = dgbbP(r.Fr, r.Fa, b.C0).P, L10h = Pd > 0 && rpm > 0 ? (b.C / Pd) ** 3 * 1e6 / (60 * rpm) : Infinity;

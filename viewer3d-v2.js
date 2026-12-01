@@ -387,6 +387,9 @@
       out.push({ id: `carrier${st}`, name: compName(R, D, `carrier${st}`), qty: 1, material: x.st.carrier?.material || 'S45C', heat: '조질', step: 'scar',
         mass: x.carrier.materialVolume * STEEL,
         verdict: cp ? { ok: cp.Sweb >= 1, text: Number.isFinite(cp.Sweb) ? `기둥 S ${fmt(cp.Sweb, 2)} · ${cp.modes.web.kind} ${fmt(cp.modes.web.T, 1)} N·m` : '편단 지지' } : null });
+      const ss = x.carrier.sunSeat;
+      if (ss) { const sv = (R.sunSupport || [])[i]?.selected; out.push({ id: `sunbrg${st}`, name: `${st}단 썬 지지베어링 (${ss.model})`, qty: 1, material: '베어링강', heat: '담금질', step: 's9',
+        mass: annulusMass(ss.d / 2, ss.D / 2, ss.B, STEEL) * .6, verdict: sv ? { ok: sv.ok, text: `L10 ${sv.L10h >= 1e6 ? fmt(sv.L10h / 1e6, 1) + 'M' : fmt(sv.L10h / 1e3, 1) + 'k'} h · s0 ${fmt(sv.s0, 1)}` } : null }); }
     });
     const ob = R.outBearing, roll = ob.roll;
     out.push({ id: 'xroller', name: `출력베어링 (${D.outBearing.name})`, qty: 1, material: '베어링강', heat: '담금질', step: 's9',
@@ -529,6 +532,31 @@
         if (h.hubInOD / 2 > rb && h.hubInL > 0) sun.add(new TH.Mesh(hub(h.hubInOD / 2, -h.hubInL, 0), sun.material));
         if (h.hubOutOD / 2 > rb && h.hubOutL > 0) sun.add(new TH.Mesh(hub(h.hubOutOD / 2, b, b + h.hubOutL), sun.material));
       }
+      // 2단 이후 썬: ① 입력쪽 허브가 앞 단 캐리어 출력판 내경까지 들어가 결합(스플라인) ② 출력쪽 허브 + 지지 베어링(캐리어 포켓에 장착)
+      let sunBrgParts = null;
+      if (i > 0) {
+        const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = Math.max(.01, (x.sunBore || 0) / 2);
+        const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
+        if (zFrom < -.2) {
+          sun.add(new TH.Mesh(lathe([[rb2, zFrom], [hubR, zFrom], [hubR, 0], [rb2, 0], [rb2, zFrom]]), sun.material));
+          // 스플라인 이(결합부): 앞 단 캐리어 판 두께 구간에 작은 이 표시
+          const nT = Math.max(12, Math.round(hubR * 2.4)), tw = 2 * Math.PI * hubR / nT * .45, th = Math.max(.25, prev.carrier.innerD / 2 - hubR);
+          const tg = new TH.BoxGeometry(th, tw, pPlate[1] - pPlate[0]);
+          for (let k = 0; k < nT; k++) { const t = 2 * Math.PI * k / nT, m = new TH.Mesh(tg, sun.material); m.position.set((hubR + th / 2) * Math.cos(t), (hubR + th / 2) * Math.sin(t), zFrom + (pPlate[1] - pPlate[0]) / 2); m.rotation.z = t; sun.add(m); }
+        }
+        const seat = x.carrier.sunSeat;
+        if (seat) {
+          const ri = seat.d / 2, ro = seat.D / 2, zs0 = seat.z[0], zs1 = seat.z[1];
+          sun.add(new TH.Mesh(lathe([[rb2, b], [ri, b], [ri, zs1], [rb2, zs1], [rb2, b]]), sun.material));   // 출력쪽 허브 = 베어링 내경
+          const t = (ro - ri) * .28, Dw = (ro - ri) * .5, pc = (ri + ro) / 2, brgMat = mkMat('roller');
+          const g = new TH.Group();
+          g.add(new TH.Mesh(lathe([[ri, zs0], [ri + t, zs0], [ri + t, zs1], [ri, zs1], [ri, zs0]]), mkMat('pin')));
+          g.add(new TH.Mesh(lathe([[ro - t, zs0], [ro, zs0], [ro, zs1], [ro - t, zs1], [ro - t, zs0]]), mkMat('pin')));
+          const nb = Math.max(6, Math.floor(2 * Math.PI * pc / (Dw * 1.25))), bg = new TH.SphereGeometry(Dw / 2, 12, 8);
+          for (let k = 0; k < nb; k++) { const a = 2 * Math.PI * k / nb, m = new TH.Mesh(bg, brgMat); m.position.set(pc * Math.cos(a), pc * Math.sin(a), (zs0 + zs1) / 2); g.add(m); }
+          g.position.z = zb; sunBrgParts = g;
+        }
+      }
       add(sun, `sun${sid}`, root, 2, i === 0 ? dzStage * 1.9 : 0);
       const pg = []; const pMat = mkMat(i === 0 ? 'planet1' : 'planet2');
       const pGeo = gearGeometry(g.parts[1], at, b, -st.beta, false, x.planetBore);
@@ -559,6 +587,7 @@
         }
       }
       root.add(car);
+      if (sunBrgParts) add(sunBrgParts, `sunbrg${sid}`, car, 1, 0);
       if (needles) needles.frustumCulled = false;
       if (partOn(D, `pin${sid}`)) add(pins, `pin${sid}`, car, 1, 0); if (needles) add(needles, `needle${sid}`, car, 1, 0);
       car.children.filter(c => c.isMesh && !c.userData.partId).forEach(c => { c.userData.partId = `carrier${sid}`; c.castShadow = c.receiveShadow = renderer.shadowMap.enabled; meshes.push(c); });
