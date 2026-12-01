@@ -90,8 +90,19 @@
       const bom = PG.partsList(R, D), mass = bom.reduce((s, p) => s + (p.mass || 0) * (p.qty || 1), 0);
       const OD = 2 * Math.max(L.housR, L.flangeR, (L.ringOD || 0) / 2, L.raceOut || 0), H = (L.zBearShoulder ? L.zBearShoulder[1] : L.zFlange[1]) - L.zIn;
       const hard = (R.verdict || []).filter(v => !v.ok).map(v => v.k);
+      hard.push(...mountFails({ ctx: R.ctx }, D, L, C));     // 출력 베어링 내륜이 캐리어 보스에 실제로 끼워지는지
       return { ok: true, R, L, U, mass, OD, H, hard, bom };
     } catch (e) { return { ok: false, why: '계산 오류: ' + e.message }; }
+  }
+  // 출력 베어링 장착 성립: 보스 외경 = 베어링 내경, 보스 길이 ≥ 내륜 폭, 받침 어깨 ≥ 0.5 mm (사이트 2-8 판정과 같은 기준)
+  function mountFails(Rlike, D, L, C) {
+    if (!C?.outBearingFit) return [];
+    try { const fit = C.outBearingFit(Rlike, D, L); return (fit?.inner?.checks || []).filter(c => ['seatD', 'seatL', 'axial'].includes(c.key) && c.status !== 'ok').map(c => `출력 베어링 장착 — ${c.label}: ${c.note}`); }
+    catch (e) { return ['출력 베어링 장착 계산 실패']; }
+  }
+  function mountOk(D, env) {        // 해석 없이 빠르게(기하만)
+    const { E, C, PG } = env;
+    try { if (C) { C.ensure(D); C.applyNeedles(D); } const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return false; return mountFails({ ctx }, D, PG.layout({ ctx }, D), C).length === 0; } catch (e) { return false; }
   }
   const stageOf = (D, i) => D.stages[i];
   const isDouble = st => (st.pin?.type || 'double') !== 'single';
@@ -206,8 +217,9 @@
     const scanBudget = Math.round(budget * 0.62), pool = [];
     for (let q = 0; q < list.length && evals < scanBudget; q++) {
       if (opt.signal?.aborted) break;
-      const x = list[q], brg = brgFor(x); if (!brg.length) { bump('출력 베어링이 캐리어 보스에 안 맞음'); continue; }
-      let D; try { D = build(x, brg[0]); } catch (e) { bump('설계 생성 실패'); continue; }
+      const x = list[q], brg = []; let D = null;
+      for (const bE of brgFor(x)) { let d2; try { d2 = build(x, bE); } catch (e) { continue; } if (mountOk(d2, env)) { brg.push(bE); if (!D) D = d2; if (brg.length >= 3) break; } }
+      if (!D) { bump('출력 베어링 내경에 맞는 캐리어 보스 불가'); continue; }
       const ev = evaluate(D, env); evals += ev.R ? 1 : 0.1; evaluated++;
       if (!ev.ok) { bump((ev.why || '불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); continue; }
       const web = ev.U.rows.find(r => r.cls === 'structure' && /기둥/.test(r.mode) && r.U > 1.15); if (web) { bump('유성 사이 캐리어 기둥 폭 부족'); continue; }
