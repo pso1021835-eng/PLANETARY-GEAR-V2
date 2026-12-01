@@ -1174,6 +1174,19 @@
       const h = G['sun' + (i + 1)] || {}, rb = (x.sunBore || 0) / 2;
       if (h.hubInOD > 0 && h.hubInL > 0) root.add(lathe_(rb, h.hubInOD / 2, -h.hubInL, 0, COL.sun));
       if (h.hubOutOD > 0 && h.hubOutL > 0) root.add(lathe_(rb, h.hubOutOD / 2, b, b + h.hubOutL, COL.sun));
+      // 2단 이후 썬: 설계(3D) 화면과 같은 형상 — 앞 단 캐리어 결합 허브(스플라인) + 지지 베어링 자리 허브
+      if (i > 0) {
+        const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = Math.max(.01, rb), zb = x.z0;
+        const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
+        if (zFrom < -.2) {
+          root.add(lathe_(rb2, hubR, zFrom, 0, COL.sun));
+          const nT = Math.max(12, Math.round(hubR * 2.4)), tw = 2 * Math.PI * hubR / nT * .45, th = Math.max(.25, prev.carrier.innerD / 2 - hubR), sm = mat(COL.sun);
+          const tg = new TH.BoxGeometry(th, tw, pPlate[1] - pPlate[0]);
+          for (let k = 0; k < nT; k++) { const t = 2 * Math.PI * k / nT, tm = new TH.Mesh(tg, sm); tm.position.set((hubR + th / 2) * Math.cos(t), (hubR + th / 2) * Math.sin(t), zFrom + (pPlate[1] - pPlate[0]) / 2); tm.rotation.z = t; root.add(tm); }
+        }
+        const seat = x.carrier.sunSeat;
+        if (seat) root.add(lathe_(rb2, seat.d / 2, b, seat.z[1], COL.sun));
+      }
     } else if (m[1] === 'planet') {
       root.add(new TH.Mesh(gearGeometry(g.parts[1], g.at, b, -st.beta, false, x.planetBore), mat(COL.planet)));
     } else if (m[1] === 'ring') {
