@@ -561,7 +561,10 @@
         if (mt.error) errors.push(`${label}: ${mt.error}`);
         mt.warnings.forEach(w => warns.push(`${label}: ${w}`));
       });
-      const sunBrg = i > 0 && geo.parts.length && geo.meshes[0] ? resolveSunBearing(st, geo) : null;
+      // 썬 지지 베어링 자동 선정은 캐리어 공간(핀 홀까지 벽 · 보스 벽 · 판+보스 깊이)에 들어가는 것만 고른다 → 베어링 없이 캐리어를 한 번 풀어 공간을 구함
+      const car0 = i > 0 && geo.parts.length && geo.meshes[0] && st.sunBearing != null && st.sunBearing !== 'none' ? carrierGeometry.resolve(st, geo, i, D.geom?.['carrier' + (i + 1)]?.plateD) : null;
+      const sunBrg = car0 ? resolveSunBearing(st, geo, car0) : null;
+      if (car0 && !sunBrg && String(st.sunBearing?.model ?? st.sunBearing) === 'auto') warns.push(`${i + 1}단 썬 지지 베어링: 캐리어에 들어가는 형번이 없습니다 (핀 홀 · 보스 사이 공간 부족) — 베어링 없이 계산`);
       const stSeat = sunBrg ? { ...st, carrier: { ...(st.carrier || {}), sunSeat: { D: sunBrg.D, B: sunBrg.B, d: sunBrg.d, model: sunBrg.model } } } : st;
       const carrier = geo.parts.length && geo.meshes[0] ? carrierGeometry.resolve(stSeat, geo, i, D.geom?.['carrier' + (i + 1)]?.plateD) : null;
       carrier?.errors.forEach(msg => errors.push(`${i + 1}단 ${msg}`));
@@ -1175,14 +1178,17 @@
     return { P: Fa / Math.max(Fr, 1e-9) <= e ? Fr : 0.56 * Fr + Y * Fa, e, Y };
   }
   // 2단 이후 썬 지지 베어링 (사용자 2026-12-01): stage.sunBearing = 'auto' | 형번 | 'none'(또는 미설정 = 없음)
-  function resolveSunBearing(st, geo) {
+  function resolveSunBearing(st, geo, car) {
     const want = String(st.sunBearing?.model ?? st.sunBearing ?? '').trim();
     if (!want || want === 'none') return null;
     const bore = geo.rims?.[0]?.diameter || 0;
     if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
-    // 자동: 68 계열(얇고 용량 균형) 우선, 없으면 전체에서 — 썬 보어 + 2 mm 이상 내경 중 가장 작은 것
-    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2).sort((a, b) => a.D - b.D || a.B - b.B);
-    return fit.find(b => /^68/.test(b.model)) || fit[0] || null;
+    // 자동 선정 조건 (사용자 2026-12-01): ① 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm) ② 외경: 핀 홀까지 벽 ≥ 1 mm, 보스 벽 ≥ 1 mm
+    // ③ 폭 ≤ 출력판 + 보스 두께 − 0.5 (받침 턱). 맞는 것 중 68 계열(균형) → 67(얇음) → 69 순, 같은 계열에서는 가장 작은 것
+    const plate = car?.plates?.[car.plates.length - 1], depth = plate ? (plate[1] - plate[0]) + (car.bossT || 0) - 0.5 : Infinity;
+    const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 2) : Infinity;
+    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.D <= maxD + 1e-9 && b.B <= depth + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
+    return fit.find(b => /^68/.test(b.model)) || fit.find(b => /^67/.test(b.model)) || fit[0] || null;
   }
   function sunSupportLoads(ctx, D, rated, peak) {
     return ctx.stages.map(stg => {
