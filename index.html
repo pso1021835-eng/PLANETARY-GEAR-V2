@@ -96,6 +96,7 @@ header h1{white-space:nowrap;flex-shrink:0}header .pill{white-space:nowrap;flex-
 .tabs{display:flex;gap:2px;background:#281f18;padding:3px;border-radius:10px;margin-left:6px;flex-shrink:0}
 .tabs button{border:0;background:none;padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px;color:#a59078;white-space:nowrap;transition:background .2s,color .2s}.tabs button:hover{color:#f3eadb}
 .fwrap{position:relative;flex-shrink:0}.fmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:200px;background:#1f1813;border:1px solid rgba(205,165,110,.32);border-radius:10px;padding:6px;box-shadow:0 10px 30px #000c;display:flex;flex-direction:column;gap:2px}.fmenu[hidden]{display:none}.fmenu button{background:none;border:0;color:#dccdb6;font:inherit;font-size:13px;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer}.fmenu button:hover{background:#2b2119;color:#f3eadb}
+#balldb{position:fixed;inset:0;z-index:80;background:#000a;display:grid;place-items:center}#balldb .bx{width:min(760px,94vw);max-height:86vh;display:flex;flex-direction:column;background:#1c1612;border:1px solid #6b4f2a;border-radius:12px;padding:14px 16px}#balldb .bh{display:flex;align-items:center;margin-bottom:10px}#balldb .bh b{font-size:15px}#balldb .x{margin-left:auto;cursor:pointer;color:var(--mute)}#balldb .bm{display:flex;gap:6px;align-items:center;margin-bottom:8px}#balldb .bm span{padding:5px 14px;border:1px solid var(--line);border-radius:7px;cursor:pointer;color:var(--mute);font-size:13px}#balldb .bm span.on{background:#3a2a1a;color:var(--acc);border-color:#6b4f2a;font-weight:700}#balldb .bm i{margin-left:auto;font-style:normal;color:var(--mute);font-size:12px}#balldb .bt{overflow:auto}#balldb table{width:100%;border-collapse:collapse;font-size:13px}#balldb th{position:sticky;top:0;background:#241c16;color:var(--mute);font-weight:600;text-align:right;padding:7px 10px}#balldb td{text-align:right;padding:6px 10px;border-bottom:1px solid #2a221c}#balldb th:first-child,#balldb td:first-child{text-align:left;font-weight:700}
 .tabs .tsep{width:1px;margin:6px 6px;background:rgba(205,165,110,.32)}
 .tabs button.on{background:#2b2119;color:#f3eadb;font-weight:600;box-shadow:inset 0 0 0 1px rgba(205,165,110,.32)}
 #site{display:none;position:fixed;left:0;right:0;top:52px;bottom:0;border:0;width:100%;height:calc(100% - 52px);background:#17130f;z-index:30}body.sitemode #site{display:block}#site{opacity:0}#site.ready{opacity:1;transition:opacity .12s}body.sitemode #fps{display:none}
@@ -122,7 +123,7 @@ footer b{color:var(--text)}
   <h1>유성감속기 설계실 <span style="color:var(--acc)">V2</span></h1>
   <nav class="tabs" id="tabs"><button data-tab="rec">추천 제원</button><button data-tab="design" class="on">설계</button><button data-tab="studio">부품 편집</button><button data-tab="items">전체 항목</button><button data-tab="map">설계 지도</button><button data-tab="report">리포트</button><i class="tsep"></i><button data-tab="db">설계 DB</button></nav>
   <span class="sp"></span>
-  <div class="vwrap"><button class="vchip" id="vchip" type="button"></button><div class="vlist" id="vlist"></div></div><span class="fwrap"><span class="pill" id="fileBtn" role="button" tabindex="0" style="cursor:pointer">파일 ▾</span><div class="fmenu" id="fileMenu" hidden><button data-fdb="stage">기어 DB (단별)</button><button data-fdb="gear">기어 DB (개별)</button></div></span>
+  <div class="vwrap"><button class="vchip" id="vchip" type="button"></button><div class="vlist" id="vlist"></div></div><span class="fwrap"><span class="pill" id="fileBtn" role="button" tabindex="0" style="cursor:pointer">파일 ▾</span><div class="fmenu" id="fileMenu" hidden><button data-fdb="stage">기어 DB (단별)</button><button data-fdb="gear">기어 DB (개별)</button><button id="fBall">볼베어링 DB</button></div></span>
 </header>
 <div class="wrap">
   <nav id="tree"></nav>
@@ -176,7 +177,7 @@ footer b{color:var(--text)}
 </div></div>
 <footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
 <script src="vendor/three/three.min.js"></script>
-<script src="carrier-geometry.js"></script><script src="bearings.js"></script><script src="engine.js"></script>
+<script src="carrier-geometry.js"></script><script src="bearings.js"></script><script src="ball-bearings.js"></script><script src="engine.js"></script>
 <script>document.write('<script src="viewer3d-v2.js?v=' + Date.now() + '"><\/script><script src="design-v2.js?v=' + Date.now() + '"><\/script>')</script><script src="checks.js"></script><script src="stage-db.js"></script>
 <script>
 (() => {
@@ -574,6 +575,17 @@ footer b{color:var(--text)}
   $('#fileBtn').onclick = e => { e.stopPropagation(); fm.hidden = !fm.hidden; };
   document.addEventListener('click', e => { if (!fm.hidden && !e.target.closest('.fwrap')) fm.hidden = true; });
   fm.querySelectorAll('[data-fdb]').forEach(b => b.onclick = () => { fm.hidden = true; fileDB(b.dataset.fdb); });
+  // 볼베어링 DB (67·68·69 계열 깊은홈 볼베어링): 계열 탭 + 표
+  $('#fBall').onclick = () => { fm.hidden = true; let p = $('#balldb'); if (p) p.remove();
+    p = document.createElement('div'); p.id = 'balldb'; document.body.appendChild(p); let ser = '68';
+    const draw = () => { const rows = (window.PGDBallBearings || []).filter(b => b.series === ser);
+      p.innerHTML = `<div class="bx"><div class="bh"><b>볼베어링 DB · 깊은홈 볼베어링 (개방형)</b><span class="x">✕</span></div>
+        <div class="bm">${['67', '68', '69'].map(k => `<span data-s="${k}" class="${k === ser ? 'on' : ''}">${k} 계열</span>`).join('')}<i>${rows.length}종 · 치수 mm · 하중 N · 한계 회전수 rpm(그리스)</i></div>
+        <div class="bt"><table><thead><tr><th>형번</th><th>내경 d</th><th>외경 D</th><th>폭 B</th><th>모따기 r</th><th>동정격 C</th><th>정정격 C0</th><th>한계 회전수</th></tr></thead>
+        <tbody>${rows.map(b => `<tr><td>${b.model}</td><td>${b.d}</td><td>${b.D}</td><td>${b.B}</td><td>${b.r}</td><td>${b.C.toLocaleString()}</td><td>${b.C0.toLocaleString()}</td><td>${b.limRpm ? b.limRpm.toLocaleString() : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+      p.querySelector('.x').onclick = () => p.remove(); p.onclick = e => { if (e.target === p) p.remove(); };
+      p.querySelectorAll('[data-s]').forEach(x => x.onclick = () => { ser = x.dataset.s; draw(); }); };
+    draw(); };
   function fileDB(view) {
     pickPart(null); if (document.body.classList.contains('recmode')) recClose(true);
     try { const out = JSON.parse(JSON.stringify(D)); out.schema = 'pgd/1'; localStorage.setItem('pgd-design-v1', JSON.stringify(out)); } catch (_) { }

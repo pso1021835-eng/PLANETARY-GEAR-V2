@@ -1,5 +1,5 @@
 importScripts(
-  'carrier-geometry.js?v=v2-2', 'bearings.js?v=thk-ra-rau-1', 'engine.js?v=v2-2',
+  'carrier-geometry.js?v=v2-2', 'bearings.js?v=thk-ra-rau-1', 'ball-bearings.js?v=v2-3', 'engine.js?v=v2-3',
   'viewer3d.js?v=v2-2', 'checks.js?v=t29-1', 'recommend-v2.js?v=t30-1',
   'stage-db.js?v=w1-1', 'limit-db.js?v=w1-1', 'recommend-v3.js?v=w1-1'
 );

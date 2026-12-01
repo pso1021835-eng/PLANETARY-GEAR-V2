@@ -1097,7 +1097,7 @@
   // sun concentric support bearing: 기본(미선택)은 기존 고정 가정 20 N/µm · 유격 0 유지(compat 0-diff).
   // 형번 선택 시 Palmgren (1959) / Harris & Kotzalas Vol.1 Eq.(7.31) 깊은홈 볼 반경 강성 + ISO 5753-1:2009 표 1 반경 내부틈새(Cr/2) 산출.
   // 출처 구분(TEAM_RULES §3-1): d·D·B는 ISO 15 표준 치수, 6802 C/C0는 NSK 공개 카탈로그(2280/1260 N), 그 외 C/C0 및 전 품번 Dw·Z·Fr 하한(max(0.05·C0, Fmean))은 가정값 명시.
-  const SUN_BEARINGS = [
+  const SUN_BEARINGS_BASE = [
     { model: '6800', series: '6800', d: 10, D: 19, B: 5, C: 1720, C0: 840, Dw: 2.381, Z: 10, c0Src: '가정값 (동급 추정)' },
     { model: '6801', series: '6800', d: 12, D: 21, B: 5, C: 1920, C0: 1040, Dw: 2.381, Z: 11, c0Src: '가정값 (동급 추정)' },
     { model: '6802', series: '6800', d: 15, D: 24, B: 5, C: 2280, C0: 1260, Dw: 2.381, Z: 14,
@@ -1119,6 +1119,13 @@
     { model: '6003', series: '6000', d: 17, D: 35, B: 10, C: 6000, C0: 3250, Dw: 4.762, Z: 10, c0Src: '가정값 (동급 추정)' },
     { model: '6004', series: '6000', d: 20, D: 42, B: 12, C: 9400, C0: 5000, Dw: 6.350, Z: 9, c0Src: '가정값 (동급 추정)' },
   ];
+  // 볼베어링 DB(ball-bearings.js, 67·68·69 계열 카탈로그 값) 병합: 치수·C·C0는 DB 값, 강성용 Dw·Z는 기존 확인값이 있을 때만. DB에 없는 6000 계열은 그대로.
+  const BALL_DB = (typeof module !== 'undefined' && module.exports ? (() => { try { return require('./ball-bearings.js'); } catch (e) { return null; } })() : root.PGDBallBearings) || [];
+  const SUN_BEARINGS = (() => {
+    const base = new Map(SUN_BEARINGS_BASE.map(b => [b.model, b])), out = [];
+    for (const b of BALL_DB) { const o = base.get(b.model); out.push(o ? { ...o, d: b.d, D: b.D, B: b.B, C: b.C, C0: b.C0, limRpm: b.limRpm, c0Src: '카탈로그 (볼베어링 DB)' } : { model: b.model, series: b.series + '00', d: b.d, D: b.D, B: b.B, C: b.C, C0: b.C0, limRpm: b.limRpm, Dw: null, Z: null, c0Src: '카탈로그 (볼베어링 DB)' }); base.delete(b.model); }
+    return [...out, ...base.values()];
+  })();
   // ISO 5753-1:2009 Table 1: radial internal clearance Cr [min, max] (µm) for cylindrical-bore deep groove ball bearings
   const ISO5753_CR = [
     { dMax: 10, C2: [0, 7], CN: [2, 13], C3: [8, 23], C4: [14, 29] },
@@ -1139,7 +1146,9 @@
   function sunSupportK(D, stageIdx = 0, Fmean = 0) {
     const input = D?.stages?.[stageIdx]?.sunBearing;
     const model = String((typeof input === 'object' ? input?.model : input) ?? '').trim();
-    const cat = model ? SUN_BEARINGS.find(b => b.model === model) : null;
+    const cat = model && model !== 'auto' && model !== 'none' ? SUN_BEARINGS.find(b => b.model === model) : null;
+    if (model === 'auto' || model === 'none') return { ...SUN_SUPPORT };
+    if (cat && !(cat.Dw > 0 && cat.Z > 0)) return { ...SUN_SUPPORT, model: cat.model, src: '가정 (볼 지름·개수 미공개 형번 — 기본 강성)' };
     if (!cat) return model ? { ...SUN_SUPPORT, unknownModel: model, src: '가정 (지원하지 않는 썬 지지 베어링)' } : { ...SUN_SUPPORT };
     // 사용자 결정 B: 썬 동심 베어링 내부틈새 = 0 (예압 가정, 보수) — 반경 강성만 Kγ 힘평형에 반영
     // Palmgren (1959) / Harris Vol.1 Eq.(7.31): δr(mm) = 4.36e-4 · Qmax^(2/3) / Dw^(1/3), Qmax = 5·Fr/Z
@@ -1171,7 +1180,9 @@
     if (!want || want === 'none') return null;
     const bore = geo.rims?.[0]?.diameter || 0;
     if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
-    return SUN_BEARINGS.filter(b => b.d >= bore + 2).sort((a, b) => a.D - b.D || a.B - b.B)[0] || null;
+    // 자동: 68 계열(얇고 용량 균형) 우선, 없으면 전체에서 — 썬 보어 + 2 mm 이상 내경 중 가장 작은 것
+    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2).sort((a, b) => a.D - b.D || a.B - b.B);
+    return fit.find(b => /^68/.test(b.model)) || fit[0] || null;
   }
   function sunSupportLoads(ctx, D, rated, peak) {
     return ctx.stages.map(stg => {
