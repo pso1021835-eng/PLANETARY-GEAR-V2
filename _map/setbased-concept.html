@@ -290,13 +290,13 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
     for (let j = 0; j <= AX.ni; j++) for (let i = 0; i <= AX.nd; i++) { const a = j * N1 + i; if (!cells[a]) continue;
       if (i < AX.nd && cells[a + 1]) { const m = mid(a, a + 1), seg = [m[0], m[1], m[2] - hz, m[0], m[1], m[2] + hz]; if (cells[a].stage !== cells[a + 1].stage) stg.push(...seg); else if (cells[a].topo !== cells[a + 1].topo) top.push(...seg); }
       if (j < AX.ni && cells[a + N1]) { const m = mid(a, a + N1), seg = [m[0] - hx, m[1], m[2], m[0] + hx, m[1], m[2]]; if (cells[a].stage !== cells[a + N1].stage) stg.push(...seg); else if (cells[a].topo !== cells[a + N1].topo) top.push(...seg); } }
-    dsG.add(segLines(stg, new TH.LineDashedMaterial({ color: 0xffffff, dashSize: .12, gapSize: .08 })), segLines(top, new TH.LineBasicMaterial({ color: 0x1a1410, transparent: true, opacity: .9 })));
+    dsG.add(segLines(stg, new TH.LineDashedMaterial({ color: 0xffffff, dashSize: .12, gapSize: .08 })));   // 구조 경계는 곡면 색으로만 (격자 계단선 제거 — 사용자 지적)
     // 최대 외경 절단면 (반투명 수직 벽) + 목표 감속비 바닥선
     const wall = new TH.Mesh(new TH.PlaneGeometry(10, 6.2), new TH.MeshBasicMaterial({ color: 0xef6b5b, transparent: true, opacity: .13, side: TH.DoubleSide, depthWrite: false })); wall.rotation.y = Math.PI / 2; wall.position.set(XD(D), 3.1, 5); dsG.add(wall);
     dsG.add(segLines([XD(D), 0, 0, XD(D), 0, 10, XD(D), 6.2, 0, XD(D), 6.2, 10], new TH.LineBasicMaterial({ color: 0xef6b5b })), segLines([0, .02, ZI(state.req.i), 10, .02, ZI(state.req.i)], new TH.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7 })));
     L.x.d.textContent = state.envelope ? '외경 상한 mm (포락) →' : '실제 외경 mm →'; L.x.v.set(10.9, 0, 0); L.z.d.textContent = '감속비 →'; L.z.v.set(0, 0, 10.9);
     setTicks([40, 60, 80, 100, 120].map(v => [v, new TH.Vector3(XD(v), 0, -.5)]), [4, 10, 16, 25, 32, 40].map(v => [v, new TH.Vector3(-.5, 0, ZI(v))]), yt);
-    $('lgA').innerHTML = `곡면 = (${state.envelope ? '외경 상한' : '실제 외경'}, 감속비) 칸의 최고 토크 밀도 · 색 = 이기는 구조 · <b style="color:#fff">흰 점선 = 1단 한계 / 2단 전환</b> · 검은 선 = 구조 경계`;
+    $('lgA').innerHTML = `곡면 = (${state.envelope ? '외경 상한' : '실제 외경'}, 감속비) 칸의 최고 토크 밀도 · 색 = 이기는 구조 · <b style="color:#fff">흰 점선 = 1단 한계 / 2단 전환</b> · 색이 바뀌는 곳 = 구조 경계`;
     $('lgB').innerHTML = `선 그물 = 안전율 1.0 / 1.2 / 1.4 층 (현재 층 밝게) · 붉은 벽 = 최대 외경 Ø${D} (바깥 어둡게) · 빈칸 = 통과 조합 0개 · 클릭 = 가장 가까운 실존 조합으로 스냅`;
   }
   function buildMG(res, yt) {
