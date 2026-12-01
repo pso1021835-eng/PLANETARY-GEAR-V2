@@ -25,7 +25,7 @@
     wallMin: { double: 1.5, single: 3 }, wallStep: 0.5,   // 캐리어 판 두께 하한(가공 · 가정값)
     iters: 7,
     ratioTol: 0.01,           // 감속비 오차 ≤ 1 %
-    evalBudget: 1400, evalBudgetExhaustive: 7000, keep: 12, sameMass: 0.02,   // 해석 횟수 예산 (1회 ≈ 20 ms)
+    evalBudget: 1200, evalBudgetExhaustive: 8000, geoScan: 12000, geoScanExhaustive: 60000, fixTop: 450, fixTopExhaustive: 3000, keepPerBucket: 8, keepPerBucketExhaustive: 60, pruneAt: 1.12, keep: 12, sameMass: 0.02,   // 해석 횟수 예산 (1회 ≈ 20 ms)
   };
   const fin = Number.isFinite, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -187,54 +187,76 @@
       .map(b => ({ b, lim: V2.evaluateBearingLimits(b, req) })).filter(x => x.lim.extOk).sort((x, y) => (x.b.mass || 9) - (y.b.mass || 9));
     if (!brgAll.length) return { ok: false, why: '외력 조건을 견디는 출력 베어링이 없습니다 (외경 · 중공 조건 확인).', best: [], evaluated: 0 };
     // 2단 조합 열거 (감속비 오차 ≤ 1 %), 질량 지표 순으로 정렬
-    const cand = [], wantShared = spec.ring !== 'sep', wantSep = spec.ring !== 'shared';
+    // 열거: (링 형식 · 단별 유성 수 · 단별 모듈 · 2단 외경대) 묶음마다 지표 상위 K개를 남긴다 — 지표 하나로 전체를 자르면 특정 형태(가늘고 긴 것)만 남기 때문
+    const wantShared = spec.ring !== 'sep', wantSep = spec.ring !== 'shared', buckets = new Map(), K = opt.exhaustive ? RULE.keepPerBucketExhaustive : RULE.keepPerBucket; let pairs = 0;
+    const put = (a, b, type, est, e) => { pairs++; const bk = `${type}|${a.n}|${b.n}|${a.m}|${b.m}|${Math.round(b.OD / 5)}`; let arr = buckets.get(bk); if (!arr) buckets.set(bk, arr = []);
+      arr.push({ a, b, type, est, e }); if (arr.length > K * 3) { arr.sort((x, y) => x.est - y.est); arr.length = K; } };
     for (const a of rows) {
       const lo = lower(spec.ratio * (1 - RULE.ratioTol) / a.i), hiV = spec.ratio * (1 + RULE.ratioTol) / a.i;
       for (let k = lo; k < byI.length && byI[k].i <= hiV; k++) {
         const b = byI[k]; if (a.beta !== b.beta && !(a.beta === 0 || b.beta === 0)) continue;
-        const shared = a.m === b.m && a.zr === b.zr && a.beta === b.beta && Math.abs(a.xr - b.xr) < 1e-6;
         const e = estimate(a, b, T); if (!fin(e.m)) continue;
-        if (shared && wantShared) cand.push({ a, b, type: 'shared', est: e.m * 0.93, e });
-        if (wantSep) cand.push({ a, b, type: 'sep', est: e.m, e });
+        const shared = a.m === b.m && a.zr === b.zr && a.beta === b.beta && Math.abs(a.xr - b.xr) < 1e-6;
+        if (shared && wantShared) put(a, b, 'shared', e.m * 0.93, e);
+        if (wantSep) put(a, b, 'sep', e.m, e);
       }
-      if (cand.length > 150000) { cand.sort((x, y) => x.est - y.est); cand.length = 30000; }   // 메모리 보호: 지표 하위는 버림(계산 순서용)
     }
-    cand.sort((x, y) => x.est - y.est);
-    // 계산 순서: 질량 지표만 믿으면 가늘고 긴 조합에 몰리므로, (링 형식 · 단별 유성 수 · 2단 모듈 · 2단 외경대) 묶음마다
-    // 지표가 좋은 것부터 번갈아 뽑는다. 해석 횟수 예산 안에서 모든 묶음을 고르게 본다.
-    const budget = opt.exhaustive ? RULE.evalBudgetExhaustive : RULE.evalBudget, seen = new Set(), buckets = new Map();
-    for (const x of cand) { const k = `${x.a.m}/${x.a.zs}/${x.a.zp}/${x.a.n}/${x.a.beta}|${x.b.m}/${x.b.zs}/${x.b.zp}/${x.b.n}/${x.b.beta}|${x.type}`; if (seen.has(k)) continue; seen.add(k);
-      const bk = `${x.type}|${x.a.n}|${x.b.n}|${x.b.m}|${Math.round(x.b.OD / 6)}`; if (!buckets.has(bk)) buckets.set(bk, []); const arr = buckets.get(bk); if (arr.length < 40) arr.push(x); }
-    const order = [...buckets.values()].sort((p, q) => p[0].est - q[0].est), list = [];
-    for (let r = 0; r < 40; r++) for (const arr of order) if (arr[r]) list.push(arr[r]);
+    const cand = { length: pairs }, seen = new Set(), list = [];
+    for (const arr of buckets.values()) { arr.sort((x, y) => x.est - y.est); let kept = 0;
+      for (const x of arr) { const k = `${x.a.m}/${x.a.zs}/${x.a.zp}/${x.a.n}/${x.a.beta}|${x.b.m}/${x.b.zs}/${x.b.zp}/${x.b.n}/${x.b.beta}|${x.type}`; if (seen.has(k)) continue; seen.add(k); list.push(x); if (++kept >= K) break; } }
+    const budget = opt.exhaustive ? RULE.evalBudgetExhaustive : RULE.evalBudget;
     const res = [], fails = {}; let evaluated = 0, evals = 0;
     const bump = k => { fails[k] = (fails[k] || 0) + 1; };
     const build = (x, bE) => { const c2 = { beta: x.a.beta, type: x.type, bearing: bE.b, lim: bE.lim, stages: [x.a, x.b].map(r => ({ m: r.m, s: r.zs, p: r.zp, R: r.zr, n: r.n, beta: r.beta, ratio: r.i, profile: { xs: r.xs, xp: r.xp, xr: r.xr } })) };
       const D = V2.buildDesign(baseDesign, { ratio: spec.ratio, OD: spec.OD, H: spec.H || 150, hollow: spec.hollow }, c2, [up(x.e.b1, RULE.bStep), up(x.e.b2, RULE.bStep)], { grade: V2.RULE.grade }, E);
       D.stages.forEach((st, i) => { st.carrier = st.carrier || {}; st.carrier.groove = null; st.carrier.axialClearance = null; if (i > 0 && st.sunBearing == null) st.sunBearing = 'auto'; }); return D; };
-    const brgFor = x => { const ringDa = x.b.m * x.b.zr; return brgAll.filter(o => o.b.d + 1.2 <= ringDa - 0.6); };   // 출력 캐리어 보스가 베어링 내경에 들어가야 함
-    // ① 훑기: 후보마다 1회 해석 → 고칠 수 없는 탈락(기하 · 기둥 폭)을 거르고 예상 질량을 얻는다
-    const scanBudget = Math.round(budget * 0.62), pool = [];
-    for (let q = 0; q < list.length && evals < scanBudget; q++) {
+    const brgFor = x => { const ringDa = x.b.m * x.b.zr; return brgAll.filter(o => o.b.d + 1.2 <= ringDa - 0.6); };
+    const geo = D => { const { C, PG } = env; if (C) { C.ensure(D); C.applyNeedles(D); } const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return { err: ctx.errors[0] };
+      const stub = { ctx, rated: { rows: [] }, carrierPin: [], bearings: [], outBearing: { governing: { s0: 9 }, L10h: 1e9 }, sunSupport: [] }, L = PG.layout(stub, D);
+      if (mountFails(stub, D, L, C).length) return { mount: true };
+      // 캐리어 기둥(유성 사이) 굽힘을 형상 단계에서 미리 확인: 비상 토크, 고정–안내 보 (엔진 carrierModel과 같은 식, 여유 있게 0.85)
+      { let later = 1; for (let i = ctx.stages.length - 1; i >= 0; i--) { const sg = ctx.stages[i], car = sg.carrier, wb = car?.web;
+          if (car?.double && wb?.I > 0) { const Tc = (D.req.Temerg || 3 * T) / later, F = Tc * 1000 / 2 / (sg.st.n * car.orbit), sig = F * car.groove / 2 * wb.ymax / wb.I;
+            if ((D.carrier?.allowB || 300) / sig < 0.85) return { err: '유성 사이 캐리어 기둥 폭 부족' }; }
+          later *= sg.geo.ratio; } }
+      const OD = 2 * Math.max(L.housR, L.flangeR, (L.ringOD || 0) / 2, L.raceOut || 0); if (OD > spec.OD + 0.05) return { err: '외경 초과' };
+      return { mass: PG.partsList(stub, D).reduce((m, p) => m + (p.mass || 0) * (p.qty || 1), 0) }; };
+    const pool = [];
+    for (let q = 0; q < list.length; q++) {
       if (opt.signal?.aborted) break;
-      const x = list[q], brg = []; let D = null;
-      for (const bE of brgFor(x)) { let d2; try { d2 = build(x, bE); } catch (e) { continue; } if (mountOk(d2, env)) { brg.push(bE); if (!D) D = d2; if (brg.length >= 3) break; } }
-      if (!D) { bump('출력 베어링 내경에 맞는 캐리어 보스 불가'); continue; }
-      const ev = evaluate(D, env); evals += ev.R ? 1 : 0.1; evaluated++;
-      if (!ev.ok) { bump((ev.why || '불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); continue; }
-      const web = ev.U.rows.find(r => r.cls === 'structure' && /기둥/.test(r.mode) && r.U > 1.15); if (web) { bump('유성 사이 캐리어 기둥 폭 부족'); continue; }
-      if (ev.OD > spec.OD + 0.05) { bump('외경 초과'); continue; }
-      pool.push({ x, brg, proj: ev.mass * (1 + 0.6 * Math.max(0, ev.U.gearU - 1)) * (ev.U.gearU < 0.8 ? 0.8 + 0.25 * ev.U.gearU : 1) });
-      if (opt.onProgress && q % 5 === 0) { opt.onProgress({ phase: 'scan', pct: Math.min(60, Math.round(evals / budget * 100)), found: pool.length }); await new Promise(r => setTimeout(r, 0)); }
+      const x = list[q], brg = []; let m0 = Infinity, why = '출력 베어링 내경에 맞는 캐리어 보스 불가';
+      for (const bE of brgFor(x)) { let g; try { g = geo(build(x, bE)); } catch (e) { why = '설계 생성 실패'; continue; }
+        if (g.err) { why = g.err.replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36); if (!/외경 초과/.test(g.err)) break; continue; }
+        if (g.mount) continue; brg.push(bE); m0 = Math.min(m0, g.mass); if (brg.length >= 2) break; }
+      if (!brg.length) { bump(why); continue; }
+      pool.push({ x, brg, proj: m0 });
+      if (opt.onProgress && q % 400 === 0) { opt.onProgress({ phase: 'scan', pct: Math.round(q / list.length * 30), found: pool.length }); await new Promise(r => setTimeout(r, 0)); }
     }
     pool.sort((p, q) => p.proj - q.proj);
-    // ② 균형: 예상 질량이 작은 것부터 치폭 · 핀 · 캐리어를 한계까지 맞춘다 (출력 베어링은 가벼운 것부터 성립하는 것)
+    // ①-2 치폭 보정: 가벼운 순 상위는 강도 해석 1회로 "한계에 맞는 치폭"을 구해 질량을 다시 계산 (DB 추정 치폭은 오차가 큼)
+    const nFix = Math.min(pool.length, opt.exhaustive ? RULE.fixTopExhaustive : RULE.fixTop), fixed = [];
+    for (let q = 0; q < nFix; q++) {
+      if (opt.signal?.aborted) break;
+      const p = pool[q]; let D; try { D = build(p.x, p.brg[0]); } catch (e) { continue; }
+      const ev = evaluate(D, env); evals++;
+      if (!ev.ok) { bump((ev.why || '불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); continue; }
+      if (ev.U.rows.some(r => r.cls === 'structure' && /기둥/.test(r.mode) && r.U > 1.15)) { bump('유성 사이 캐리어 기둥 폭 부족'); continue; }
+      const bs = [0, 1].map(i => { const st = D.stages[i], g = ev.U.rows.filter(r => r.cls === 'gear' && r.stage === i + 1).reduce((m, r) => r.U > m.U ? r : m, { U: 0, mode: '' });
+        const d1 = st.m * st.s, lo = Math.max(RULE.bMinAbs, RULE.bMinPerMod * st.m), hi = RULE.bMaxPerD1 * d1; return g.U > 0 ? clamp(up(st.b * Math.pow(g.U / 0.96, /피팅/.test(g.mode) ? 2 : 1), RULE.bStep), up(lo, RULE.bStep), hi * 1.2) : st.b; });
+      const x2 = { ...p.x, e: { ...p.x.e, b1: bs[0], b2: bs[1] } }; let g2; try { g2 = geo(build(x2, p.brg[0])); } catch (e) { continue; }
+      if (g2.err || g2.mount) { bump((g2.err || '출력 베어링 내경에 맞는 캐리어 보스 불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); continue; }
+      fixed.push({ x: x2, brg: p.brg, proj: g2.mass });
+      if (opt.onProgress && q % 8 === 0) { opt.onProgress({ phase: 'scan', pct: 30 + Math.round(q / nFix * 25), found: fixed.length }); await new Promise(r => setTimeout(r, 0)); }
+    }
+    pool.length = 0; pool.push(...fixed.sort((p, q) => p.proj - q.proj));
+    let bestMass = Infinity, bestProj = Infinity;
     for (let q = 0; q < pool.length && evals < budget; q++) {
       if (opt.signal?.aborted) break;
-      const { x, brg } = pool[q]; let got = null;
-      for (const bE of brg.slice(0, 3)) {
+      const { x, brg, proj } = pool[q]; let got = null;
+      if (proj > bestProj * RULE.pruneAt) break;                 // 더 볼 필요 없음: 남은 조합은 보정 질량이 최고안보다 12 % 이상 무거움
+      for (const bE of brg) {
         let D; try { D = build(x, bE); } catch (e) { continue; }
-        const r = balance(D, env); evals += r.evals || 0;
+        const r = balance(D, env); evals += r.evals || 0; evaluated++;
         if (!r.ok || !r.feasible) { if (/출력 베어링/.test(r.why || '')) continue; bump((r.why || '불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); break; }
         if (r.OD > spec.OD + 0.05) { bump('외경 초과'); break; }
         if (spec.H > 0 && r.H > spec.H + 0.05) { bump('높이 초과'); break; }
@@ -242,12 +264,13 @@
         got = { ...r, type: x.type, ratio, bearing: bE.b, stages: r.D.stages.slice(0, 2).map(s => ({ m: s.m, s: s.s, p: s.p, R: s.r || s.s + 2 * s.p, n: s.n, b: s.b, beta: s.beta || 0, pin: s.pin.d })), cap: r.U.Tlim, vol: r.OD * r.OD * r.H };
         break;
       }
-      if (got) res.push(got);
-      if (opt.onProgress) { opt.onProgress({ phase: 'eval', pct: Math.min(99, Math.round(evals / budget * 100)), found: res.length }); await new Promise(r => setTimeout(r, 0)); }
+      if (got) { res.push(got); if (got.mass < bestMass) { bestMass = got.mass; bestProj = Math.min(bestProj, proj); } }
+      if (opt.onProgress) { opt.onProgress({ phase: 'eval', pct: Math.min(99, 55 + Math.round(Math.max(0, evals - nFix) / Math.max(1, budget - nFix) * 45)), found: res.length }); await new Promise(r => setTimeout(r, 0)); }
     }
+    const complete = !(evals >= budget);                          // 예산 안에 가지치기 조건까지 도달 = 훑은 범위 안에서는 끝까지 봄
     const rank = (p, q) => Math.abs(p.mass - q.mass) / Math.min(p.mass, q.mass) <= RULE.sameMass ? p.vol - q.vol : p.mass - q.mass;
     res.sort(rank);
-    return { ok: res.length > 0, best: res.slice(0, RULE.keep), pairs: cand.length, evaluated, evals, found: res.length, fails, ms: Date.now() - t0,
+    return { ok: res.length > 0, best: res.slice(0, RULE.keep), pairs: cand.length, scanned: list.length, complete, evaluated, evals, found: res.length, fails, ms: Date.now() - t0,
       why: res.length ? '' : '조건을 만족하는 조합이 없습니다: ' + Object.entries(fails).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, v]) => `${k} ${v}건`).join(' · ') };
   }
 

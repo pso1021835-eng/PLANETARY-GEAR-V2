@@ -1,7 +1,7 @@
 importScripts(
   'carrier-geometry.js?v=v2-6', 'bearings.js?v=thk-ra-rau-1', 'ball-bearings.js?v=v2-3', 'engine.js?v=v2-9',
   'viewer3d.js?v=v2-8', 'checks.js?v=v2-4', 'recommend-v2.js?v=v2-4',
-  'stage-db.js?v=w1-1', 'limit-db.js?v=w1-1', 'recommend-v3.js?v=w1-1', 'balance-engine.js?v=bal-1'
+  'stage-db.js?v=w1-1', 'limit-db.js?v=w1-1', 'recommend-v3.js?v=w1-1', 'balance-engine.js?v=bal-2'
 );
 
 // 미리보기 전용 사본: 출력 베어링 지정(brg = 모델명)이면 그 베어링만으로 탐색
@@ -12,7 +12,7 @@ self.onmessage = async ({ data: { design, spec, exhaustive, engine, brg } }) => 
       const r = await PGDBalance.search(design, spec, env, { exhaustive: !!exhaustive, onProgress: progress => self.postMessage({ progress }) });
       const rows = (r.best || []).map((x, k) => ({ bal: true, roleId: 'bal', cap: x.cap, mass: x.mass, OD: x.OD, ringOD: x.OD, H: x.H, type: x.type, ratio: x.ratio, stages: x.stages, bearing: x.bearing, D: x.D,
         fullyFeasible: true, gov: `${x.U.gov.part} ${x.U.gov.mode}`, parts: x.parts.map(p => ({ part: p.part, mode: p.mode, cond: p.cond, U: p.U, cls: p.cls })), Us: { gear: x.U.gearU, brg: x.U.brgU, str: x.U.strU }, log: x.log }));
-      self.postMessage({ result: { bal: true, rows, why: r.why, pairs: r.pairs, evaluated: r.evaluated, found: r.found, ms: r.ms } });
+      self.postMessage({ result: { bal: true, rows, why: r.why, pairs: r.pairs, scanned: r.scanned, evaluated: r.evaluated, found: r.found, ms: r.ms } });
       return;
     }
     // D010: 간단 화면 기본 = v3 (1단 DB 기반 역할별 3안), 전문가 화면 = v2

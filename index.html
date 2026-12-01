@@ -449,7 +449,7 @@ footer b{color:var(--text)}
       const ans = RS.answer && RS.answer.key === key ? RS.answer : null, tag = [spec.n3 && '유성 3개', spec.ring === 'shared' && '링 공유', spec.ring === 'sep' && '링 분리'].filter(Boolean).join(' + ');
       rows.forEach((r, k) => { r.role = k === 0 ? (free ? '정답 · 가장 가벼운 안' : `타협안 · ${tag}`) : `후보 ${k + 1}`; r.vsBest = rows[0] ? (r.mass / rows[0].mass - 1) * 100 : 0; r.vsAnswer = !free && ans ? (r.mass / ans.mass - 1) * 100 : null; });
       RS.recs = rows.slice(0, 1); RS.extras = rows.slice(1);
-      RS.msg = !rows.length ? (res.why || '조건을 만족하는 조합이 없습니다.') : `조합 ${(+res.pairs).toLocaleString()}개 중 ${res.evaluated}개 계산 · 성립 ${res.found}안 · ${(res.ms / 1000).toFixed(0)}초` + (!free && !ans ? ' — 대가(%)를 보려면 제한 없이 먼저 정답을 찾으세요.' : '');
+      RS.msg = !rows.length ? (res.why || '조건을 만족하는 조합이 없습니다.') : `조합 ${(+res.pairs).toLocaleString()}개 → 형상 확인 ${(+res.scanned).toLocaleString()}개 → 균형 계산 ${res.evaluated}개 · 성립 ${res.found}안 · ${(res.ms / 1000).toFixed(0)}초` + (!free && !ans ? ' — 대가(%)를 보려면 제한 없이 먼저 정답을 찾으세요.' : '');
       recRender(); if (rows.length) recApply(0);
     };
     w.onerror = e => { w.terminate(); RS.w = null; RS.busy = false; barSet(null); RS.msg = '계산 스레드 오류: ' + (e.message || ''); recRender(); };
