@@ -112,9 +112,10 @@
     // The cylindrical area supports the pin. The cone is drill clearance.
     const engage = plates.map(z => overlap(z, hole.cylinder));
     if (engage.some(v => v <= EPS)) errors.push('원통 홀 깊이가 지지판까지 닿지 않습니다.');
-    const stock = double ? hole.cylinder : interval(direction < 0 ? b : 0, end);
+    // 편단 핀 길이 = 판 두께 + 유성 두께 (사용자 2026-12-01: 간격 0.2만큼 유성 끝면보다 짧은 것이 맞음)
+    const stock = double ? hole.cylinder : interval(direction < 0 ? b - gap : gap, end);
     const loadInterval = [0, b];
-    if (overlap(stock, loadInterval) < b - EPS) errors.push('핀이 유성기어 지지 구간 전체를 덮지 않습니다.');
+    if (overlap(stock, loadInterval) < b - (double ? 0 : gap) - EPS) errors.push('핀이 유성기어 지지 구간 전체를 덮지 않습니다.');
 
     const pocketShape = 'slot';   // pockets are cut by a radially plunged end mill → parallel walls (the sector option was retired)
     const web = double ? { z: [left[1], right[0]], shape: pocketShape, sections: pocketShape === 'slot' ? webSections(ri, ro, pocket, count) : sectorSections(ri, ro, pocket, count, orbit) } : null;
