@@ -180,7 +180,7 @@ footer b{color:var(--text)}
 <footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
 <script src="vendor/three/three.min.js"></script>
 <script>/* 계산·형상 스크립트는 항상 최신본으로 (브라우저에 남은 옛 파일과 섞이면 형상이 어긋남) */
-['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
+['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
 <script>
 (() => {
   const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
@@ -546,7 +546,7 @@ footer b{color:var(--text)}
       <div class="ig">${fld('요구 정격 토크 N·m', 'T')}${fld('목표 감속비', 'i')}<label>출력 베어링<button type="button" class="bsel${RS.in.brg ? ' on' : ''}" id="bSel">${RS.in.brg ? brgLabel(RS.in.brg) : '미선택'}<i>▾</i></button></label>${fld('목표 외경 mm', 'OD', '빈칸=자동')}${fld('목표 길이 mm', 'H', '빈칸=자동')}${fld('중공 지름 mm', 'hol', '빈칸=자동')}</div>
       <div class="og"><div>헬리컬${seg('helix', [['any', '자동'], ['spur', '스퍼만'], ['helical', '헬리컬만']])}</div><div>전위${seg('shift', [['any', '허용'], ['none', '무전위만']])}</div>
         <div>링기어${seg('ring', [['any', '자동'], ['shared', '공유만'], ['sep', '분리만']])}</div><div>유성 수${seg('np', [['any', '자동'], ['3', '3개만']])}</div></div>
-      <div class="go"><button class="p" id="rBal" ${RS.busy ? 'disabled' : ''}>정답 찾기 (토크 밸런스)</button><button id="rGo" ${RS.busy ? 'disabled' : ''}>기존 3안 추천</button></div>
+      <div class="go"><button class="p" id="rBal" ${RS.busy ? 'disabled' : ''}>정답 찾기 (토크 밸런스)</button><button id="rGo" ${RS.busy ? 'disabled' : ''}>기존 3안 추천</button><button id="rSB" title="미리 계산한 교차범위(집합 기반) 탐색 화면 — 외경 × 감속비 지도 · 구조 대결 · 평행 축">교차범위 탐색 ↗</button></div>
       ${RS.recs.length ? `<h6>${RS.recs[0].bal ? '가장 가벼운 안' : `추천 후보 ${RS.recs.length}안`}</h6>${RS.recs.map(card).join('')}` : ''}
       ${RS.extras.length ? `<h6 style="margin-top:14px">${RS.extras[0].bal ? '그다음 가벼운 후보' : '추가 후보'} ${RS.extras.length}개</h6>${RS.extras.map((r, j) => card(r, 100 + j)).join('')}` : ''}
       ${RS.msg ? `<div class="rmsg">${RS.msg}</div>` : ''}`;
@@ -578,7 +578,7 @@ footer b{color:var(--text)}
     L.querySelectorAll('.sg').forEach(g => g.querySelectorAll('span').forEach(x => x.onclick = () => { RS.in[g.dataset.sk] = x.dataset.v; recRender(); }));
     const readIn = () => L.querySelectorAll('input[data-rk]').forEach(el => { RS.in[el.dataset.rk] = el.value; });
     $('#bSel').onclick = e => { readIn(); brgPick(e.currentTarget); };
-    $('#rGo').onclick = () => { readIn(); recRun(false); }; $('#rBal').onclick = () => { readIn(); balRun(); };
+    $('#rGo').onclick = () => { readIn(); recRun(false); }; $('#rSB').onclick = () => { readIn(); const q = new URLSearchParams(); if (!blank(RS.in.T)) q.set('T', RS.in.T); if (!blank(RS.in.i)) q.set('i', RS.in.i); if (!blank(RS.in.OD)) q.set('D', RS.in.OD); location.href = 'setbased.html?' + q; }; $('#rBal').onclick = () => { readIn(); balRun(); };
     L.querySelectorAll('[data-k]').forEach(el => el.onclick = () => recApply(+el.dataset.k));
     L.scrollTop = keepY;   // 카드 선택 후에도 스크롤 위치 유지
   }
@@ -641,6 +641,25 @@ footer b{color:var(--text)}
     } catch (_) { tabGo('design'); } fr.classList.add('ready'); };
     fr.src = 'classic.html?pv=' + Date.now() + '#design';
   }
+  function sbLoad() {
+    let L; try { L = JSON.parse(localStorage.getItem('pgd-sb-load-v1') || 'null'); } catch (_) { L = null; } if (!L || !window.PGDRecommendV2) return;
+    const V2 = window.PGDRecommendV2, T = +L.T, I = +L.target, OD = +L.D, base = E.defaultDesign();
+    base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
+    base.materials = [...base.materials.slice(0, 3), ...base.materials.slice(0, 3)];
+    Object.assign(base.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, s0: 1, ratio: I, Dmax: OD, Lmax: 150, lifeH: 20000, rpm: 2000, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } }); base.loads.kgMode = 'agma'; base.loads.KA = 1.25;
+    const brg = (window.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === L.brg); if (!brg) { alert('출력 베어링 ' + L.brg + '을(를) 찾을 수 없습니다.'); return; }
+    const lim = V2.evaluateBearingLimits(brg, Object.assign(JSON.parse(JSON.stringify(base.req)), { Dmax: 120, Lmax: 150 }));
+    const c2 = { beta: L.st[0][5], type: L.type, bearing: brg, lim, stages: L.st.map(a => ({ m: a[0], s: a[1], p: a[2], R: a[3], n: a[4], beta: a[5], ratio: a[9], profile: { xs: a[6], xp: a[7], xr: a[8] } })) };
+    let N; try { N = V2.buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E); } catch (e) { alert('설계를 만들 수 없습니다: ' + e.message); return; }
+    N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
+      if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin && s.pin.d !== L.v.pin[i]) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    N.name = `교차범위 탐색 · ${L.label || ''} (i=${(+L.ratio).toFixed(2)})`;
+    const M = load0(N), good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, M); calc();
+    if (R.errors && R.errors.length) { const m = R.errors[0]; Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; alert('이 조합은 3D로 만들 수 없습니다: ' + m); return; }
+    sel = null; mount(); fit(); requestAnimationFrame(() => requestAnimationFrame(() => V.assemble?.(2000)));
+    history.replaceState(null, '', location.pathname);
+  }
+  if (/[?&]sb=1/.test(location.search)) setTimeout(sbLoad, 60);
   window.__pv = { ok: true, parts: Object.keys(names()).length, recOpen, RS, D: () => D };
 })();
 </script></body></html>

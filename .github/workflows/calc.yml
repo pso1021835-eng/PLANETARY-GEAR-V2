@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['*.js', '*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
+    paths: ['*.js', '*.json', 'data/sb/*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
   pull_request:
-    paths: ['*.js', '*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
+    paths: ['*.js', '*.json', 'data/sb/*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
 concurrency:
   group: calc-${{ github.ref }}
   cancel-in-progress: true
@@ -25,5 +25,7 @@ jobs:
         run: node kiss_test.js
       - name: 토크 밸런스 엔진
         run: node balance_test.js
+      - name: 교차범위 미리 계산 재입력 · 재판정
+        run: node setbased_test.js
       - name: 스크립트 문법
-        run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js balance-engine.js app.js; do node --check "$f"; done
+        run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js balance-engine.js setbased.js app.js; do node --check "$f"; done

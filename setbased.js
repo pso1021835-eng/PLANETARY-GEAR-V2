@@ -235,7 +235,7 @@
       const rows = ev.U.rows.filter(x => x.stage === 1), minT = f => rows.filter(f).reduce((m, x) => Math.min(m, x.Tlim), Infinity);
       const gm = rows.filter(x => x.cls === 'gear').reduce((m, x) => x.Tlim < m.Tlim ? x : m, { Tlim: Infinity });
       const mount = ev.hard.filter(h => /출력 베어링 장착/.test(h)), geo = (ev.R.verdict || []).filter(v => !v.ok && /최소 백래시/.test(v.id)).map(v => v.k);
-      return { b, G: minT(x => x.cls === 'gear'), B: minT(x => x.cls === 'bearing' && /유성/.test(x.part)), S: minT(x => x.cls === 'structure'), M: ev.mass * 1000, OD: ev.OD,
+      return { b, G: minT(x => x.cls === 'gear'), B: minT(x => x.cls === 'bearing' && /유성/.test(x.part)), S: minT(x => x.cls === 'structure'), OB: minT(x => /출력 베어링/.test(x.part)), M: ev.mass * 1000, OD: ev.OD,
         hard: [...mount, ...geo], gearMode: gm.part ? `${gm.part.replace(/^1단 /, '')} ${gm.mode}` : '' };
     };
     const need = spec.S * T, cap = RULE.bMaxPerD1 * r.m * r.zs / Math.cos((r.beta || 0) * Math.PI / 180), lo = up(Math.max(RULE.bMinAbs, RULE.bMinPerMod * r.m), RULE.bStep);
@@ -258,7 +258,7 @@
     else if (Ub > ord) why = '유성 베어링이 기어보다 먼저 한계';
     else if (Us > ord) why = '핀 · 캐리어가 기어보다 먼저 한계';
     else if (p.OD > spec.D + 0.05) why = `외경 Ø${p.OD.toFixed(0)} > 허용 Ø${spec.D}`;
-    return { ok: !why, why, b: p.b, M: p.M, OD: p.OD, Ts: T, Ug, Ub, Us, X: p.G / T, Y: p.B / T, Z: p.S / T, gearMode: p.gearMode, bMinClamp: p.b <= lo + 1e-9 && p.G / T > spec.S * 1.05, brg: bE.b.model || bE.b.name,
+    return { ok: !why, why, b: p.b, M: p.M, OD: p.OD, Ts: T, Ug, Ub, Us, Uob: T / p.OB, X: p.G / T, Y: p.B / T, Z: p.S / T, gearMode: p.gearMode, bMinClamp: p.b <= lo + 1e-9 && p.G / T > spec.S * 1.05, brg: bE.b.model || bE.b.name,
       gov: Ub > Ug && Ub >= Us ? '유성 베어링' : Us > Ug ? '핀 · 캐리어' : '기어' };
   }
   // 베어링 맞춤 풀이: ① 외력 조건을 견디는 출력 베어링(가벼운 순) ② 그 베어링 보스가 들어가는 2단 후보(라이브러리 상위, 감속비 구간별) 실제 재계산 ③ 1단 라이브러리와 조인
