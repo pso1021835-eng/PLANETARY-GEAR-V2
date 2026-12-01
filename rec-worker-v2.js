@@ -10,7 +10,8 @@ self.onmessage = async ({ data: { design, spec, exhaustive, engine, brg } }) => 
     const env = { E: PGD, C: PGDChecks, PG: PGD3D, bearings: brg ? PGDBearings.crossRoller.filter(b => b.model === brg) : PGDBearings.crossRoller, V2: PGDRecommendV2, stageDB: self.PGDStageDB, limitDB: self.PGDLimitDB };
     if (engine === 'bal') {   // 토크 밸런스 엔진: 최소 스펙을 넘기는 가장 가벼운 안 + 부품별 이용률
       const r = await PGDBalance.search(design, spec, env, { exhaustive: !!exhaustive, onProgress: progress => self.postMessage({ progress }) });
-      const rows = (r.best || []).map((x, k) => ({ bal: true, roleId: 'bal', cap: x.cap, mass: x.mass, OD: x.OD, ringOD: x.OD, H: x.H, type: x.type, ratio: x.ratio, stages: x.stages, bearing: x.bearing, D: x.D,
+      const rows = (r.best || []).map((x, k) => ({ bal: true, roleId: 'bal', cap: x.R.reducerCap ?? x.cap,   // 표시는 사이트 판정과 같은 허용 정격(검증 엔진 값)
+        mass: x.mass, OD: x.OD, ringOD: x.OD, H: x.H, type: x.type, ratio: x.ratio, stages: x.stages, bearing: x.bearing, D: x.D,
         fullyFeasible: true, gov: `${x.U.gov.part} ${x.U.gov.mode}`, parts: x.parts.map(p => ({ part: p.part, mode: p.mode, cond: p.cond, U: p.U, cls: p.cls })), Us: { gear: x.U.gearU, brg: x.U.brgU, str: x.U.strU }, log: x.log }));
       self.postMessage({ result: { bal: true, rows, why: r.why, pairs: r.pairs, scanned: r.scanned, evaluated: r.evaluated, found: r.found, ms: r.ms } });
       return;
