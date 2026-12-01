@@ -539,10 +539,6 @@
         const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
         if (zFrom < -.2) {
           sun.add(new TH.Mesh(lathe([[rb2, zFrom], [hubR, zFrom], [hubR, 0], [rb2, 0], [rb2, zFrom]]), sun.material));
-          // 스플라인 이(결합부): 앞 단 캐리어 판 두께 구간에 작은 이 표시
-          const nT = Math.max(12, Math.round(hubR * 2.4)), tw = 2 * Math.PI * hubR / nT * .45, th = Math.max(.25, prev.carrier.innerD / 2 - hubR);
-          const tg = new TH.BoxGeometry(th, tw, pPlate[1] - pPlate[0]);
-          for (let k = 0; k < nT; k++) { const t = 2 * Math.PI * k / nT, m = new TH.Mesh(tg, sun.material); m.position.set((hubR + th / 2) * Math.cos(t), (hubR + th / 2) * Math.sin(t), zFrom + (pPlate[1] - pPlate[0]) / 2); m.rotation.z = t; sun.add(m); }
         }
         const seat = x.carrier.sunSeat;
         if (seat) {
@@ -1180,9 +1176,6 @@
         const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
         if (zFrom < -.2) {
           root.add(lathe_(rb2, hubR, zFrom, 0, COL.sun));
-          const nT = Math.max(12, Math.round(hubR * 2.4)), tw = 2 * Math.PI * hubR / nT * .45, th = Math.max(.25, prev.carrier.innerD / 2 - hubR), sm = mat(COL.sun);
-          const tg = new TH.BoxGeometry(th, tw, pPlate[1] - pPlate[0]);
-          for (let k = 0; k < nT; k++) { const t = 2 * Math.PI * k / nT, tm = new TH.Mesh(tg, sm); tm.position.set((hubR + th / 2) * Math.cos(t), (hubR + th / 2) * Math.sin(t), zFrom + (pPlate[1] - pPlate[0]) / 2); tm.rotation.z = t; root.add(tm); }
         }
         const seat = x.carrier.sunSeat;
         if (seat) root.add(lathe_(rb2, seat.d / 2, b, seat.z[1], COL.sun));
