@@ -1,6 +1,6 @@
 importScripts(
   'carrier-geometry.js?v=v2-6', 'bearings.js?v=thk-ra-rau-1', 'ball-bearings.js?v=v2-3', 'engine.js?v=v2-3',
-  'viewer3d.js?v=v2-7', 'checks.js?v=v2-4', 'recommend-v2.js?v=v2-4',
+  'viewer3d.js?v=v2-8', 'checks.js?v=v2-4', 'recommend-v2.js?v=v2-4',
   'stage-db.js?v=w1-1', 'limit-db.js?v=w1-1', 'recommend-v3.js?v=w1-1'
 );
 

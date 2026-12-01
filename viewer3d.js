@@ -412,7 +412,7 @@
     panel(20, 1.6, 0, 4, -19.5, 0, 0, 9);                     // rim line back
     panel(30, 8, 0, -9.5, 0, 0, -Math.PI / 2, 1.4, [1, .96, .9]); // warm floor bounce
     const pm = new TH.PMREMGenerator(renderer);
-    const tex = pm.fromScene(env, .02).texture; pm.dispose();
+    const tex = pm.fromScene(env, .16).texture; pm.dispose();   // 조명 판 가장자리를 흐리게: 평면 금속면에 각진 반사 그림자가 생기지 않도록 (사용자 2026-12-01)
     env.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     return tex;
   }
