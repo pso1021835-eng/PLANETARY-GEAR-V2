@@ -352,12 +352,14 @@
   }
 
   const RING_HOUSING_MIN = 3.0;   // 단품 하우징 겸용 링 최소 살두께 (사용자 2026-12-03: 가공 · 열처리 변형 · 체결 자리, 인서트 링이면 2.5)
-  function rim(g, bore) {
+  const RING_INSERT_MIN = 2.5;    // 인서트형 링(알루미늄 하우징에 끼우는 강 링) 최소 살두께 — 도면 QDD: 이뿌리원 Ø78.79 → 외경 Ø84 (살 2.6)
+  function rim(g, bore, opt = {}) {
     // empty (null) = automatic rim; 0 on an external gear = solid body (no bore)
     if (!g.internal && bore === 0) return { YB: 1, diameter: 0, sR: g.df / 2, ratio: Infinity, assumed: false, solid: true };
     const assumed = !pos(bore);
     // 링 외경 자동 (2026-12-03 사용자 지시): 이뿌리원 + 8m → 림 강도 기준 S_R ≥ max(1.2 × 전체 이높이(≈ 2.7m), 하우징 · 체결 최소 살두께 3.0 mm (사용자 2026-12-03))
-    const value = assumed ? (g.internal ? g.df + 2 * Math.max(1.2 * g.h, RING_HOUSING_MIN) : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
+    // 인서트형: 이뿌리원 + 2 × max(1.2 h, 2.5)를 정수 mm로 올림 (끼워맞춤 지름은 정수 — 도면 QDD 78.79 + 5 → Ø84)
+    const value = assumed ? (g.internal ? (opt.insert ? Math.ceil(g.df + 2 * Math.max(1.2 * g.h, RING_INSERT_MIN) - 1e-9) : g.df + 2 * Math.max(1.2 * g.h, RING_HOUSING_MIN)) : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
     const sR = g.internal ? (value - g.df) / 2 : (g.df - value) / 2;
     const ratio = sR / (g.internal ? g.m : g.h), solid = g.internal ? 3.5 : 1.2, thr = g.internal ? 1.75 : .5;
     if (!(ratio > thr)) return { YB: NaN, diameter: value, sR, ratio, assumed, error: '림이 너무 얇습니다 (ISO 범위 밖)' };
@@ -546,7 +548,11 @@
       const geo = geometry(st);
       const mats = [0, 1, 2].map(k => material(D.materials[i === 1 && D.config.sharedRing && k === 2 ? 2 : i * 3 + k], q, rel));
       if (geo.parts.length) {
-        geo.rims = [rim(geo.parts[0], st.sunBore), rim(geo.parts[1], st.planetBore), rim(geo.parts[2], st.ringOD)];
+        const insert = D.config?.ringType === 'insert';
+        geo.rims = [rim(geo.parts[0], st.sunBore), rim(geo.parts[1], st.planetBore), rim(geo.parts[2], st.ringOD, { insert })];
+        // 인서트형 링의 회전 멈춤 (도면 QDD): 외경 원 위에 반원 돌기(R3 = Ø6 엔드밀) — 하우징 쪽은 같은 원 위에 Ø6 엔드밀 반구멍. 돌기 수 · 길이는 QDD 비례(가정값)
+        if (insert && !geo.rims[2].error) { const od = geo.rims[2].diameter, n = Math.max(8, 4 * Math.round(Math.PI * od / 16.5 / 4));
+          geo.ringInsert = { od, wall: geo.rims[2].sR, lug: { n, r: 3, pcd: od, lengthRatio: 0.6 } }; }
         geo.rims.forEach((r, k) => { if (r.error) errors.push(`${i + 1}단 ${NAMES[k]}: ${r.error}`); });
         // root strength uses the generating profile shift with the tooth-thickness allowance (thinnest tooth, Asn.i):
         // xE = x + Asn.i / (2·mn·tan αn); internal gear in our sign: xE = x − Asn.i / (2·mn·tan αn)

@@ -31,7 +31,7 @@
       if (Array.isArray(so.aTol)) s.center_tol_um = so.aTol.map(v => +v || 0);
       if (so.blMode) s.backlash_mode = String(so.blMode);
       if (Array.isArray(so.jt)) s.jt_um = so.jt.map(v => +v || 0);
-      put(s, 'sun_bore_mm', num(so.sunBore)); put(s, 'planet_bore_mm', num(so.planetBore)); put(s, 'ring_od_mm', num(so.ringOD));
+      put(s, 'sun_bore_mm', num(so.sunBore)); put(s, 'planet_bore_mm', num(so.planetBore)); put(s, 'ring_od_mm', num(so.ringOD) ?? (fin(stg.geo?.rims?.[2]?.diameter) ? stg.geo.rims[2].diameter : null));   // 링 외경도 사이트 확정 치수를 넘김 (일체형 3.0 · 인서트형 규칙은 사이트가 원본)
       if (st.mod?.crown) s.crown_mm = st.mod.crown; if (st.mod?.tip != null) s.tip_relief_um = st.mod.tip; if (st.mod?.verified) s.mod_verified = String(st.mod.verified);
       const extraFsh = D.loads?.extraFsh?.[i] || 0; if (extraFsh) s.f_sh_extra_um = extraFsh;
       if (st.cutter && (st.cutter.z0 != null || st.cutter.x0)) { s.cutter = { x0: st.cutter.x0 || 0 }; if (st.cutter.z0 != null) s.cutter.z0 = st.cutter.z0; }

@@ -383,7 +383,8 @@
       out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width) + sunShaft, step: 's3', verdict: gearVerdict(st, 0) });
       out.push({ id: `planet${st}`, name: compName(R, D, `planet${st}`), qty: n, ...fam(mi + 1), mass: gm(g.parts[1], x.planetBore, g.parts[1].width), step: 's3', verdict: gearVerdict(st, 1) });
       if (!L.shared || i === 0) out.push({ id: L.shared ? 'ring' : `ring${st}`, name: compName(R, D, L.shared ? 'ring' : `ring${st}`), qty: 1, ...fam(mi + 2),
-        mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, (L.shared ? L.ringOD : x.ringOD) / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL), step: 's3',   // 분리 링은 그 단의 외경
+        mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, (L.shared ? L.ringOD : x.ringOD) / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL)
+          + (g.ringInsert ? g.ringInsert.lug.n * Math.PI * g.ringInsert.lug.r ** 2 / 2 * g.ringInsert.lug.lengthRatio * (L.shared ? L.gearEnd : g.parts[2].width) * STEEL : 0), step: 's3',   // 인서트형: 회전 멈춤 돌기 포함   // 분리 링은 그 단의 외경
         verdict: (() => { const v = [gearVerdict(1, 2), L.shared ? gearVerdict(2, 2) : null].filter(Boolean); return v.length ? { ok: v.every(q => q.ok), text: v.map(q => q.text).join(' / ') } : null; })() });
       const cp = R.carrierPin[i];
       out.push({ id: `pin${st}`, name: `${st}단 유성핀`, qty: n, material: x.st.pin.material, heat: '담금질', mass: Math.PI / 4 * x.carrier.diameter ** 2 * x.carrier.pinLength * STEEL, step: 'scar',
