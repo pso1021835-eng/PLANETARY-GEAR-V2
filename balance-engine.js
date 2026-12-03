@@ -64,9 +64,11 @@
     out.sort((a, b) => b.U - a.U);
     const maxOf = f => out.filter(f).reduce((m, x) => Math.max(m, x.U), 0);
     const gearU = maxOf(x => x.cls === 'gear'), brgU = maxOf(x => x.cls === 'bearing'), strU = maxOf(x => x.cls === 'structure');
+    // 기어 우선 순서(0.92)는 구조 · 출력 베어링 · 정적에만. 유성 니들 피로수명은 ≤ 1.00만 요구 (2026-12-03 지시)
+    const brgOrderU = maxOf(x => x.cls === 'bearing' && !(/유성 베어링/.test(x.part) && /수명/.test(x.mode)));
     const gov = out[0] || null;
     return { rows: out, gearU, brgU, strU, maxU: gov ? gov.U : 0, gov, Tlim: gov ? gov.Tlim : 0,
-      orderOk: Math.max(brgU, strU) <= gearU * RULE.orderMargin + 1e-9 || Math.max(brgU, strU) <= RULE.over,
+      orderOk: Math.max(brgOrderU, strU) <= gearU * RULE.orderMargin + 1e-9 || Math.max(brgOrderU, strU) <= RULE.over, brgOrderU,
       over: out.filter(x => x.U < RULE.over).length };
   }
   // 부품(단 · 종류)별 최대 이용률 — 화면 막대표용
@@ -147,7 +149,7 @@
       for (let i = 0; i < n; i++) {
         const st = stageOf(D, i), dbl = isDouble(st), wall = wallOf(st, ev, i); if (!(wall > 0)) continue;
         const carU = e => Math.max(stageRows(e.U, i, 'structure', /캐리어/), stageRows(e.U, i, 'structure', /핀/));
-        const oldW = st.carrier.width, min = RULE.wallMin[dbl ? 'double' : 'single'];
+        const oldW = st.carrier.width, min = Math.max(RULE.wallMin[dbl ? 'double' : 'single'], (dbl ? .8 : 1.0) * st.pin.d);   // 판 ≥ 핀 지지 길이 (2026-12-03)
         if (carU(ev) > structLimit(ev.U)) { if (tryStep(() => setWall(st, wall + RULE.wallStep), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${(wall + RULE.wallStep).toFixed(1)}`); } }
         else { let w = wall, from = wall;
           while (w - RULE.wallStep >= min - 1e-9) { const before = ev, w2 = w - RULE.wallStep, ow = st.carrier.width;

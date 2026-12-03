@@ -129,11 +129,11 @@
     inner.push(shoulder >= CHK ? chk('axial', '축방향 위치', 'ok', shoulder, CHK,
       `캐리어 판 어깨 ${f(shoulder, 2)} mm로 한쪽 위치 결정 · 반대쪽 고정은 고객 체결부 (사이트 범위 밖)`)
       : chk('axial', '축방향 위치', inC.outerD != null ? 'fail' : 'input', shoulder, CHK, `캐리어 판 어깨 ${f(shoulder, 2)} mm < ${CHK} mm — 내륜을 받칠 어깨 부족${inC.outerD != null ? '' : ' (자동 외경 — 캐리어 외경 확대 또는 어깨 링 검토)'}`, { path: `stages.${ci}.carrier.outerD`, value: +(d + 2 * CHK).toFixed(2), locked: inC.outerD != null }));
-    // 사용자 2026-12-03: 출력 베어링은 링기어에 맞아야 함 (구 AD-2 규칙 복원) — 링 외경 ≤ 베어링 외경, 베어링 롤러 PCD ≈ 링기어 PCD (사용자 첫 규칙 복원 2026-12-03: |링 피치원 − 롤러 피치원| ≤ 베어링 단면 폭 (D − d)/4 — 폭 계수 1/4은 가정값, 기본 설계 3.0 ≤ 4.0 통과)
+    // 사용자 2026-12-03: 출력 베어링은 링기어에 맞아야 함 (구 AD-2 규칙 복원) — 링 외경 ≤ 베어링 외경, 베어링 롤러 PCD ≈ 링기어 PCD (사용자 첫 규칙 복원 2026-12-03: |링 피치원 − 롤러 피치원| ≤ max((D − d)/4, 3.0 mm) — 박형 베어링 하한 3 mm (2026-12-03 지시))
     { const lg = last.geo, ringOD = lg?.rims?.[2]?.diameter, ringPD = lg?.parts?.[2]?.d, mtR = ringPD && lg?.parts?.[2]?.z ? ringPD / lg.parts[2].z : null, dpB = ob.dp || (d + Do) / 2;
-      if (ringOD && ringPD && mtR) { const okOD = ringOD <= Do + TOL, dev = ringPD - dpB, band = (Do - d) / 4, okP = Math.abs(dev) <= band + TOL;
+      if (ringOD && ringPD && mtR) { const okOD = ringOD <= Do + TOL, dev = ringPD - dpB, band = Math.max((Do - d) / 4, 3.0), okP = Math.abs(dev) <= band + TOL;
         inner.push(okOD && okP ? chk('ringfit', '링기어 맞춤', 'ok', ringOD, Do, `링 외경 Ø${f(ringOD, 1)} ≤ 베어링 외경 Ø${f(Do, 1)} · 링 피치원 Ø${f(ringPD, 1)} ≈ 롤러 피치원 Ø${f(dpB, 1)} (차 ${f(dev, 1)} mm ≤ ±${f(band, 1)})`)
-          : chk('ringfit', '링기어 맞춤', 'fail', ringOD, Do, `${okOD ? '' : `링 외경 Ø${f(ringOD, 1)} > 베어링 외경 Ø${f(Do, 1)} · `}${okP ? '' : `링 피치원 Ø${f(ringPD, 1)}가 롤러 피치원 Ø${f(dpB, 1)}에서 ${f(dev, 1)} mm 벗어남 (허용 ±${f(band, 1)} = 베어링 단면 폭/4) · `}출력 베어링이 링기어에 맞지 않는 설계`)); } }
+          : chk('ringfit', '링기어 맞춤', 'fail', ringOD, Do, `${okOD ? '' : `링 외경 Ø${f(ringOD, 1)} > 베어링 외경 Ø${f(Do, 1)} · `}${okP ? '' : `링 피치원 Ø${f(ringPD, 1)}가 롤러 피치원 Ø${f(dpB, 1)}에서 ${f(dev, 1)} mm 벗어남 (허용 ±${f(band, 1)} = max(단면 폭/4, 3 mm)) · `}출력 베어링이 링기어에 맞지 않는 설계`)); } }
     // 사용자 2026-12-03: 내륜을 받치는 캐리어 판 외경은 카탈로그 어깨 상한 ds(max) 이하 — 넘으면 외륜(상대 회전)에 닿는 잘못된 설계
     const dsMax = Number.isFinite(ob.innerShoulderD) ? ob.innerShoulderD : null;
     if (dsMax != null) inner.push(car.outerD <= dsMax + TOL ? chk('dsmax', '어깨 상한', 'ok', car.outerD, dsMax, `캐리어 판 Ø${f(car.outerD, 2)} ≤ 카탈로그 어깨 상한 ds Ø${f(dsMax, 2)}`)
@@ -422,8 +422,9 @@
   // ③ 유성 구멍 = 핀 + 2 · 니들 지름, 림 두께(유성 이뿌리원 − 구멍)/2 ≥ 1.2 × 2.25 m 우선 (넘으면 '림 부족' 표시)
   const NEEDLE_DW = [2, 2.5, 3, 3.5, 4], PIN_MAX = 20, fin = Number.isFinite;
   // opt.uMax: 핀 · 니들 이용률 상한 (기본 1). 밸런스 엔진은 기어 우선 순서 max(0.7, 기어 이용률 × 0.92)를 넘김 → 핀 S ≥ 1/u, 니들 수명 ≥ 목표 × u^(−1/0.3), s0 ≥ 요구 / u
+  // 니들 피로수명은 ≤ 1.00 (기어 우선 계수 분리, 2026-12-03 지시) · 정적 s0와 핀은 기어 우선 상한 적용
   function sizePinNeedle(D, opt = {}) {
-    const E = globalThis.PGD, u = opt.uMax > 0 ? Math.min(1, opt.uMax) : 1, life = (D.req?.lifeH || 20000) * Math.pow(u, -1 / 0.3), s0req = (D.req?.s0 || 1) / u, Sreq = 1 / u, out = [], n = D.config?.stages || D.stages.length;
+    const E = globalThis.PGD, u = opt.uMax > 0 ? Math.min(1, opt.uMax) : 1, life = D.req?.lifeH || 20000, s0req = (D.req?.s0 || 1) / u, Sreq = 1 / u, out = [], n = D.config?.stages || D.stages.length;
     ensure(D);
     for (let i = 0; i < n; i++) {
       const st = D.stages[i], N = D.needle?.[i]; if (!st || !N || !N.use || !st.pin) continue;

@@ -281,6 +281,77 @@
     return { best: out[0] && out[0].best, perBearing: out, ms: Date.now() - t0, evals, res: out[0] };
   }
 
-  const api = { RULE, libRow, outputStage, solveBearingFirst, interp, fitStage, rowsOf, solve, sensitivity, grid, explain };
+  // ================================================================ 분기 한정(Branch & Bound) 탐색 — 사용자 지시 2026-12-03
+  // ① 구조 버킷 = [링 분리 / 링 공유] × [출력단 유성 수 3 / 4 / 5]
+  // ② 출력 베어링 = 외력 · 외경 통과 중 (외경, 폭, 무게) 파레토 우세 후보 전부 (내경당 1개 제한 없음)
+  // ③ 베어링 순서 = 물리 하한 질량 M_LB = 베어링 + 최소 중공 보스 + 최소 링(b = max(2.5, 5 m_min)) 오름차순
+  // ④ 링 역생성: 롤러 PCD ≈ 링 PCD (|차| ≤ max((D − d)/4, 3 mm)) · 링 외경 ≤ 베어링 외경인 (모듈, 링 잇수)만 → 그 링의 2단 조합 전부를 실제 베어링으로 계산
+  // ⑤ 1단 조인: 링 분리 = 1단 최경량 표(감속비 구간 · 1단 토크로 캐시), 링 공유 = 같은 링(m · Zr · β · xr) 1단 → 시스템 총질량(1단 + 2단)
+  // ⑥ 가지치기: 다음 베어링의 M_LB > 그 버킷의 현재 최선 총질량이면 그 버킷 종료 — M_LB는 진짜 하한이라 박형 · 대구경 해를 자르지 않음
+  // ⑦ 버킷마다 상위 K개를 전체 해석(핀 · 니들 자동 선정 · 파손 순서)으로 검증 (도구 쪽)
+  const RHO = 7.85e-3, BOSS_WALL_MIN = 2.0, RING_HOUSING_MIN = 2.0, M_MIN = 0.4;
+  const ringBand = b => Math.max((b.D - b.d) / 4, 3.0);
+  const ringODof = (m, pcd) => pcd + 2.5 * m + 2 * Math.max(1.2 * 2.25 * m, RING_HOUSING_MIN);   // 이뿌리원 + 2 × 림 (engine rim과 같은 식, 전위 0 근사)
+  function paretoBearings(list) {
+    // 같은 내경 안에서만 우열 비교 (내경이 크면 링 · 치폭 이점이 있어 다른 내경끼리는 하한 정렬 · 가지치기가 판단)
+    return list.filter(x => !list.some(y => y !== x && y.b.d === x.b.d && y.b.D <= x.b.D && y.b.B <= x.b.B && (y.b.mass || 9) <= (x.b.mass || 9) && (y.b.D < x.b.D || y.b.B < x.b.B || (y.b.mass || 9) < (x.b.mass || 9))));
+  }
+  function massLB(bE) {
+    const b = bE.b, dp = b.dp || (b.d + b.D) / 2, band = ringBand(b), pcd = Math.max(0, dp - band), w = Math.max(RULE.bMinAbs, RULE.bMinPerMod * M_MIN);
+    const boss = Math.PI / 4 * (b.d ** 2 - Math.max(0, b.d - 2 * BOSS_WALL_MIN) ** 2) * b.B * RHO;
+    const ringIn = pcd - 2 * M_MIN, ringOut = ringODof(M_MIN, pcd), ring = Math.PI / 4 * (ringOut ** 2 - ringIn ** 2) * w * RHO;
+    return (b.mass || 0) * 1000 + boss + ring;
+  }
+  function solveBB(env, rows, spec, opt = {}) {
+    const t0 = Date.now(), T = spec.T, iT = spec.i, tol = RULE.ratioTol, cache2 = opt.cache2 || new Map(), cache1 = new Map();
+    const pool = paretoBearings(opt.bearings || []).map(bE => ({ bE, LB: massLB(bE) })).sort((p, q) => p.LB - q.LB);
+    const bucketKey = (type, n) => `${type}|${n >= 5 ? 5 : n}`, best = new Map(), closed = new Set(), out = [];
+    const BUCKETS = ['sep|3', 'sep|4', 'sep|5', 'shared|3', 'shared|4', 'shared|5'];
+    const lib1 = rows.filter(r => r.OD + RULE.housing <= spec.D + 1e-9).sort((a, b) => a.i - b.i);
+    const best1 = (lo, hi, Ts1, filt) => {   // 1단 최경량 (라이브러리 · 편단 지지 위치)
+      const key = filt ? null : `${lo.toFixed(4)}|${hi.toFixed(4)}|${Ts1.toFixed(3)}`; if (key && cache1.has(key)) return cache1.get(key);
+      let bestF = null; for (const r of lib1) { if (r.i < lo) continue; if (r.i > hi) break; if (filt && !filt(r)) continue;
+        const f = fitStage(r.L, Ts1, 1, spec, 1); if (f.ok && (!bestF || f.M < bestF.f.M)) bestF = { r, f }; }
+      if (key) cache1.set(key, bestF); return bestF; };
+    let evals2 = 0, tested = 0, ok2 = 0, bearingsSeen = 0;
+    for (const { bE, LB } of pool) {
+      const open = BUCKETS.filter(k => !closed.has(k));
+      for (const k of open) if (best.has(k) && LB > best.get(k).total) closed.add(k);
+      if (BUCKETS.every(k => closed.has(k))) break;
+      bearingsSeen++;
+      const b = bE.b, dp = b.dp || (b.d + b.D) / 2, band = ringBand(b);
+      // ④ 링 역생성 + 그 링의 2단 조합 (1단 감속비가 3~10에 들어오는 것)
+      const ringRows = rows.filter(r => { const pcd = r.m * r.zr / Math.cos((r.beta || 0) * Math.PI / 180);
+        if (Math.abs(pcd - dp) > band + 1e-9 || ringODof(r.m, pcd) > b.D + 1e-9) return false;
+        if (b.d + 1.2 > r.m * r.zr - 0.6) return false;                                   // 보스가 링 이끝 안쪽으로
+        // 니들 궤도 덮개(2 × 궤도 + 유성 구멍) > 어깨 상한 ds 이면 장착 판정에서 반드시 탈락 → 미리 제외 (유성 구멍 ≥ 핀 2 + 니들 2 × 2 = 6 mm 하한)
+        if (Number.isFinite(b.innerShoulderD)) { const mt = r.m / Math.cos((r.beta || 0) * Math.PI / 180), cover = mt * (r.zs + r.zp) + 6; if (cover > b.innerShoulderD + 1e-9) return false; }
+        const i1 = iT / r.i; return i1 >= 3 - 1e-9 && i1 <= 10 + 1e-9; });
+      // 후보 하한: 베어링 + 최소 보스 + 2단 기어 세트(라이브러리 질량) + 1단 최경량 → 정렬 후, 두 버킷 최선을 넘으면 계산 생략
+      const bossMin = Math.PI / 4 * (b.d ** 2 - Math.max(0, b.d - 2 * BOSS_WALL_MIN) ** 2) * b.B * RHO, bm = (b.mass || 0) * 1000;
+      const cands = ringRows.map(r => { const f0 = fitStage(r.L, T, Math.pow(iT / r.i, RULE.lifeExp), spec, 2), lo = iT * (1 - tol) / r.i, hi = iT * (1 + tol) / r.i, s1 = best1(lo, hi, T / r.i);
+        return { r, f0, s1, rowLB: bm + bossMin + (fin(f0.M) ? f0.M : 0) + (s1 ? s1.f.M : 0) }; }).filter(c => fin(c.f0.M)).sort((p, q) => p.rowLB - q.rowLB);
+      for (const { r, f0: f0r, rowLB } of cands) {
+        const bk2 = bucketKey('sep', r.n), bks = bucketKey('shared', r.n), lim = k => best.has(k) ? best.get(k).total : Infinity;
+        if ((closed.has(bk2) || rowLB > lim(bk2)) && (closed.has(bks) || rowLB > lim(bks))) continue;
+        const ck = opt.cacheBySpeed ? `${b.model || b.name}|${r.idx}|${(iT / r.i).toFixed(2)}` : `${b.model || b.name}|${r.idx}`;   // 기본: 감속비가 달라도 같은 (베어링, 2단) 결과 재사용 (2단 입력 회전수 차이는 니들 수명에만 영향 — 검증 단계에서 실제값 확인)
+        let fb = cache2.get(ck);
+        if (!fb) { fb = outputStage(env, r, spec, bE, fin(f0r.b) ? f0r.b : RULE.bMinPerMod * r.m); cache2.set(ck, fb); evals2 += 3; }
+        tested++; if (!fb.ok) continue; ok2++;
+        const lo = iT * (1 - tol) / r.i, hi = iT * (1 + tol) / r.i, Ts1 = T * (iT / r.i) / iT * (1);   // 1단 출력 토크 = T / i2
+        const T1 = T / r.i;
+        // 링 분리
+        { const k = bucketKey('sep', r.n); if (!closed.has(k)) { const s1 = best1(lo, hi, T1); if (s1) { const x = mk('sep', false, s1.r, r, s1.f, fb, spec); x.total = x.mass; x.bucket = k; x.brg = b.model || b.name; out.push(x); if (!best.has(k) || x.total < best.get(k).total) best.set(k, x); } } }
+        // 링 공유: 같은 링 (m · Zr · β · xr)
+        { const k = bucketKey('shared', r.n); if (!closed.has(k)) { const s1 = best1(lo, hi, T1, q => q.m === r.m && q.zr === r.zr && q.beta === r.beta && Math.abs(q.xr - r.xr) < 1e-6);
+          if (s1) { const x = mk('shared', false, s1.r, r, s1.f, fb, spec); x.total = x.mass; x.bucket = k; x.brg = b.model || b.name; out.push(x); if (!best.has(k) || x.total < best.get(k).total) best.set(k, x); } } }
+      }
+    }
+    out.sort((p, q) => p.total - q.total);
+    const byBucket = {}; for (const x of out) (byBucket[x.bucket] = byBucket[x.bucket] || []).push(x);
+    return { best: out[0] || null, list: out, byBucket, bucketBest: Object.fromEntries(best), pool: pool.map(p => ({ model: p.bE.b.model || p.bE.b.name, LB: +p.LB.toFixed(1) })), bearingsSeen, closed: [...closed], evals2, tested, ok2, ms: Date.now() - t0, spec };
+  }
+
+  const api = { RULE, libRow, outputStage, solveBearingFirst, interp, fitStage, rowsOf, solve, sensitivity, grid, explain, solveBB, paretoBearings, massLB };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PGDSetBased = api;
 })(typeof self !== 'undefined' ? self : this);

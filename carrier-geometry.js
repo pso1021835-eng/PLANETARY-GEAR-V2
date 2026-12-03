@@ -57,6 +57,7 @@
     return out;
   }
 
+  const BOSS_WALL = 2.0;   // 중공 보스 · 썬 자리 링 최소 벽 (가정값, 비상 토크 비틀림 응력은 수 MPa 수준)
   function resolve(stage, geo, i, legacyOD) {
     const pin = stage.pin || {}, carrier = stage.carrier || {}, gear = geo.parts[1];
     const errors = [], warnings = [], double = pin.type !== 'single', direction = double && i === 0 ? -1 : 1;  // single support: the plate sits on the output side
@@ -68,7 +69,8 @@
     // symmetric about the centre of the planet seat, each (thickness − seat width) / 2. Single: thickness = the one plate.
     // T29 default (when neither carrier.width nor legacy pin.wall is set): double = b + 10·m, single = 10·m.
     const seat = double ? b + gap : 0;
-    const minRuleWidth = positive(stage.m) ? (double ? b + 10 * stage.m : 10 * stage.m) : null;
+    // 기본 두께 (2026-12-03): 핀 지지 길이 — 양단 판 각 max(1.5, 0.8 d핀), 편단 max(3, 1.0 d핀)
+    const minRuleWidth = positive(diameter) ? (double ? seat + 2 * Math.max(1.5, .8 * diameter) : Math.max(3, diameter)) : (positive(stage.m) ? (double ? b + 10 * stage.m : 10 * stage.m) : null);
     const defaultWidth = positive(pin.wall) ? seat + (double ? 2 : 1) * pin.wall : (minRuleWidth ?? (seat + (double ? 2 : 1) * 4));
     const width = positive(carrier.width) ? carrier.width : defaultWidth;
     let wall = double ? (width - seat) / 2 : width, wallShort = false;
@@ -96,7 +98,7 @@
     if (bossT > 0 && rb > orbit - radius + EPS && !bossCoversPin) errors.push('보스 외경이 핀 홀을 부분적으로 가릅니다. 홀을 전부 덮거나 피하도록 보스 외경을 지정하세요.');
     if (double && outerD >= geo.parts[2].da) warnings.push('캐리어 최대외경이 링 이끝 내경 이상입니다. 축방향 교차 구간을 확인하세요.');
     if (outerD < needleCover - 1e-6) errors.push(`캐리어 외경 Ø${outerD.toFixed(2)}가 유성 구멍(니들 궤도) 바깥 Ø${needleCover.toFixed(2)}를 덮지 못해 니들이 빠집니다.`);
-    if (minRuleWidth != null && width < minRuleWidth - 1e-6) warnings.push(`캐리어 두께 ${width.toFixed(1)} mm가 권장 최소 ${minRuleWidth.toFixed(1)} mm(${double ? '양단 b+10m' : '편단 10m'}) 미만입니다.`);
+    if (minRuleWidth != null && width < minRuleWidth - 1e-6) warnings.push(`캐리어 두께 ${width.toFixed(1)} mm가 권장 최소 ${minRuleWidth.toFixed(1)} mm(${double ? '양단 판 각 0.8 d핀' : '편단 1.0 d핀'}) 미만입니다.`);
     if (geo.rims?.[1] && geo.rims[1].diameter <= diameter) warnings.push('유성 보어가 핀 지름 이하입니다. 니들 궤도면과 핀 조립을 확인하세요.');
     const left = double ? [-gap / 2 - wall, -gap / 2] : direction < 0 ? [-gap - wall, -gap] : null;
     const right = double ? [b + gap / 2, b + gap / 2 + wall] : direction > 0 ? [b + gap, b + gap + wall] : null;
@@ -154,7 +156,9 @@
       return { x: orbit * Math.cos(angle), y: orbit * Math.sin(angle), angle };
     });
     const slabs = plates.map(z => ({ inner: ri, outer: ro, z, drilling: holeBands(hole, z) }));
-    if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: bossDrill ? holeBands(hole, boss) : [] });
+    // 출력 보스 중공화 (2026-12-03 사용자 지시): 속이 찬 원판 → 바깥 링(벽 BOSS_WALL) + 썬 지지 베어링 자리 링. 질량 ∝ 지름 × 벽
+    const bossHollowR = boss ? Math.max(ri, rb - BOSS_WALL) : ri, pinsInHollow = orbit + radius <= bossHollowR - EPS;
+    if (boss) slabs.push({ inner: bossHollowR, outer: rb, z: boss, drilling: bossDrill && !pinsInHollow ? holeBands(hole, boss) : [], bossRing: true });
     slabs.sort((x, y) => x.z[0] - y.z[0]);
     // 썬 지지 베어링 장착부 (사용자 2026-12-01 · 조립 방향 수정 2026-12-03): carrier.sunSeat = { D, B } 이면 캐리어 바깥 끝(보스 끝)에서 안쪽으로 B 깊이만큼 내경을 D로 넓힘
     // → 베어링을 바깥에서 썬 허브에 끼워 넣고 안쪽 턱에 닿게 조립 (이전: 판 안쪽 면에서 시작 → 양단 캐리어 안쪽이라 넣을 길이 없음)
@@ -166,10 +170,17 @@
         for (const sl of slabs.splice(0)) {
           if (sl.z[1] <= z0 + EPS || sl.z[0] >= z1 - EPS) { cut.push(sl); continue; }
           if (sl.z[0] < z0 - EPS) cut.push({ ...sl, z: [sl.z[0], z0], drilling: sl.drilling.filter(h => h.z[0] < z0) });
-          cut.push({ ...sl, inner: Math.min(rs, sl.outer - .3), z: [Math.max(sl.z[0], z0), Math.min(sl.z[1], z1)] });
+          cut.push({ ...sl, inner: Math.max(sl.inner, Math.min(rs, sl.outer - .3)), z: [Math.max(sl.z[0], z0), Math.min(sl.z[1], z1)] });   // 깎기만 (중공 보스 링은 그대로)
           if (sl.z[1] > z1 + EPS) cut.push({ ...sl, z: [z1, sl.z[1]], drilling: sl.drilling.filter(h => h.z[1] > z1) });
         }
         slabs.push(...cut); slabs.sort((x, y) => x.z[0] - y.z[0]);
+      }
+      // 중공 보스면 썬 지지 베어링 자리를 받칠 안쪽 링을 따로 둠: 보스 시작 ~ 자리 바닥 = 턱(허브 통과 구멍), 자리 구간 = 베어링 외경. 벽 BOSS_WALL
+      if (boss && bossHollowR > rs + EPS) {
+        const hubR = positive(carrier.sunSeat.d) ? carrier.sunSeat.d / 2 + .3 : ri, zb0 = Math.min(boss[0], boss[1]);
+        if (z0 > zb0 + EPS) slabs.push({ inner: Math.max(ri, hubR), outer: rs + BOSS_WALL, z: [zb0, z0], drilling: [] });
+        slabs.push({ inner: rs, outer: rs + BOSS_WALL, z: [z0, z1], drilling: [] });
+        slabs.sort((x, y) => x.z[0] - y.z[0]);
       }
       // 썬 허브(베어링 내경 지름)가 판을 지나 바깥 베어링까지 가므로, 턱 안쪽 구간 내경 ≥ 허브 지름 + 0.6 (틈 0.3)
       const rh = positive(carrier.sunSeat.d) ? carrier.sunSeat.d / 2 + .3 : 0;

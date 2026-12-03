@@ -11,6 +11,6 @@ ok(Math.abs(ev.U.Tlim - ev.R.reducerCap) / ev.R.reducerCap < 0.08, `지배 한�
 const r = B.balance(D, env);
 ok(r.ok && r.feasible, '균형 계산 성립');
 ok(r.U.maxU <= 1 + 1e-9 && r.U.gearU >= 0.9, `지배 이용률 ${r.U.gearU.toFixed(2)} (0.90~1.00)`);
-ok(Math.max(r.U.brgU, r.U.strU) <= Math.max(0.7, r.U.gearU * B.RULE.orderMargin) + 1e-9, `파손 순서: 베어링 ${r.U.brgU.toFixed(2)} · 구조 ${r.U.strU.toFixed(2)} ≤ 기어`);
+ok(Math.max(r.U.brgOrderU, r.U.strU) <= Math.max(0.7, r.U.gearU * B.RULE.orderMargin) + 1e-9 && r.U.brgU <= 1 + 1e-9, `파손 순서: 베어링(니들 수명 제외) ${r.U.brgOrderU.toFixed(2)} · 구조 ${r.U.strU.toFixed(2)} ≤ 기어 × 0.92, 니들 수명 ≤ 1 (2026-12-03 규칙)`);
 ok(r.mass <= ev.mass + 1e-9, `질량 ${Math.round(ev.mass * 1000)} → ${Math.round(r.mass * 1000)} g (늘지 않음)`);
 console.log(fail ? `balance: ${fail} FAILED` : 'balance: all passed'); process.exit(fail ? 1 : 0);
