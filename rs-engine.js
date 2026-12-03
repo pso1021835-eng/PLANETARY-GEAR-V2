@@ -1,0 +1,163 @@
+/* 유성감속기 설계실 V2 — Rust 계산 엔진(PLANETARY-GEAR-RS, WebAssembly) 연결 (CLD 2026-12-03)
+ *
+ * - 엔진 파일: vendor/rs/gear_wasm.wasm (RS `cargo build -p gear-wasm --release --target wasm32-unknown-unknown`)
+ * - 설계(D) → RS 입력(CaseInput JSON): RS tools/extract_js_baselines.mjs의 [input] 변환과 같은 규칙 (검증 기준표와 같은 경로)
+ * - 호출: 순수 C ABI(eval_phase1_json_with_cache_raw) — wasm-bindgen 도구 없이 동작
+ * - 결과: metrics(평면 지표) · metric_tiers(A/B/C) · warnings · assumptions · provenance · scuffing · bearings …
+ */
+(function (root) {
+  'use strict';
+  const fin = Number.isFinite, num = v => (v == null || v === '' ? null : Number(v));
+  const put = (o, k, v) => { if (v != null && !(typeof v === 'number' && !fin(v))) o[k] = v; };
+
+  // ---------------------------------------------------------------- 설계 → RS 입력
+  function toCaseInput(D, E) {
+    const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) throw new Error(ctx.errors[0]);
+    const isRigidNoOb = Boolean(D.loads?.rigidCarrier) && !(D.outBearing?.Z > 0);
+    const inp = {
+      topology: { stages: ctx.stages.length, ring_shared: Boolean(D.config.sharedRing), fixed_member: 'ring', input_member: 'sun', output_member: 'carrier', planet_count: ctx.stages[0].st.n },
+      stages: [],
+    };
+    ctx.stages.forEach((stg, i) => {
+      const st = stg.st, so = D.stages[i], s = {};
+      Object.assign(s, { stage: i + 1, planet_count: st.n, module_mm: st.m, pressure_angle_deg: st.alpha ?? 20, helix_angle_deg: st.beta ?? 0,
+        z_sun: st.s, z_planet: st.p, z_ring: -Math.abs(E.ringTeeth(st)), x_sun: so.xs || 0, x_planet: so.xp || 0, x_ring: so.xr || 0, face_width_mm: st.b });
+      put(s, 'face_width_sun_mm', num(so.bSun)); put(s, 'face_width_ring_mm', num(so.bRing));
+      s.auto_ring_shift = Boolean(so.autoRingShift); if (so.autoPlanetShift != null) s.auto_planet_shift = Boolean(so.autoPlanetShift);
+      s.accuracy_grade = st.grade;
+      if (Array.isArray(so.tipChamfer)) s.tip_chamfer_mm = so.tipChamfer.map(v => +v || 0);
+      if (Array.isArray(so.asn)) s.tooth_thickness_allowance_mm = [0, 1, 2].map(k => { const a = so.asn[k] || [0, 0]; return [+a[0] || 0, +a[1] || 0]; });
+      if (Array.isArray(so.ballD)) s.ball_d_mm = so.ballD.map(v => +v || 0);
+      if (Array.isArray(so.aTol)) s.center_tol_um = so.aTol.map(v => +v || 0);
+      if (so.blMode) s.backlash_mode = String(so.blMode);
+      if (Array.isArray(so.jt)) s.jt_um = so.jt.map(v => +v || 0);
+      put(s, 'sun_bore_mm', num(so.sunBore)); put(s, 'planet_bore_mm', num(so.planetBore)); put(s, 'ring_od_mm', num(so.ringOD));
+      if (st.mod?.crown) s.crown_mm = st.mod.crown; if (st.mod?.tip != null) s.tip_relief_um = st.mod.tip; if (st.mod?.verified) s.mod_verified = String(st.mod.verified);
+      const extraFsh = D.loads?.extraFsh?.[i] || 0; if (extraFsh) s.f_sh_extra_um = extraFsh;
+      if (st.cutter && (st.cutter.z0 != null || st.cutter.x0)) { s.cutter = { x0: st.cutter.x0 || 0 }; if (st.cutter.z0 != null) s.cutter.z0 = st.cutter.z0; }
+      if (st.pin && st.pin.d > 0) { const p = { diameter_mm: st.pin.d }; if (st.pin.type) p.support_type = String(st.pin.type); if (st.pin.holeMode) p.hole_mode = String(st.pin.holeMode);
+        put(p, 'depth_mm', num(st.pin.depth)); if (st.pin.material) p.material = String(st.pin.material);
+        put(p, 'carrier_width_mm', num(st.carrier?.width)); put(p, 'carrier_groove_mm', num(st.carrier?.groove)); put(p, 'axial_clearance_mm', num(st.carrier?.axialClearance)); put(p, 'pin_wall_mm', num(st.pin.wall));
+        s.pin = p; }
+      // 캐리어 형상: 사이트가 이미 확정한 치수(ctx)를 그대로 넘김 — Rust의 자동 형상 규칙은 V2 기준 커밋(5a56b4e) 시점이라 그 뒤 바뀐
+      // 사이트 규칙(니들 덮개 외경 · 중공 보스 · 판 두께 하한 등, 2026-12-03)과 어긋남. 같은 형상이면 강성 계산식은 1:1 (Tier4)
+      { const cg = st.carrier || {}, cr = stg.carrier || {}, c = {}, pick = (a, b) => a != null ? a : b;
+        [['width_mm', pick(cg.width, cr.width)], ['groove_mm', pick(cg.groove, cr.groove)], ['axial_clearance_mm', pick(cg.axialClearance, cr.axial)], ['pocket_mm', pick(cg.pocket, cr.pocket)], ['outer_d_mm', pick(cg.outerD, cr.outerD)], ['inner_d_mm', pick(cg.innerD, cr.innerD)],
+          ['boss_d_mm', pick(cg.bossD, cr.bossD)], ['boss_t_mm', pick(cg.bossT, cr.bossT)], ['web_w_mm', cg.webW], ['web_h_mm', cg.webH], ['seat_tilt_compliance_rad_per_n', cg.seatTiltCompliance], ['legacy_outer_d_mm', D.geom?.['carrier' + (i + 1)]?.plateD]]
+          .forEach(([k, v]) => { if (v != null && fin(Number(v))) c[k] = Number(v); });
+        if (cg.material) c.material = String(cg.material); if (Object.keys(c).length) s.carrier = c; }
+      { const sb = so.sunBearing, model = typeof sb === 'object' && sb != null ? sb.model : sb, o = {};
+        if (model != null && String(model).trim() !== '') o.model = String(model).trim(); if (typeof sb === 'object' && sb?.clearance) o.clearance = String(sb.clearance).trim();
+        if (Object.keys(o).length) s.sun_bearing = o; }
+      { const nb = so.bearing || {}, o = {};
+        if (nb.name) o.name = String(nb.name); if (nb.Dw > 0) o.dw_mm = +nb.Dw; if (nb.Lw > 0) o.lw_mm = +nb.Lw; if (nb.Z > 0) o.z = Math.round(+nb.Z); if (nb.count > 0) o.count = Math.round(+nb.count);
+        if (nb.C > 0) o.c_n = +nb.C; if (nb.C0 > 0) o.c0_n = +nb.C0; if (nb.needleTiltStiffness > 0) o.tilt_stiffness_nmm_per_rad = +nb.needleTiltStiffness; if (nb.clearanceCompliance > 0) o.clearance_compliance_um_per_n = +nb.clearanceCompliance;
+        if (Object.keys(o).length) s.needle_bearing = o; }
+      inp.stages.push(s);
+    });
+    const m0 = D.materials[0], mat = { family: String(m0.family), quality: String(D.design.quality) };
+    if (m0.surfaceHV != null && m0.surfaceHV !== '') mat.surface_hv = +m0.surfaceHV; else if (m0.surfaceHRC != null) mat.surface_hrc = +m0.surfaceHRC;
+    if (m0.coreHV != null && m0.coreHV > 0) mat.core_hv = +m0.coreHV; else if (m0.coreHRC != null) mat.core_hrc = +m0.coreHRC;
+    put(mat, 'case_depth_mm', num(m0.depth)); if (m0.hardnessPolicy) mat.hardness_policy = String(m0.hardnessPolicy);
+    if (Array.isArray(m0.profile) && m0.profile.length >= 2) { mat.hardness_profile = m0.profile.map(([z, h]) => [+z, +h]);
+      if (+m0.profileModule > 0) mat.profile_module_mm = +m0.profileModule; if (+m0.profileCoreHV > 0) mat.profile_core_hv = +m0.profileCoreHV; if (m0.profileScale) mat.profile_scale = String(m0.profileScale); }
+    inp.material = mat;
+    const L = D.lube;
+    if (L?.nu40 > 0) { const o = { nu40_mm2_s: +L.nu40, temp_c: L.temp ?? 50, rho_g_cm3: L.rho ?? 0.88 };
+      if (L.nu100 > 0) o.nu100_mm2_s = +L.nu100; put(o, 'rz_flank_um', num(L.rzFlank)); put(o, 'rz_root_um', num(L.rzRoot));
+      if (L.type) o.lube_type = String(L.type); if (L.base) o.base = String(L.base); if (L.alphaP != null) o.alpha_p_per_pa = L.alphaP * 1e-8;
+      if (L.type === 'grease' && L.starvation != null) o.starvation = +L.starvation;
+      put(o, 'x_l', num(L.XL)); put(o, 'x_w', num(L.XW)); put(o, 'x_s', num(L.XS)); put(o, 'fzg_stage', num(L.fzg));
+      if (D.perf?.muMode === 'fixed' && D.perf.mu != null) o.mu_fixed = +D.perf.mu;
+      inp.lubricant = o; }
+    const ld = { output_torque_nm: +D.req.Trated, input_speed_rpm: +D.req.rpm, life_hours: +D.req.lifeH, application_factor_ka: D.loads?.KA ?? 1.0, rating_basis: String(ctx.basis), kg_mode: String(D.loads?.kgMode ?? 'agma') };
+    if (D.loads?.kgMode === 'model') ld.pos_error_um = +D.loads.posError;
+    if (D.loads?.kgMode === 'fixed') ld.kg_fixed = D.loads.kgFixed ?? 1.0;
+    put(ld, 'carrier_parallel_um', num(D.loads?.carrierParallel)); if (D.loads?.fmaMode) ld.fma_mode = String(D.loads.fmaMode);
+    if (D.loads?.reverse) ld.reverse_load = true; if (D.loads?.rigidCarrier) ld.rigid_carrier = true; if (D.loads?.experimentalSupport === true) ld.experimental_support = true;
+    if (isRigidNoOb && D.req.Tpeak > 0 && D.req.Temerg > 0) Object.assign(ld, { peak_torque_nm: +D.req.Tpeak, emerg_torque_nm: +D.req.Temerg, sh_stat_req: D.req.SHstat ?? 1.0, sf_stat_req: D.req.SFstat ?? 1.0 });
+    inp.load = ld;
+    const ob = D.outBearing;
+    if (ob && ob.Z > 0 && ob.dp > 0) { const o = { z: Math.round(ob.Z), dp_mm: +ob.dp }; if (ob.Dw > 0) o.dw_mm = +ob.Dw; if (ob.Lw > 0) o.lw_mm = +ob.Lw;
+      if (ob.preload != null && ob.preload !== 0) o.preload_um = +ob.preload; if (ob.C > 0) o.c_n = +ob.C; if (ob.C0 > 0) o.c0_n = +ob.C0; if (ob.type) o.bearing_type = String(ob.type);
+      inp.out_bearing = o; }
+    const ext = D.req?.ext, extOk = ext && (!E.validateExt || E.validateExt(ext).ok);
+    if (extOk && (ob?.Z > 0 || ext.Fr > 0 || ext.Fa > 0 || ext.M > 0)) inp.external_loads = { fr_n: +ext.Fr, fa_n: +ext.Fa, m_nm: +ext.M };
+    return inp;
+  }
+
+  // ---------------------------------------------------------------- WebAssembly 적재 · 호출
+  let inst = null, cache = 0, loading = null;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  function stubImports(mod) { const imp = {}; for (const i of WebAssembly.Module.imports(mod)) { imp[i.module] = imp[i.module] || {}; if (i.kind === 'function') imp[i.module][i.name] = () => 0; } return imp; }
+  async function init(src) {
+    if (inst) return true; if (loading) return loading;
+    loading = (async () => {
+      let bytes;
+      if (src instanceof ArrayBuffer || ArrayBuffer.isView(src)) bytes = src;
+      else { const r = await fetch(src || 'vendor/rs/gear_wasm.wasm'); if (!r.ok) throw new Error('Rust 엔진 파일을 받지 못했습니다 (' + r.status + ')'); bytes = await r.arrayBuffer(); }
+      const mod = await WebAssembly.compile(bytes); inst = await WebAssembly.instantiate(mod, stubImports(mod)); cache = inst.exports.wasm_cache_new(); return true; })();
+    return loading;
+  }
+  function evalInput(inp) {
+    if (!inst) throw new Error('Rust 엔진이 아직 준비되지 않았습니다');
+    const x = inst.exports, b = enc.encode(JSON.stringify(inp)), p = x.wasm_alloc(b.length);
+    new Uint8Array(x.memory.buffer, p, b.length).set(b);
+    const rc = x.eval_phase1_json_with_cache_raw(p, b.length, cache); x.wasm_dealloc(p, b.length);
+    const txt = dec.decode(new Uint8Array(x.memory.buffer, x.wasm_result_ptr(), x.wasm_result_len()).slice());
+    if (rc !== 0) throw new Error(txt);
+    return JSON.parse(txt);
+  }
+  function evaluate(D, E) { const inp = toCaseInput(D, E || root.PGD); return { input: inp, out: evalInput(inp) }; }
+
+  // ---------------------------------------------------------------- 사이트 엔진 교체 (1차: Rust가 계산하는 항목을 Rust 값으로 덮어씀)
+  // Rust 담당(검증 기준표 통과 범위): 정격 치면 · 치근 안전율과 응력, Kγ, 유성 베어링 L10, 유막 · 마찰 · 섬광온도(IMP-033/034 수정),
+  //   스커핑 판정 = 적분 온도법 S_Sint(D-017, 피크 토크로 한 번 더 계산), 치합 효율, 관절 비틀림 강성 · lost motion(IMP-041)
+  // JS 유지(Rust 미구현): 피크 · 비상 정적 강도, 출력 · 썬 지지 베어링, 캐리어 · 핀, 전체 효율 · 열평형, 허용 토크 탐색, 형상 · 3D · 설계 생성
+  const COVER = { rust: ['정격 치면·치근 안전율·응력', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion'],
+    js: ['피크·비상 정적 강도', '출력·썬 지지 베어링', '캐리어·핀 강도', '전체 효율·열평형', '허용 토크', '형상·3D·설계 생성'] };
+  const MESH = { sp: 0, pr: 1 }, ROWS = [['sun', 0, 0], ['p_sp', 0, 1], ['p_pr', 1, 1], ['ring', 1, 2]];
+  let mode = 'rs'; try { mode = (root.localStorage && root.localStorage.getItem('pgd-engine')) || 'rs'; } catch (e) { }
+  function overlay(R, D, E) {
+    const t0 = (root.performance || Date).now(), info = { name: 'rust', ok: false, cover: COVER, diffs: [] };
+    try {
+      const inp = toCaseInput(D, E), out = evalInput(inp), m = out.metrics, n = R.ctx.stages.length;
+      const set = (o, k, v, label, tol = 1e-6) => { if (!o || !fin(v)) return; const old = o[k]; if (fin(old) && Math.abs(v - old) > tol * Math.max(1, Math.abs(old))) info.diffs.push({ label, js: old, rs: v }); o[k] = v; };
+      for (let i = 0; i < n; i++) {
+        const s = `s${i + 1}`;
+        for (const [tag, mesh, part] of ROWS) { const row = R.rated.rows.find(r => r.id === `${i}-${mesh}-${part}`); if (!row) continue;
+          set(row, 'SH', m[`sh_${s}_${tag}`], `${i + 1}단 ${tag} SH`); set(row, 'SF', m[`sf_${s}_${tag}`], `${i + 1}단 ${tag} SF`);
+          set(row, 'H', m[`sigma_h_${s}_${tag}_mpa`], `${i + 1}단 ${tag} σH`); set(row, 'F', m[`sigma_f_${s}_${tag}_mpa`], `${i + 1}단 ${tag} σF`); }
+        if (R.rated.stages?.[i]) set(R.rated.stages[i], 'Kg', m[`load_kg_${s}`], `${i + 1}단 Kγ`);
+        const b = (R.bearings || []).find(x => x.stage === i + 1); if (b) { set(b, 'L10h', m[`brg_planet_${s}_l10_h`], `${i + 1}단 유성 베어링 L10`, 1e-4); set(b, 'Peq', m[`brg_planet_${s}_p_n`], `${i + 1}단 유성 베어링 P`); }
+        for (const [mt, mj] of Object.entries(MESH)) { const lm = R.lube?.meshes?.[i * 2 + mj], p = `lube_${s}_${mt}_`; if (!lm) continue;
+          set(lm, 'hmin', m[p + 'h_min_um'], `${i + 1}단 ${mt} h_min`, 1e-4); set(lm, 'lambda', m[p + 'lambda'], `${i + 1}단 ${mt} λ`, 1e-4); set(lm, 'mu', m[p + 'mu'], `${i + 1}단 ${mt} μ`, 1e-4);
+          set(lm, 'flash', m[p + 'flash_max_k'], `${i + 1}단 ${mt} 섬광온도`, 1e-4); set(lm, 'SB', m[p + 's_b'], `${i + 1}단 ${mt} S_B`, 1e-4); lm.SSint = m[p + 'int_s_s_int']; lm.tierSB = 'C'; }
+      }
+      if (R.lube?.meshes) R.lube.lambdaMin = Math.min(...R.lube.meshes.map(x => x.lambda).filter(fin));
+      // 관절 비틀림 강성 · lost motion (IMP-041: 치합 c_γβ · 작용선 투영 → V2보다 19~26 % 낮음, 보수)
+      if (R.stiffness) { set(R.stiffness, 'NmPerArcmin', m.joint_k_total_nm_per_arcmin, '관절 강성', 1e-4);
+        (R.stiffness.atLoad || []).forEach(a => set(a, 'NmPerArcmin', m[`joint_k_at_${Math.round(a.frac * 100)}pct_nm_per_arcmin`], `관절 강성 ${Math.round(a.frac * 100)} %`, 1e-4));
+        const lm = R.stiffness.lostMotion; if (lm) { set(lm, 'windupArcmin', m.joint_windup_arcmin, '비틀림 변형', 1e-4); if (lm.arcmin) { set(lm.arcmin, 0, m.joint_lost_motion_min_arcmin, 'lost motion 최소', 1e-4); set(lm.arcmin, 1, m.joint_lost_motion_max_arcmin, 'lost motion 최대', 1e-4); } } }
+      info.etaMesh = m.eff_eta_mesh_total;
+      // 스커핑 판정: 피크 토크로 Rust 한 번 더 → 적분 온도법 S_Sint 최소 (D-017). 섬광온도 S_B는 참고(Tier C)
+      let sMin = NaN; if (inp.lubricant && D.req.Tpeak > 0) { try { const ip = JSON.parse(JSON.stringify(inp)); ip.load.output_torque_nm = +D.req.Tpeak; const op = evalInput(ip);
+        const sc = (op.scuffing || []).map(x => x.s_s_int).filter(fin); if (sc.length) sMin = Math.min(...sc);
+        (R.lube?.peak || []).forEach(pk => { const x = (op.scuffing || []).find(y => y.stage === pk.stage && MESH[y.mesh] === (/링|pr|유성-링/.test(String(pk.mesh)) ? 1 : 0)); if (x) pk.SSint = x.s_s_int; }); } catch (e) { info.peakErr = String(e.message || e).slice(0, 120); } }
+      const vi = (R.verdict || []).findIndex(v => /^스커핑 안전율/.test(v.k));
+      if (vi >= 0 && fin(sMin)) { const req = D.req.SSmin || 2.0, v = R.verdict[vi];
+        info.diffs.push({ label: '스커핑 판정 기준', js: `섬광온도 S_B ${(+v.value).toFixed(2)}`, rs: `적분 온도 S_Sint ${sMin.toFixed(2)}` });
+        R.verdict[vi] = Object.assign({}, v, { k: '스커핑 안전율 (피크, 적분 온도법)', value: sMin, target: req, ok: sMin >= req, note: 'ISO/TS 6336-21 · KISSsoft ±4 % (Rust)' }); }
+      Object.assign(info, { ok: true, ms: (root.performance || Date).now() - t0, provenance: out.provenance, tiers: out.metric_tiers, warnings: out.warnings || [], assumptions: out.assumptions || [] });
+      (out.warnings || []).filter(w => !/^\[Tier C/.test(w)).forEach(w => (R.warns ||= []).push('Rust: ' + w));
+    } catch (e) { info.ok = false; info.err = String(e.message || e).slice(0, 300); }
+    R.engine = info; return R;
+  }
+  function install(E) {
+    if (!E || E.__rsInstalled) return; const js = E.analyze; E.__rsInstalled = true; E.analyzeJS = js;
+    E.analyze = function (D, ...a) { const R = js.call(this, D, ...a); if (mode === 'rs' && inst && R && R.ctx && !(R.errors && R.errors.length)) overlay(R, D, E); else if (R) R.engine = { name: 'js', ok: true, cover: COVER, reason: mode !== 'rs' ? '사용자 선택' : !inst ? 'Rust 엔진 준비 전' : '계산 오류' }; return R; };
+  }
+  function setMode(v) { mode = v === 'js' ? 'js' : 'rs'; try { root.localStorage && root.localStorage.setItem('pgd-engine', mode); } catch (e) { } }
+  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, mode: () => mode, COVER };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.PGDRS;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
