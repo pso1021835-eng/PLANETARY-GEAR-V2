@@ -14,12 +14,11 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
   { const d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); d.req.Trated = 35; d.req.Tpeak = 70; d.req.Temerg = 105; designs.push(['토크 35 N·m', d]); }
   { const d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); d.loads.kgMode = 'model'; d.loads.posError = d.loads.posError || 10; designs.push(['Kγ 모델', d]); }
   // 교차범위 탐색 조합 (2026-12-03 새 형상 규칙: 중공 보스 · 판 하한 · 니들 덮개) — 캐리어 확정 치수 전달 확인
-  { require('./balance-engine.js'); const V2 = require('./recommend-v2.js'), SB = require('./setbased.js');
-    const rows = SB.rowsOf(require('./stage-db.js'), JSON.parse(fs.readFileSync(path.join(__dirname, 'setbased-lib.json'), 'utf8')));
-    const f = (m, s, p, r, n) => rows.find(q => q.m === m && q.zs === s && q.zp === p && q.zr === r && q.n === n && !q.beta && (m !== 0.6 || q.xs === 0)), st = r => r && [r.m, r.zs, r.zp, r.zr, r.n, r.beta, r.xs, r.xp, r.xr, r.i];
-    const a = st(f(0.6, 24, 21, 66, 5)), b = st(f(0.8, 20, 22, 65, 5));
-    if (a && b) designs.push(['탐색 조합 292 g', V2.designFromSb({ T: 20, target: 16, D: 90, type: 'sep', brg: 'RAU5005', b: [3, 4.5], st: [a, b], v: { b: [3, 4.5], pin: [4, 4], cw: [4, 11.7] } }, E)]);
-    else ok(false, '탐색 조합 행 찾기'); }
+  { require('./balance-engine.js'); const V2 = require('./recommend-v2.js');   // 저장소에 있는 교차범위 데이터(data/sb)의 검증 정답 — 로컬 전용 라이브러리 파일 불필요
+    const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'sb', 'T20.json'), 'utf8')), blk = d.layers['1.0'] && d.layers['1.0']['16'];
+    const e = blk && blk.entries.filter(x => x.v && x.v.ok).sort((p, q) => p.v.m - q.v.m)[0];
+    if (e) designs.push([`탐색 정답 ${e.v.m.toFixed(0)} g`, V2.designFromSb({ T: 20, target: 16, D: 120, type: e.t, st: e.st, b: e.b, brg: e.brg, v: e.v }, E)]);
+    else ok(false, '탐색 정답 찾기 (data/sb/T20.json)'); }
   RS.install(E);
   for (const [name, D] of designs) {
     C.ensure(D); C.applyNeedles(D);
