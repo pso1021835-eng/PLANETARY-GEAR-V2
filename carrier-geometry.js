@@ -81,9 +81,9 @@
     const outerD = carrier.outerD ?? (positive(legacyOD) ? legacyOD : null) ?? (positive(carrier.minOuterD) ? Math.max(carrier.minOuterD, needleCover) : Math.max(2 * Math.min(orbit + gear.da * .375, geo.parts[2].da / 2 - .6), needleCover));
     // 다음 단 썬과의 결합 (carrier.joint = 다음 단 썬 제원, 엔진이 넣어 줌) — 이 캐리어의 출력 쪽 벽 구멍이 결합 자리
     //   · 스퍼: 스플라인 결합 — 다음 단 썬의 이를 캐리어 두께만큼 연장하고 그 구간 이끝을 선삭, 캐리어 구멍은 같은 치형의 내치 (사용자 2026-12-03, 최근 구상).
-    //     구멍 지름 = 선삭 지름(가정값: 기준 피치원 — 사용자 확인 대기). 이유: 맞춤핀 · 허브 없이 썬 자체가 축 → 부품 수 · 지름 최소, 선삭 단이 축 방향 멈춤턱
+    //     구멍 지름 = 선삭 지름 = 기준 피치원 (어덴덤 0, 사용자 확정 2026-12-03). 이유: 맞춤핀 · 허브 없이 썬 자체가 축 → 부품 수 · 지름 최소, 선삭 단이 축 방향 멈춤턱
     //   · 헬리컬: 스플라인 불가 → 스피곳(중공 + 2 또는 이뿌리원의 0.4배, 도면 9N Ø17 · QDD Ø10) + 맞춤핀 Ø3 × 6 (핀 원 = 스피곳과 이뿌리원의 중간)
-    const joint = carrier.joint && positive(carrier.joint.d) && direction > 0 ? carrier.joint : null;
+    const joint = carrier.joint && positive(carrier.joint.d) && (double || direction > 0) ? carrier.joint : null;
     const jointD = joint ? (joint.type === 'spline' ? joint.d : Math.max((joint.bore || 0) + 2, .4 * joint.df)) : null;
     const innerD = carrier.innerD ?? (joint && !double ? jointD : geo.parts[0].da + 1.2);
     const pocket = carrier.pocket ?? gear.da + 4;

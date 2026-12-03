@@ -114,7 +114,32 @@
   function setPin(D, i, d) { const st = D.stages[i]; st.pin.d = d; if (D.needle?.[i]) { D.needle[i].Z = null; D.needle[i].Lw = null; } if (st.bearing) delete st.bearing.calc; }
 
   // ------------------------------------------------------------------ ② 균형 맞추기: 치폭 → 핀 → 캐리어 판, 수렴할 때까지
+  // 1단 지지 방식 자동 선택 (사용자 2026-12-03): 정해진 답 없음 — 가볍게 하려면 편단, 핀 지지 강성이 부족하면 양단.
+  //   → 편단 · 양단 두 안을 모두 균형 계산해 성립하는 것 중 가벼운 쪽. 핀 강성이 부족하면 치폭 방향 하중 쏠림(KHβ)이 커져 치폭이 늘고 편단 안이 무거워지므로
+  //     경계값 없이 양단이 선택됨. 참고 표시: 1단 감속비 > 6이면 양단이 더 안정적(사용자 경험칙, 판정에는 쓰지 않음). opt.support = 'keep'이면 입력 그대로
   function balance(D0, env, opt = {}) {
+    const r1 = balanceCore(D0, env, opt), n = D0.config.stages;
+    if (opt.support === 'keep' || !(n >= 2) || !D0.stages[0]?.pin) return r1;
+    const alt = clone(D0), s0 = alt.stages[0], wasDouble = isDouble(s0);
+    s0.pin.type = wasDouble ? 'single' : 'double'; s0.pin.holeMode = wasDouble ? 'through' : 'auto'; s0.pin.depth = null; s0.pin.wall = null;
+    s0.carrier = Object.assign({}, s0.carrier, { width: +(wasDouble ? 10 * s0.m : s0.b + 10 * s0.m).toFixed(2), groove: null, axialClearance: null, pocket: null });
+    let r2 = null; try { r2 = balanceCore(alt, env, opt); } catch (e) { r2 = null; }
+    const okOf = r => !!(r && r.ok && r.feasible), name = d => d ? '양단' : '편단';
+    // 무게 차 2 % 이내는 같은 급 → 편단(부품 · 가공이 단순한 쪽) 우선
+    const rS = wasDouble ? r2 : r1, rD = wasDouble ? r1 : r2, useD = okOf(rD) && (!okOf(rS) || rD.mass < rS.mass * (1 - RULE.sameMass));
+    const pick2 = (useD ? rD : rS) === r2 && r2 != null, win = pick2 ? r2 : r1;
+    const i1 = win.R?.ctx?.stages?.[0] ? 1 + Math.abs(E_ring(win.R.ctx.stages[0])) : NaN;
+    win.support = { chosen: name(pick2 ? !wasDouble : wasDouble), input: name(wasDouble),
+      mass: { [name(wasDouble)]: okOf(r1) ? r1.mass : null, [name(!wasDouble)]: okOf(r2) ? r2.mass : null },
+      why: { [name(wasDouble)]: okOf(r1) ? '' : (r1.why || '불성립'), [name(!wasDouble)]: okOf(r2) ? '' : (r2 ? r2.why || '불성립' : '계산 실패') },
+      hint: fin(i1) && i1 > 6 ? `1단 감속비 ${i1.toFixed(2)} > 6 — 양단이 더 안정적 (경험칙)` : '' };
+    const m = k => win.support.mass[k] != null ? (win.support.mass[k] * 1000).toFixed(0) + ' g' : '불성립';
+    (win.log = win.log || []).push(`1단 지지 방식: ${win.support.chosen} (편단 ${m('편단')} · 양단 ${m('양단')})`);
+    win.evals = (r1.evals || 0) + (r2?.evals || 0);
+    return win;
+  }
+  const E_ring = stg => stg.st.r != null ? stg.st.r / stg.st.s : (stg.st.s + 2 * stg.st.p) / stg.st.s;
+  function balanceCore(D0, env, opt = {}) {
     const D = clone(D0), log = [], n = D.config.stages, T = +D.req.Trated;
     D.stages.slice(0, n).forEach((st, i) => { st.carrier = st.carrier || {}; st.carrier.groove = null; st.carrier.axialClearance = null; if (i > 0 && st.sunBearing == null) st.sunBearing = 'auto'; });
     let ev = evaluate(D, env), evals = 1;
