@@ -116,7 +116,7 @@
       return Object.assign(chk('fit', '끼워맞춤', 'ok', grade, std, `${name}: ${face} ${grade} (IT7 ${r.it} µm) · 링 공차 −${r.ring} µm → 틈새 ${r.min >= 0 ? '+' : ''}${r.min} ~ +${r.max} µm (${kindTxt}) · ${base.ringSrc}`), base, { clearance: { min: r.min, max: r.max, unit: 'µm', kind: kindTxt } });
     };
     // --- 내륜: 회전 측 (C와 함께 회전). 안착부 = 출력측 캐리어 보스 (보스가 없으면 캐리어 판 외경)
-    const useBoss = car.bossT > 0, seatD = useBoss ? car.bossD : car.outerD, seatL = useBoss ? car.bossT : (car.plateT?.[1] ?? car.plateT ?? 0);
+    const useBoss = car.bossT > 0, seatD = useBoss ? car.bossD : car.outerD, seatL = useBoss ? car.bossT : (car.plates?.length ? (car.plates[car.plates.length - 1][1] - car.plates[car.plates.length - 1][0]) : (car.wall ?? 0));   // 보스 없음: 출력쪽 판 두께 (resolve 결과는 plates/wall)
     const seatName = useBoss ? `C${S.length} 보스` : `C${S.length} 판`, lockD = useBoss ? inC.bossD != null : inC.outerD != null, lockL = useBoss ? inC.bossT != null : false;
     const dd = seatD - d, inner = [];
     if (Math.abs(dd) <= TOL) inner.push(chk('seatD', '안착 지름', 'ok', seatD, d, `${seatName} Ø${f(seatD, 2)} = 내경 Ø${f(d, 2)} (공칭 일치, 끼워맞춤은 공차로)`));

@@ -334,9 +334,10 @@
     const last = S[S.length - 1];
     const zBossShoulder = last.z0 + (last.carrier?.boss ? last.carrier.boss[0] : last.carrier.axial[1]);
     const zBearShoulder = [zBossShoulder, zBossShoulder + Bw];
-    const zBear = [z + .6, z + .6 + Bw];
+    const zBear = [z + .6, z + .6 + Bw];   // TODO(2026-12-03): 실제 장착 위치(zBearShoulder)로 통일하면 자동 설계(autodesign) 시험 1건이 '부족'으로 바뀜 → 자동 설계 보완 후 통일
     const zFlange = [zBear[1], zBear[1]];
-    const ringOD = Math.max(...S.map(x => x.ringOD || 0));
+    // 링 공유 = 한 부품 · 한 외경(1단 링 기준, 3D 메시와 같은 값) / 링 분리 = 외형은 가장 큰 링 (2026-12-03 정합)
+    const sharedRing = !!(D.config.sharedRing && S.length > 1), ringOD = sharedRing ? (S[0].ringOD || 0) : Math.max(...S.map(x => x.ringOD || 0));
     // 중공 = 썬 보어로 통과 (입력 중공축 삭제)
     const hollowR = Math.max(.5, Math.min(...S.map(x => (x.sunBore || 0) / 2)));
     const shaftR = hollowR, shaftExt = 0, sealW = 0, sealH = 0;
@@ -375,7 +376,7 @@
       out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width), step: 's3', verdict: gearVerdict(st, 0) });
       out.push({ id: `planet${st}`, name: compName(R, D, `planet${st}`), qty: n, ...fam(mi + 1), mass: gm(g.parts[1], x.planetBore, g.parts[1].width), step: 's3', verdict: gearVerdict(st, 1) });
       if (!L.shared || i === 0) out.push({ id: L.shared ? 'ring' : `ring${st}`, name: compName(R, D, L.shared ? 'ring' : `ring${st}`), qty: 1, ...fam(mi + 2),
-        mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, L.ringOD / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL), step: 's3',
+        mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, (L.shared ? L.ringOD : x.ringOD) / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL), step: 's3',   // 분리 링은 그 단의 외경
         verdict: (() => { const v = [gearVerdict(1, 2), L.shared ? gearVerdict(2, 2) : null].filter(Boolean); return v.length ? { ok: v.every(q => q.ok), text: v.map(q => q.text).join(' / ') } : null; })() });
       const cp = R.carrierPin[i];
       out.push({ id: `pin${st}`, name: `${st}단 유성핀`, qty: n, material: x.st.pin.material, heat: '담금질', mass: Math.PI / 4 * x.carrier.diameter ** 2 * x.carrier.pinLength * STEEL, step: 'scar',
@@ -548,9 +549,11 @@
       // needle rollers (instanced) between pin and planet bore
       let needles = null;
       if (extras && partOn(D, `needle${sid}`) && x.planetBore > st.pin.d + .6) {
-        const rIn = st.pin.d / 2, rOut = x.planetBore / 2, nd = (rOut - rIn) * .92, rc = (rIn + rOut) / 2;
-        const cnt = Math.max(6, Math.floor(2 * Math.PI * rc / (nd * 1.08)));
-        needles = new TH.InstancedMesh(new TH.CylinderGeometry(nd / 2, nd / 2, b, 10).rotateX(Math.PI / 2), mkMat('roller'), cnt * st.n);
+        // 풀니들 계산값(checks.applyNeedles와 같은 식)으로 그림 — Dw · Z · Lw가 해석과 같음 (2026-12-03). 풀니들 미사용이면 보어 틈으로 표시만
+        const N = D.needle?.[i], rIn = st.pin.d / 2, rOut = x.planetBore / 2;
+        let nd = (rOut - rIn) * .92, rc = (rIn + rOut) / 2, cnt = Math.max(6, Math.floor(2 * Math.PI * rc / (nd * 1.08))), nLen = b;
+        if (N && N.use && N.Dw > 0) { const Dpw = st.pin.d + N.Dw, Zmax = Math.floor(Math.PI * Dpw / N.Dw - .5); nd = N.Dw; rc = Dpw / 2; cnt = Math.max(1, Math.min(N.Z || Zmax, Zmax)); nLen = Math.min(b, N.Lw || b); }
+        needles = new TH.InstancedMesh(new TH.CylinderGeometry(nd / 2, nd / 2, nLen, 10).rotateX(Math.PI / 2), mkMat('roller'), cnt * st.n);
         const m4 = new TH.Matrix4(); let k = 0;
         for (const pin of shape.pins) {
           for (let q = 0; q < cnt; q++) { const t = 2 * Math.PI * q / cnt; m4.makeTranslation(pin.x + rc * Math.cos(t), pin.y + rc * Math.sin(t), zb + b / 2); needles.setMatrixAt(k++, m4); }

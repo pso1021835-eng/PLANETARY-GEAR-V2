@@ -185,7 +185,8 @@ footer b{color:var(--text)}
 (() => {
   const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
   const fill = (dst, src) => { for (const k in src) { if (dst[k] === undefined || dst[k] === null && src[k] !== null && typeof src[k] === 'object') dst[k] = JSON.parse(JSON.stringify(src[k])); else if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') fill(dst[k], src[k]); } return dst; };
-  const load0 = d => { d = JSON.parse(JSON.stringify(d)); d.schema = 'pgd/1'; d.config.floatingSun = false; d = fill(E.migrateDuty(d), E.defaultDesign()); E.syncSharedRing(d); C.migrateNeedles && C.migrateNeedles(d); (d.stages || []).forEach((s, i) => { if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto'; if (s.carrier) { s.carrier.groove = null; s.carrier.axialClearance = null; } if (s.pin) { s.pin.holeMode = 'through'; s.pin.depth = null; } }); return d; };
+  const load0 = d => { d = JSON.parse(JSON.stringify(d)); d.schema = 'pgd/1'; d.config.floatingSun = false; d = fill(E.migrateDuty(d), E.defaultDesign()); E.syncSharedRing(d); C.migrateNeedles && C.migrateNeedles(d); const fresh = d.rules3d !== 'v1';   // 처음 한 번만 현행 기본 규칙(홈 = 치폭 + 0.2, 편단 간격 0.2, 관통 핀 홀)으로 맞춤 — 이후 부품 편집에서 바꾼 값은 유지 (사용자 2026-12-03)
+    (d.stages || []).forEach((s, i) => { if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto'; if (fresh) { if (s.carrier) { s.carrier.groove = null; s.carrier.axialClearance = null; } if (s.pin) { s.pin.holeMode = 'through'; s.pin.depth = null; } } }); d.rules3d = 'v1'; return d; };
   let spinOn = true;
   let D = window.__DESIGN ? load0(window.__DESIGN) : E.defaultDesign(), R, V, sel = null, edges = false, hidden = new Set(), ghost = new Set();
   const GH = '<svg viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" opacity=".55"/></svg>';
