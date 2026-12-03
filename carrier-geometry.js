@@ -79,7 +79,13 @@
     // 외경 (도면 9N 52.5 = 50 + 2.5, 100N 42.5 = 40 + 2.5, QDD 74 = 70 + 4): 출력 베어링 내륜 어깨 지름(minOuterD)이 주어지면 그 값 — 슬롯부 바깥지름이 곧 베어링 턱
     //   이유: 몸체(베어링 내경)에서 한 단 올라간 턱이 내륜을 받침. 링 이끝원보다 작아야 캐리어 + 유성 조립체를 축 방향으로 링에 밀어 넣을 수 있음. 어깨 지름이 없으면 기존 식
     const outerD = carrier.outerD ?? (positive(legacyOD) ? legacyOD : null) ?? (positive(carrier.minOuterD) ? Math.max(carrier.minOuterD, needleCover) : Math.max(2 * Math.min(orbit + gear.da * .375, geo.parts[2].da / 2 - .6), needleCover));
-    const innerD = carrier.innerD ?? geo.parts[0].da + 1.2;
+    // 다음 단 썬과의 결합 (carrier.joint = 다음 단 썬 제원, 엔진이 넣어 줌) — 이 캐리어의 출력 쪽 벽 구멍이 결합 자리
+    //   · 스퍼: 스플라인 결합 — 다음 단 썬의 이를 캐리어 두께만큼 연장하고 그 구간 이끝을 선삭, 캐리어 구멍은 같은 치형의 내치 (사용자 2026-12-03, 최근 구상).
+    //     구멍 지름 = 선삭 지름(가정값: 기준 피치원 — 사용자 확인 대기). 이유: 맞춤핀 · 허브 없이 썬 자체가 축 → 부품 수 · 지름 최소, 선삭 단이 축 방향 멈춤턱
+    //   · 헬리컬: 스플라인 불가 → 스피곳(중공 + 2 또는 이뿌리원의 0.4배, 도면 9N Ø17 · QDD Ø10) + 맞춤핀 Ø3 × 6 (핀 원 = 스피곳과 이뿌리원의 중간)
+    const joint = carrier.joint && positive(carrier.joint.d) && direction > 0 ? carrier.joint : null;
+    const jointD = joint ? (joint.type === 'spline' ? joint.d : Math.max((joint.bore || 0) + 2, .4 * joint.df)) : null;
+    const innerD = carrier.innerD ?? (joint && !double ? jointD : geo.parts[0].da + 1.2);
     const pocket = carrier.pocket ?? gear.da + 4;
     const bossT = carrier.bossT ?? 4;
     const bossD = carrier.bossD ?? Math.min(outerD, Math.max(innerD + .5, 2 * orbit - diameter - 2));
@@ -91,7 +97,7 @@
     // 조립 방향은 설계 사양에 따라 다름 (사용자 답변 2026-12-03): 기본 'input'(도면 9N · QDD), carrier.sunSeatFrom = 'output'이면 출력 끝에서 포켓
     const seatFrom = seatIn && carrier.sunSeatFrom === 'output' ? 'output' : 'input';
     const riSun = innerD / 2, rs = seatIn ? seatIn.D / 2 : 0, ri = seatIn && seatFrom === 'input' ? Math.max(riSun, rs) : riSun;
-    const seatH = seatIn ? Math.max(.75, .25 * (seatIn.D - (seatIn.d || seatIn.D - 6)) / 2) : 0;   // 외륜 어깨 높이 (가정값: 단면 높이의 1/4, 최소 0.75 — 도면 0.75 · 2.0)
+    const seatH = seatIn ? Math.min(2, Math.max(.2, .25 * (seatIn.D - (seatIn.d || seatIn.D - 6)) / 2)) : 0;   // 외륜 어깨(단) 높이: 단면 높이의 1/4, 0.2 ~ 2 (사용자 답변: 단 치수 0.2 ~ 2 · 도면 0.75 · 2.0)
     const holeMode = pin.holeMode ?? 'through';   // 지정 없음 = 예전 설계(관통) 유지. 새 설계는 'auto'(도면 규칙)를 명시
     // too thin: report it, but keep building the shape with a 0.3 mm plate so the part can still be drawn from the entered dimensions
     if (!(wall > EPS)) { errors.push(double ? `캐리어 두께 ${width} mm가 유성 안착 축방향 폭 ${seat.toFixed(2)} mm보다 커야 합니다 (판 두께 = (캐리어 두께 − 안착 폭) / 2).` : '캐리어 두께를 확인하세요.'); wallShort = true; wall = .3; }
@@ -174,7 +180,8 @@
       const angle = j * 2 * Math.PI / count;
       return { x: orbit * Math.cos(angle), y: orbit * Math.sin(angle), angle };
     });
-    const slabs = plates.map(z => ({ inner: ri, outer: ro, z, drilling: holeBands(hole, z) }));
+    // 양단 캐리어의 출력 쪽 벽: 썬이 지나갈 필요가 없으므로 구멍 = 다음 단 썬 결합 지름 (입력 쪽 벽만 썬 이끝원 + 틈)
+    const slabs = plates.map(z => ({ inner: joint && double && z === right && !boss ? Math.min(ri, jointD / 2) : ri, outer: ro, z, drilling: holeBands(hole, z) }));
     // 출력 캐리어 몸체 (도면 9N Ø50 × 13.2, QDD Ø70 × 8): 슬롯부 뒤로 출력 베어링 내경 지름의 원통이 그대로 이어짐 — 따로 붙인 보스나 벽만 남긴 링이 아님
     //   이유: 봉재를 선반에서 한 번에 깎는 계단 축. 베어링 내륜이 몸체에 끼워지고 슬롯부 바깥지름(= 내경 + 어깨)이 턱이 됨
     if (boss) slabs.push({ inner: ri, outer: rb, z: boss, drilling: (bossDrill || autoBlind) && bossCoversPin ? holeBands(hole, boss) : [], body: true });
@@ -211,7 +218,7 @@
     const lastSupport = midpoint([right?.[0] ?? b, Math.min(right?.[1] ?? b, stock[1])]);
     const span = double ? lastSupport - firstSupport : b + gap;
     return { errors, warnings, double, diameter, outerD, needleCover, innerD, wall, wallShort, width, widthAuto: !positive(carrier.width), seat, gap, groove: double ? b + gap : null, pocket: double ? pocket : null, pocketR, pocketRAuto, fillets,
-      bossD, bossT, boss, bossCoversPin, sunSeat, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
+      bossD, bossT, boss, bossCoversPin, sunSeat, joint: joint ? { ...joint, fitD: jointD, dowel: joint.type === 'dowel' ? { n: 6, d: 3, pcd: (jointD + joint.df) / 2 } : null } : null, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
       hole, stock, pinLength: stock[1] - stock[0], engagement: engage, loadInterval, loadStart: double ? -firstSupport : gap,
       span, axial: [Math.min(stock[0], slabs[0].z[0]), Math.max(stock[1], slabs.at(-1).z[1])] };
   }

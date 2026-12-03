@@ -564,6 +564,9 @@
         mt.warnings.forEach(w => warns.push(`${label}: ${w}`));
       });
       // 썬 지지 베어링 자동 선정은 캐리어 공간(핀 홀까지 벽 · 보스 벽 · 판+보스 깊이)에 들어가는 것만 고른다 → 베어링 없이 캐리어를 한 번 풀어 공간을 구함
+      // 다음 단 썬과의 결합 자리: 스퍼 = 스플라인(썬 이 연장), 헬리컬 = 스피곳 + 맞춤핀 (사용자 도면 · 답변 2026-12-03, carrier-geometry 참조)
+      { const nx = i + 1 < (D.config?.stages || D.stages.length) ? D.stages[i + 1] : null, ng = nx && geo.parts.length ? geometry(nx) : null;
+        if (ng?.parts?.length) st.carrier = { ...(st.carrier || {}), joint: { type: (nx.beta || 0) === 0 ? 'spline' : 'dowel', d: ng.parts[0].d, da: ng.parts[0].da, df: ng.parts[0].df, m: nx.m, z: nx.s, bore: nx.sunBore || 0 } }; }
       const car0 = i > 0 && geo.parts.length && geo.meshes[0] && st.sunBearing != null && st.sunBearing !== 'none' ? carrierGeometry.resolve(st, geo, i, D.geom?.['carrier' + (i + 1)]?.plateD) : null;
       const sunBrg = car0 ? resolveSunBearing(st, geo, car0) : null;
       if (car0 && !sunBrg && String(st.sunBearing?.model ?? st.sunBearing) === 'auto') warns.push(`${i + 1}단 썬 지지 베어링: 캐리어에 들어가는 형번이 없습니다 (핀 홀 · 보스 사이 공간 부족) — 베어링 없이 계산`);
