@@ -1,0 +1,2688 @@
+{
+  "RU42": {
+    "innerShoulderD": 36,
+    "outerShoulderD": 47,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=1",
+    "page": "A18-22",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 20,
+    "catalogOuterD": 70,
+    "bearingWidth": 12,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "RU direct bolt mounting. The presser flange H guide is inapplicable to RU.",
+    "mountingHoles": {
+      "innerPCD": 28,
+      "outerPCD": 57,
+      "outerCounterboreDepth": 3.3,
+      "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=2",
+      "page": "A18-23",
+      "variant": "Standard"
+    }
+  },
+  "RU66": {
+    "innerShoulderD": 59,
+    "outerShoulderD": 74,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=1",
+    "page": "A18-22",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 35,
+    "catalogOuterD": 95,
+    "bearingWidth": 15,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "RU direct bolt mounting. The presser flange H guide is inapplicable to RU.",
+    "mountingHoles": {
+      "innerPCD": 45,
+      "outerPCD": 83,
+      "outerCounterboreDepth": 4.4,
+      "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=2",
+      "page": "A18-23",
+      "variant": "Standard"
+    }
+  },
+  "RU85": {
+    "innerShoulderD": 77,
+    "outerShoulderD": 93,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=1",
+    "page": "A18-22",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 55,
+    "catalogOuterD": 120,
+    "bearingWidth": 15,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "RU direct bolt mounting. The presser flange H guide is inapplicable to RU.",
+    "mountingHoles": {
+      "innerPCD": 65,
+      "outerPCD": 105,
+      "outerCounterboreDepth": 5.4,
+      "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=2",
+      "page": "A18-23",
+      "variant": "Standard"
+    }
+  },
+  "RU124": {
+    "innerShoulderD": 114,
+    "outerShoulderD": 134,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=1",
+    "page": "A18-22",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 80,
+    "catalogOuterD": 165,
+    "bearingWidth": 22,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "RU direct bolt mounting. The presser flange H guide is inapplicable to RU.",
+    "mountingHoles": {
+      "innerPCD": 97,
+      "outerPCD": 148,
+      "outerCounterboreDepth": 5.4,
+      "innerCounterboreDepth": 5.4,
+      "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=2",
+      "page": "A18-23",
+      "variant": "Standard/G counterbore inner ring. X uses through-tapped inner holes."
+    }
+  },
+  "RU148": {
+    "innerShoulderD": 133,
+    "outerShoulderD": 162,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=1",
+    "page": "A18-22",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 90,
+    "catalogOuterD": 210,
+    "bearingWidth": 25,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 1.5
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "RU direct bolt mounting. The presser flange H guide is inapplicable to RU.",
+    "mountingHoles": {
+      "innerPCD": 112,
+      "outerPCD": 187,
+      "outerCounterboreDepth": 8.6,
+      "innerCounterboreDepth": 8.6,
+      "source": "https://tech.thk.com/en/products/pdfs/en_a18_022.pdf#page=2",
+      "page": "A18-23",
+      "variant": "Standard/G counterbore inner ring. X uses through-tapped inner holes."
+    }
+  },
+  "RB2008": {
+    "innerShoulderD": 23.5,
+    "outerShoulderD": 30.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 20,
+    "catalogOuterD": 36,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE2008": {
+    "innerShoulderD": 24.5,
+    "outerShoulderD": 32.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 20,
+    "catalogOuterD": 36,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB2508": {
+    "innerShoulderD": 28.5,
+    "outerShoulderD": 35.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 25,
+    "catalogOuterD": 41,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE2508": {
+    "innerShoulderD": 29.5,
+    "outerShoulderD": 37.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 25,
+    "catalogOuterD": 41,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB3010": {
+    "innerShoulderD": 37,
+    "outerShoulderD": 47,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 30,
+    "catalogOuterD": 55,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE3010": {
+    "innerShoulderD": 37.5,
+    "outerShoulderD": 48.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 30,
+    "catalogOuterD": 55,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB3510": {
+    "innerShoulderD": 41,
+    "outerShoulderD": 51.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 35,
+    "catalogOuterD": 60,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE3510": {
+    "innerShoulderD": 42.5,
+    "outerShoulderD": 53.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 35,
+    "catalogOuterD": 60,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB4010": {
+    "innerShoulderD": 46.5,
+    "outerShoulderD": 57.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 40,
+    "catalogOuterD": 65,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE4010": {
+    "innerShoulderD": 47.5,
+    "outerShoulderD": 58.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 40,
+    "catalogOuterD": 65,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB4510": {
+    "innerShoulderD": 51,
+    "outerShoulderD": 61.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 45,
+    "catalogOuterD": 70,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE4510": {
+    "innerShoulderD": 52.5,
+    "outerShoulderD": 63.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 45,
+    "catalogOuterD": 70,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 10,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB5013": {
+    "innerShoulderD": 57,
+    "outerShoulderD": 72,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 50,
+    "catalogOuterD": 80,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 13,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE5013": {
+    "innerShoulderD": 57.5,
+    "outerShoulderD": 73,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 50,
+    "catalogOuterD": 80,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 13,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB6013": {
+    "innerShoulderD": 67,
+    "outerShoulderD": 82,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 60,
+    "catalogOuterD": 90,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 13,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE6013": {
+    "innerShoulderD": 68,
+    "outerShoulderD": 83,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 60,
+    "catalogOuterD": 90,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 13,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB7013": {
+    "innerShoulderD": 77,
+    "outerShoulderD": 92,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 70,
+    "catalogOuterD": 100,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 13,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE7013": {
+    "innerShoulderD": 78,
+    "outerShoulderD": 93,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 70,
+    "catalogOuterD": 100,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 13,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB8016": {
+    "innerShoulderD": 88,
+    "outerShoulderD": 110,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 80,
+    "catalogOuterD": 120,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 16,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE8016": {
+    "innerShoulderD": 91,
+    "outerShoulderD": 111,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 80,
+    "catalogOuterD": 120,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 16,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB9016": {
+    "innerShoulderD": 98,
+    "outerShoulderD": 118,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 90,
+    "catalogOuterD": 130,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 16,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE9016": {
+    "innerShoulderD": 100,
+    "outerShoulderD": 122,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 90,
+    "catalogOuterD": 130,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 16,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB10016": {
+    "innerShoulderD": 109,
+    "outerShoulderD": 129,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 140,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 16,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE10016": {
+    "innerShoulderD": 109,
+    "outerShoulderD": 131,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 140,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 16,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RB10020": {
+    "innerShoulderD": 113,
+    "outerShoulderD": 133,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_024.pdf#page=1",
+    "page": "A18-24",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 150,
+    "bearingWidth": 20,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 20,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RE10020": {
+    "innerShoulderD": 115,
+    "outerShoulderD": 137,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_026.pdf#page=2",
+    "page": "A18-27",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 150,
+    "bearingWidth": 20,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 20,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU1005": {
+    "innerShoulderD": 12.5,
+    "outerShoulderD": 17,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 10,
+    "catalogOuterD": 21,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU1505": {
+    "innerShoulderD": 17.5,
+    "outerShoulderD": 22,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 15,
+    "catalogOuterD": 26,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU2005": {
+    "innerShoulderD": 22.5,
+    "outerShoulderD": 27,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 20,
+    "catalogOuterD": 31,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU3005": {
+    "innerShoulderD": 32.5,
+    "outerShoulderD": 37,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 30,
+    "catalogOuterD": 41,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU4005": {
+    "innerShoulderD": 42.5,
+    "outerShoulderD": 47,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 40,
+    "catalogOuterD": 51,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU5005": {
+    "innerShoulderD": 52.5,
+    "outerShoulderD": 57,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 50,
+    "catalogOuterD": 61,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU6005": {
+    "innerShoulderD": 62.5,
+    "outerShoulderD": 67,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 60,
+    "catalogOuterD": 71,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU7005": {
+    "innerShoulderD": 72.5,
+    "outerShoulderD": 77,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 70,
+    "catalogOuterD": 81,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU8005": {
+    "innerShoulderD": 82.5,
+    "outerShoulderD": 87,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 80,
+    "catalogOuterD": 91,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU9005": {
+    "innerShoulderD": 92.5,
+    "outerShoulderD": 97,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 90,
+    "catalogOuterD": 101,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU10005": {
+    "innerShoulderD": 102.5,
+    "outerShoulderD": 107,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_030.pdf#page=2",
+    "page": "A18-31",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 111,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 5,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU5008": {
+    "innerShoulderD": 53.5,
+    "outerShoulderD": 60.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=1",
+    "page": "A18-32",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 50,
+    "catalogOuterD": 66,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU6008": {
+    "innerShoulderD": 63.5,
+    "outerShoulderD": 70.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=1",
+    "page": "A18-32",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 60,
+    "catalogOuterD": 76,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU7008": {
+    "innerShoulderD": 73.5,
+    "outerShoulderD": 80.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=1",
+    "page": "A18-32",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 70,
+    "catalogOuterD": 86,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU8008": {
+    "innerShoulderD": 83.5,
+    "outerShoulderD": 90.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=1",
+    "page": "A18-32",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 80,
+    "catalogOuterD": 96,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU9008": {
+    "innerShoulderD": 93.5,
+    "outerShoulderD": 100.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=1",
+    "page": "A18-32",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 90,
+    "catalogOuterD": 106,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RAU10008": {
+    "innerShoulderD": 103.5,
+    "outerShoulderD": 110.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=1",
+    "page": "A18-32",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 116,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RA5008": {
+    "innerShoulderD": 53.5,
+    "outerShoulderD": 60.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=2",
+    "page": "A18-33",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 50,
+    "catalogOuterD": 66,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RA6008": {
+    "innerShoulderD": 63.5,
+    "outerShoulderD": 70.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=2",
+    "page": "A18-33",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 60,
+    "catalogOuterD": 76,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RA7008": {
+    "innerShoulderD": 73.5,
+    "outerShoulderD": 80.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=2",
+    "page": "A18-33",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 70,
+    "catalogOuterD": 86,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RA8008": {
+    "innerShoulderD": 83.5,
+    "outerShoulderD": 90.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=2",
+    "page": "A18-33",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 80,
+    "catalogOuterD": 96,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RA9008": {
+    "innerShoulderD": 93.5,
+    "outerShoulderD": 100.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=2",
+    "page": "A18-33",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 90,
+    "catalogOuterD": 106,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "RA10008": {
+    "innerShoulderD": 103.5,
+    "outerShoulderD": 110.5,
+    "source": "https://tech.thk.com/en/products/pdfs/en_a18_032.pdf#page=2",
+    "page": "A18-33",
+    "table": "Shoulder height",
+    "innerShoulderLabel": "ds (max)",
+    "outerShoulderLabel": "Dh (min)",
+    "catalogBoreD": 100,
+    "catalogOuterD": 116,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B B1",
+    "chamferMin": {
+      "rMin": 0.5
+    },
+    "mountingLength": {
+      "label": "H",
+      "nominal": 8,
+      "upperDeviation": 0,
+      "lowerDeviation": -0.1,
+      "rule": "H = B",
+      "source": "https://tech.thk.com/en/products/pdf/en_a18_036.pdf#page=3",
+      "page": "A18-38"
+    }
+  },
+  "CRBHV208A": {
+    "innerShoulderD": 24,
+    "outerShoulderD": 31,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 20,
+    "catalogOuterD": 36,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV258A": {
+    "innerShoulderD": 29,
+    "outerShoulderD": 36,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 25,
+    "catalogOuterD": 41,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV3010A": {
+    "innerShoulderD": 36.5,
+    "outerShoulderD": 48.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 30,
+    "catalogOuterD": 55,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV3510A": {
+    "innerShoulderD": 41.5,
+    "outerShoulderD": 53.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 35,
+    "catalogOuterD": 60,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV4010A": {
+    "innerShoulderD": 46.5,
+    "outerShoulderD": 58.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 40,
+    "catalogOuterD": 65,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV4510A": {
+    "innerShoulderD": 51.5,
+    "outerShoulderD": 63.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 45,
+    "catalogOuterD": 70,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV5013A": {
+    "innerShoulderD": 56,
+    "outerShoulderD": 74,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 50,
+    "catalogOuterD": 80,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV6013A": {
+    "innerShoulderD": 66,
+    "outerShoulderD": 84,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 60,
+    "catalogOuterD": 90,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV7013A": {
+    "innerShoulderD": 76,
+    "outerShoulderD": 94,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 70,
+    "catalogOuterD": 100,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV8016A": {
+    "innerShoulderD": 88,
+    "outerShoulderD": 112,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 80,
+    "catalogOuterD": 120,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 16,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV9016A": {
+    "innerShoulderD": 98,
+    "outerShoulderD": 122,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 90,
+    "catalogOuterD": 130,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 16,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBHV10020A": {
+    "innerShoulderD": 110,
+    "outerShoulderD": 140,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=8",
+    "page": "J15–J16",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 100,
+    "catalogOuterD": 150,
+    "bearingWidth": 20,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 20,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB3010": {
+    "innerShoulderD": 34,
+    "outerShoulderD": 44,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 30,
+    "catalogOuterD": 55,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB4010": {
+    "innerShoulderD": 44,
+    "outerShoulderD": 54,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 40,
+    "catalogOuterD": 65,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB5013": {
+    "innerShoulderD": 55,
+    "outerShoulderD": 71,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 50,
+    "catalogOuterD": 80,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB6013": {
+    "innerShoulderD": 64,
+    "outerShoulderD": 81,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 60,
+    "catalogOuterD": 90,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB7013": {
+    "innerShoulderD": 75,
+    "outerShoulderD": 91,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 70,
+    "catalogOuterD": 100,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB8016": {
+    "innerShoulderD": 86,
+    "outerShoulderD": 107,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 80,
+    "catalogOuterD": 120,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 16,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB9016": {
+    "innerShoulderD": 98,
+    "outerShoulderD": 118,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 90,
+    "catalogOuterD": 130,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 16,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRB10020": {
+    "innerShoulderD": 108,
+    "outerShoulderD": 134,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 100,
+    "catalogOuterD": 150,
+    "bearingWidth": 20,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 20,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC3010": {
+    "innerShoulderD": 34,
+    "outerShoulderD": 44,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 30,
+    "catalogOuterD": 55,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC4010": {
+    "innerShoulderD": 44,
+    "outerShoulderD": 54,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 40,
+    "catalogOuterD": 65,
+    "bearingWidth": 10,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.3
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 10,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC5013": {
+    "innerShoulderD": 55,
+    "outerShoulderD": 71,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 50,
+    "catalogOuterD": 80,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC6013": {
+    "innerShoulderD": 64,
+    "outerShoulderD": 81,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 60,
+    "catalogOuterD": 90,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC7013": {
+    "innerShoulderD": 75,
+    "outerShoulderD": 91,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 70,
+    "catalogOuterD": 100,
+    "bearingWidth": 13,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 13,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC8016": {
+    "innerShoulderD": 86,
+    "outerShoulderD": 107,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 80,
+    "catalogOuterD": 120,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.6
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 16,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC9016": {
+    "innerShoulderD": 98,
+    "outerShoulderD": 118,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 90,
+    "catalogOuterD": 130,
+    "bearingWidth": 16,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 16,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBC10020": {
+    "innerShoulderD": 108,
+    "outerShoulderD": 134,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=10",
+    "page": "J19–J20",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 100,
+    "catalogOuterD": 150,
+    "bearingWidth": 20,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 1
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 20,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBT105A": {
+    "innerShoulderD": 12.5,
+    "outerShoulderD": 17,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=12",
+    "page": "J23–J24",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 10,
+    "catalogOuterD": 21,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 5,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBT155A": {
+    "innerShoulderD": 17.5,
+    "outerShoulderD": 22,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=12",
+    "page": "J23–J24",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 15,
+    "catalogOuterD": 26,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 5,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBT205A": {
+    "innerShoulderD": 22.5,
+    "outerShoulderD": 27,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=12",
+    "page": "J23–J24",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 20,
+    "catalogOuterD": 31,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 5,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBT305A": {
+    "innerShoulderD": 32.5,
+    "outerShoulderD": 37,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=12",
+    "page": "J23–J24",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 30,
+    "catalogOuterD": 41,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 5,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBT405A": {
+    "innerShoulderD": 42.5,
+    "outerShoulderD": 47,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=12",
+    "page": "J23–J24",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 40,
+    "catalogOuterD": 51,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 5,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBT505A": {
+    "innerShoulderD": 52.5,
+    "outerShoulderD": 57,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=12",
+    "page": "J23–J24",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 50,
+    "catalogOuterD": 61,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 5,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS508": {
+    "innerShoulderD": 54,
+    "outerShoulderD": 61,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 50,
+    "catalogOuterD": 66,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS608": {
+    "innerShoulderD": 64,
+    "outerShoulderD": 71,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 60,
+    "catalogOuterD": 76,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS708": {
+    "innerShoulderD": 74,
+    "outerShoulderD": 81,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 70,
+    "catalogOuterD": 86,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS808": {
+    "innerShoulderD": 84,
+    "outerShoulderD": 91,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 80,
+    "catalogOuterD": 96,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS908": {
+    "innerShoulderD": 94,
+    "outerShoulderD": 101,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 90,
+    "catalogOuterD": 106,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS1008": {
+    "innerShoulderD": 104,
+    "outerShoulderD": 111,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 100,
+    "catalogOuterD": 116,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS508V": {
+    "innerShoulderD": 54,
+    "outerShoulderD": 61,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 50,
+    "catalogOuterD": 66,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS608V": {
+    "innerShoulderD": 64,
+    "outerShoulderD": 71,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 60,
+    "catalogOuterD": 76,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS708V": {
+    "innerShoulderD": 74,
+    "outerShoulderD": 81,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 70,
+    "catalogOuterD": 86,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS808V": {
+    "innerShoulderD": 84,
+    "outerShoulderD": 91,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 80,
+    "catalogOuterD": 96,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS908V": {
+    "innerShoulderD": 94,
+    "outerShoulderD": 101,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 90,
+    "catalogOuterD": 106,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBS1008V": {
+    "innerShoulderD": 104,
+    "outerShoulderD": 111,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=14",
+    "page": "J27–J28",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 100,
+    "catalogOuterD": 116,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.4
+    },
+    "mountingLength": {
+      "label": "depth of the housing bore",
+      "min": 8,
+      "rule": "Equal to or larger than bearing width B",
+      "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=7",
+      "page": "J13–J14"
+    }
+  },
+  "CRBFV108AT": {
+    "innerShoulderD": 24,
+    "outerShoulderD": 31,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 10,
+    "catalogOuterD": 52,
+    "bearingWidth": 8,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 0.3,
+      "r2Min": 0.3
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 16,
+      "outerPCD": 42,
+      "outerCounterboreDepth": 3.3,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBFV2012AT": {
+    "innerShoulderD": 36.5,
+    "outerShoulderD": 48.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 20,
+    "catalogOuterD": 70,
+    "bearingWidth": 12,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 0.3,
+      "r2Min": 0.3
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 28,
+      "outerPCD": 57,
+      "outerCounterboreDepth": 3.3,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBFV2512AT": {
+    "innerShoulderD": 46.5,
+    "outerShoulderD": 58.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 25,
+    "catalogOuterD": 80,
+    "bearingWidth": 12,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 0.6,
+      "r2Min": 0.6
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 35,
+      "outerPCD": 67,
+      "outerCounterboreDepth": 3.3,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBFV3515AT": {
+    "innerShoulderD": 56,
+    "outerShoulderD": 74,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 35,
+    "catalogOuterD": 95,
+    "bearingWidth": 15,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 0.6,
+      "r2Min": 0.6
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 45,
+      "outerPCD": 83,
+      "outerCounterboreDepth": 4.4,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBFV5515AT": {
+    "innerShoulderD": 76,
+    "outerShoulderD": 94,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 55,
+    "catalogOuterD": 120,
+    "bearingWidth": 15,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 0.6,
+      "r2Min": 0.6
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 65,
+      "outerPCD": 105,
+      "outerCounterboreDepth": 5.4,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBFV8022AT": {
+    "innerShoulderD": 107,
+    "outerShoulderD": 137,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 80,
+    "catalogOuterD": 165,
+    "bearingWidth": 22,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 0.6,
+      "r2Min": 1
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 97,
+      "outerPCD": 148,
+      "outerCounterboreDepth": 5.4,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBFV9025AT": {
+    "innerShoulderD": 132,
+    "outerShoulderD": 168,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=9",
+    "page": "J17–J18",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 90,
+    "catalogOuterD": 210,
+    "bearingWidth": 25,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "r1Min": 1.5,
+      "r2Min": 1.5
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 112,
+      "outerPCD": 187,
+      "outerCounterboreDepth": 12,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBTF105AT": {
+    "innerShoulderD": 21.5,
+    "outerShoulderD": 28,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=13",
+    "page": "J25–J26",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 10,
+    "catalogOuterD": 43,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 16,
+      "outerPCD": 35,
+      "outerCounterboreDepth": 2.8,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBTF205AT": {
+    "innerShoulderD": 31.5,
+    "outerShoulderD": 38,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=13",
+    "page": "J25–J26",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 20,
+    "catalogOuterD": 53,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 26,
+      "outerPCD": 45,
+      "outerCounterboreDepth": 2.8,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBTF305AT": {
+    "innerShoulderD": 41.5,
+    "outerShoulderD": 47.5,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=13",
+    "page": "J25–J26",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 30,
+    "catalogOuterD": 63,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 36,
+      "outerPCD": 55,
+      "outerCounterboreDepth": 2.8,
+      "variant": "AT: inner ring threaded through"
+    }
+  },
+  "CRBTF405AT": {
+    "innerShoulderD": 51.5,
+    "outerShoulderD": 58,
+    "source": "https://ikont.com/api/directus-asset/0cd50e6b-5a8a-40ef-921b-21b50ae63abc?modified_on=1796152446187#page=13",
+    "page": "J25–J26",
+    "table": "Mounting dimensions",
+    "innerShoulderLabel": "da",
+    "outerShoulderLabel": "Da",
+    "catalogBoreD": 40,
+    "catalogOuterD": 73,
+    "bearingWidth": 5,
+    "bearingWidthLabel": "B",
+    "chamferMin": {
+      "rMin": 0.15
+    },
+    "mountingLength": null,
+    "mountingLengthReason": "Direct bolt mounting. Model table specifies B and counterbore depth, with no separate axial seating length.",
+    "mountingHoles": {
+      "innerPCD": 46,
+      "outerPCD": 65,
+      "outerCounterboreDepth": 2.8,
+      "variant": "AT: inner ring threaded through"
+    }
+  }
+}
