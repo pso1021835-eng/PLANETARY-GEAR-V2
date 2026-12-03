@@ -88,7 +88,9 @@
     //   2단 썬 지지 베어링 외경 지름으로 입력 쪽 면에서 한 방향으로 보링 → 베어링을 입력 쪽에서 밀어 넣어 출력 쪽 어깨에 닿게 조립, 어깨 뒤는 외경 − 2·어깨 높이로 관통
     //   이유: 썬(허브 일체)이 입력 쪽에서 들어오므로 베어링도 같은 방향에서 조립해야 하고, 구멍 지름이 썬 이끝원보다 커야 썬이 지나감. 한 번 물려 한 방향 가공 → 동심도
     const seatIn = carrier.sunSeat && positive(carrier.sunSeat.D) && positive(carrier.sunSeat.B) && double && direction > 0 ? carrier.sunSeat : null;
-    const riSun = innerD / 2, rs = seatIn ? seatIn.D / 2 : 0, ri = seatIn ? Math.max(riSun, rs) : riSun;
+    // 조립 방향은 설계 사양에 따라 다름 (사용자 답변 2026-12-03): 기본 'input'(도면 9N · QDD), carrier.sunSeatFrom = 'output'이면 출력 끝에서 포켓
+    const seatFrom = seatIn && carrier.sunSeatFrom === 'output' ? 'output' : 'input';
+    const riSun = innerD / 2, rs = seatIn ? seatIn.D / 2 : 0, ri = seatIn && seatFrom === 'input' ? Math.max(riSun, rs) : riSun;
     const seatH = seatIn ? Math.max(.75, .25 * (seatIn.D - (seatIn.d || seatIn.D - 6)) / 2) : 0;   // 외륜 어깨 높이 (가정값: 단면 높이의 1/4, 최소 0.75 — 도면 0.75 · 2.0)
     const holeMode = pin.holeMode ?? 'through';   // 지정 없음 = 예전 설계(관통) 유지. 새 설계는 'auto'(도면 규칙)를 명시
     // too thin: report it, but keep building the shape with a 0.3 mm plate so the part can still be drawn from the entered dimensions
@@ -181,19 +183,25 @@
     if (seatIn) {
       const zIn = Math.min(...slabs.map(sl => sl.z[0])), zOut = Math.max(...slabs.map(sl => sl.z[1]));
       const floor = Math.max(2, .5 * seatIn.B);                       // 베어링 뒤 어깨 두께 (가정값 — 도면 4.9 · 13)
-      const z1 = zOut - floor, z0 = z1 - seatIn.B, rsh = Math.max(riSun >= rs ? rs - seatH : 0, rs - seatH), cut = [];
-      for (const sl of slabs.splice(0)) {
+      const z1 = seatFrom === 'output' ? zOut : zOut - floor, z0 = z1 - seatIn.B, rsh = rs - seatH, cut = [];
+      if (seatFrom === 'output') {   // 출력 끝에서 베어링 폭만큼 포켓 (베어링을 출력 쪽에서 넣고 입력 쪽 턱에 닿게) — 썬은 썬 이끝원 + 틈 구멍으로 지나감
+        for (const sl of slabs.splice(0)) {
+          if (sl.z[1] <= z0 + EPS) { cut.push(sl); continue; }
+          if (sl.z[0] < z0 - EPS) cut.push({ ...sl, z: [sl.z[0], z0], drilling: sl.drilling.filter(h => h.z[0] < z0) });
+          cut.push({ ...sl, inner: Math.max(sl.inner, Math.min(rs, sl.outer - .3)), z: [Math.max(sl.z[0], z0), sl.z[1]], drilling: sl.drilling.filter(h => h.z[1] > z0) });
+        }
+      } else for (const sl of slabs.splice(0)) {
         if (sl.z[1] <= z1 + EPS) { cut.push(sl); continue; }           // 어깨 앞: 이미 베어링 외경 지름(ri)
         if (sl.z[0] < z1 - EPS) cut.push({ ...sl, z: [sl.z[0], z1], drilling: sl.drilling.filter(h => h.z[0] < z1) });
         cut.push({ ...sl, inner: Math.min(rsh, sl.outer - .3), z: [Math.max(sl.z[0], z1), sl.z[1]], drilling: sl.drilling.filter(h => h.z[1] > z1) });   // 어깨 뒤: 외경 − 2·어깨 높이로 관통
       }
       slabs.push(...cut); slabs.sort((x, y) => x.z[0] - y.z[0]);
-      if (rs < riSun - EPS) errors.push(`썬 지지 베어링 외경 Ø${seatIn.D}가 썬 이끝원 + 틈 Ø${(2 * riSun).toFixed(1)}보다 작아 썬이 캐리어 구멍을 지나갈 수 없습니다.`);
+      if (seatFrom === 'input' && rs < riSun - EPS) errors.push(`썬 지지 베어링 외경 Ø${seatIn.D}가 썬 이끝원 + 틈 Ø${(2 * riSun).toFixed(1)}보다 작아 썬이 캐리어 구멍을 지나갈 수 없습니다.`);
       if (z0 < zIn - EPS) warnings.push(`썬 지지 베어링 폭 ${seatIn.B} mm + 어깨 ${floor.toFixed(1)} mm가 캐리어 길이 ${(zOut - zIn).toFixed(1)} mm보다 깁니다.`);
       const wallAt = Math.min(...slabs.filter(sl => sl.z[1] > z0 + EPS && sl.z[0] < z1 - EPS).map(sl => sl.outer)) - rs;
       if (wallAt < 1) warnings.push(`썬 지지 베어링 자리 벽 두께 ${wallAt.toFixed(1)} mm < 1 mm — 베어링 또는 출력 베어링 내경을 확인하세요.`);
       if (orbit - radius - rs < 1) warnings.push(`핀 구멍과 중심 구멍 사이 살 ${(orbit - radius - rs).toFixed(1)} mm < 1 mm.`);
-      sunSeat = { ...seatIn, z: [z0, z1], bore: 2 * rs, boreDepth: z1 - zIn, shoulderD: 2 * rsh, from: 'input' };
+      sunSeat = { ...seatIn, z: [z0, z1], bore: 2 * rs, boreDepth: seatFrom === 'output' ? seatIn.B : z1 - zIn, shoulderD: seatFrom === 'output' ? 2 * riSun : 2 * rsh, from: seatFrom };
     }
     const materialVolume = slabs.reduce((sum, s) => sum + Math.PI * (s.outer ** 2 - s.inner ** 2) * (s.z[1] - s.z[0])
       - count * s.drilling.reduce((v, h) => v + Math.PI * (h.z[1] - h.z[0]) * (h.r0 ** 2 + h.r0 * h.r1 + h.r1 ** 2) / 3, 0), 0)
