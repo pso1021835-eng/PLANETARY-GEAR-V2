@@ -57,7 +57,7 @@
   // ---- 잇수 후보
   const ratioOf = st => 1 + st.R / st.s;
   const mtOf = m => m / Math.cos(RULE.beta * RAD);
-  const ringODest = (m, R) => mtOf(m) * R + 2.5 * m + 8 * m;     // 엔진 자동 림: df + 8m (≈ d + 2.5m + 8m)
+  const ringODest = (m, R) => mtOf(m) * R + 2.5 * m + 2 * Math.max(1.2 * 2.25 * m, 3.0);   // 엔진 자동 링 외경과 같은 식: df + 2·max(1.2h, 단품 하우징 3.0 mm) (engine RING_HOUSING_MIN, 2026-12-03)
   function stageList(REC, m, R, shift) { return REC.stageOptions(m, R, [RULE.n], RULE.beta, shift).filter(o => { const i = ratioOf(o); return i >= RULE.stageRatio[0] - 1e-9 && i <= RULE.stageRatio[1] + 1e-9; }); }
   // 전위: 전위 탐색이 꺼져 있으면 전위 0 형상이 성립해야 하고, 켜져 있으면 링 전위 격자에서 성립하는 첫 조합
   function profiles(E, REC, o, shift) {
@@ -76,12 +76,13 @@
     const usePitchBand = spec.ringPitchBandOnly ?? RULE.ringPitchBandOnly;
     const minBore = spec.bearing?.d || 0;
     for (const m2 of RULE.mods) {
-      const Rt = dp * cosB / m2, Rhi = Math.max(Math.round(Rt) + RULE.ringTeethBand, Math.floor((spec.Dout - 10.5 * m2) / mtOf(m2)));
+      const Rt = dp * cosB / m2, Rhi = Math.max(Math.round(Rt) + RULE.ringTeethBand, Math.floor((spec.Dout - (ringODest(m2, 0))) / mtOf(m2)));   // 링 외경(엔진 자동 림) ≤ 베어링 외경
       const RloPhys = minBore > 0 ? Math.max(36, Math.ceil((minBore + 1.8 + 2 * m2) / mtOf(m2))) : 36;
       const Rlo = usePitchBand ? Math.max(36, Math.round(Rt) - RULE.ringTeethBand) : Math.min(Math.max(36, Math.round(Rt) - RULE.ringTeethBand), RloPhys);
       for (let R2 = Rlo; R2 <= Rhi; R2++) {
         if (R2 < 36) continue; nRing++;
         const od2 = ringODest(m2, R2), dev = mtOf(m2) * R2 - dp;
+        if (od2 > spec.Dout + 1e-9) continue;   // 2026-12-03 링 살 3 mm: 베어링 외경을 넘는 링 제외
         for (const o2 of list(m2, R2)) {
           if (!sunOK(o2)) continue;
           const i2 = ratioOf(o2);

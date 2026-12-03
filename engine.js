@@ -351,11 +351,13 @@
     return { ...p, cap, sfS, sfP, bendBal: Math.abs(sfS - sfP) / Math.min(sfS, sfP) };
   }
 
+  const RING_HOUSING_MIN = 3.0;   // 단품 하우징 겸용 링 최소 살두께 (사용자 2026-12-03: 가공 · 열처리 변형 · 체결 자리, 인서트 링이면 2.5)
   function rim(g, bore) {
     // empty (null) = automatic rim; 0 on an external gear = solid body (no bore)
     if (!g.internal && bore === 0) return { YB: 1, diameter: 0, sR: g.df / 2, ratio: Infinity, assumed: false, solid: true };
     const assumed = !pos(bore);
-    const value = assumed ? (g.internal ? g.df + 8 * g.m : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
+    // 링 외경 자동 (2026-12-03 사용자 지시): 이뿌리원 + 8m → 림 강도 기준 S_R ≥ max(1.2 × 전체 이높이(≈ 2.7m), 하우징 · 체결 최소 살두께 3.0 mm (사용자 2026-12-03))
+    const value = assumed ? (g.internal ? g.df + 2 * Math.max(1.2 * g.h, RING_HOUSING_MIN) : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
     const sR = g.internal ? (value - g.df) / 2 : (g.df - value) / 2;
     const ratio = sR / (g.internal ? g.m : g.h), solid = g.internal ? 3.5 : 1.2, thr = g.internal ? 1.75 : .5;
     if (!(ratio > thr)) return { YB: NaN, diameter: value, sR, ratio, assumed, error: '림이 너무 얇습니다 (ISO 범위 밖)' };
@@ -603,7 +605,7 @@
     // Sun centre held by its shaft/bearings (not floating): radial play cs (µm), then support stiffness ks (N/µm).
     // Equilibrium = minimum of the convex energy  Σ ½kp·max(0, u − g_i(s))² − W·u + ½ks·max(0, |s| − cs)²,
     // g_i(s) = gap of path i (planet position error) shifted by the sun displacement s along the planet's tangent.
-    const sup = sunSupportK(D, stg.i, Fmean);
+    const sup = sunSupportK(D, stg.i, Fmean, stg.carrier?.sunSeat?.model);
     const ks = Math.max(1e-9, sup.k), cs = Math.max(0, sup.play || 0), kp = kpath;
     const phi = Array.from({ length: n }, (_, j) => 2 * Math.PI * j / n), emax = Math.max(...errs);
     const e0 = errs.map(e => emax - e), dg = phi.map(p => [Math.sin(p), -Math.cos(p)]);
@@ -1146,9 +1148,10 @@
     return { min, max, mid, play: mid / 2, cls: key }; // 편측 반경 유격 cs = Cr/2 (µm)
   }
   const SUN_SUPPORT = { k: 20, play: 0, src: '가정 (썬 지지 베어링 미선택)' };
-  function sunSupportK(D, stageIdx = 0, Fmean = 0) {
+  function sunSupportK(D, stageIdx = 0, Fmean = 0, autoModel = null) {
     const input = D?.stages?.[stageIdx]?.sunBearing;
-    const model = String((typeof input === 'object' ? input?.model : input) ?? '').trim();
+    let model = String((typeof input === 'object' ? input?.model : input) ?? '').trim();
+    if (model === 'auto' && autoModel) model = String(autoModel).trim();   // 자동 선정된 형번의 강성 사용 (2026-12-03: 기본 20 N/µm로 두던 문제)
     const cat = model && model !== 'auto' && model !== 'none' ? SUN_BEARINGS.find(b => b.model === model) : null;
     if (model === 'auto' || model === 'none') return { ...SUN_SUPPORT };
     if (cat && !(cat.Dw > 0 && cat.Z > 0)) return { ...SUN_SUPPORT, model: cat.model, src: '가정 (볼 지름·개수 미공개 형번 — 기본 강성)' };
@@ -1184,11 +1187,11 @@
     const bore = geo.rims?.[0]?.diameter || 0;
     if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
     // 자동 선정 조건 (사용자 2026-12-01): ① 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm) ② 외경: 핀 홀까지 벽 ≥ 1 mm, 보스 벽 ≥ 1 mm
-    // ③ 폭 ≤ 출력판 + 보스 두께 − 0.5 (받침 턱). 맞는 것 중 68 계열(균형) → 67(얇음) → 69 순, 같은 계열에서는 가장 작은 것
+    // ③ 폭 ≤ 출력판 + 보스 두께 − 0.5 (받침 턱). 맞는 것 중 68 계열(균형) → 67(얇음) → 69 → 그 밖(60 등) 순, 같은 계열에서는 가장 작은 것
     const plate = car?.plates?.[car.plates.length - 1], depth = plate ? (plate[1] - plate[0]) + (car.bossT || 0) - 0.5 : Infinity;
     const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 2) : Infinity;
     const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.D <= maxD + 1e-9 && b.B <= depth + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
-    return fit.find(b => /^68/.test(b.model)) || fit.find(b => /^67/.test(b.model)) || fit[0] || null;
+    return fit.find(b => /^68/.test(b.model)) || fit.find(b => /^67/.test(b.model)) || fit.find(b => /^69/.test(b.model)) || fit[0] || null;
   }
   function sunSupportLoads(ctx, D, rated, peak) {
     return ctx.stages.map(stg => {
@@ -1881,10 +1884,10 @@
     add('하중', 'KA', D.loads.KA, D.loads.KA === 1 ? '모델' : '가정', D.loads.KA === 1 ? '스펙트럼에 피크를 포함하므로 1.0' : '사용계수 기본 1.25 (로봇 관절 충격 여유, 2026-11-28 사용자 결정)');
     const so = o.rated.stages;
     so.forEach(s => add('하중', `${s.i + 1}단 Kγ`, s.Kg.toFixed(3), s.KgSrc, s.KgNote));
-    const hasSunBrg = ctx.stages.some(s => !!sunSupportK(D, s.i).model);
+    const hasSunBrg = ctx.stages.some(s => !!sunSupportK(D, s.i, 0, s.carrier?.sunSeat?.model).model);
     const kgUsesModel = D.loads?.kgMode === 'model' && ctx.basis !== 'ideal';
     add('하중', '썬 동심 지지 베어링',
-      ctx.stages.map(s => { const k = sunSupportK(D, s.i, so[s.i]?.Ft); return k.model ? `${k.model}: ${k.k.toFixed(1)} N/µm · 틈새 0 가정(보수)${kgUsesModel ? '' : ` [미적용: Kγ=${D.loads?.kgMode}]`}` : `${k.k.toFixed(1)} N/µm · 틈새 0 가정(보수) (${k.unknownModel ? `미지원 ${k.unknownModel}` : '미선택'})`; }).join(' / '),
+      ctx.stages.map(s => { const k = sunSupportK(D, s.i, so[s.i]?.Ft, s.carrier?.sunSeat?.model); return k.model ? `${k.model}: ${k.k.toFixed(1)} N/µm · 틈새 0 가정(보수)${kgUsesModel ? '' : ` [미적용: Kγ=${D.loads?.kgMode}]`}` : `${k.k.toFixed(1)} N/µm · 틈새 0 가정(보수) (${k.unknownModel ? `미지원 ${k.unknownModel}` : '미선택'})`; }).join(' / '),
       '가정',
       hasSunBrg
         ? (kgUsesModel

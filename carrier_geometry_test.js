@@ -14,11 +14,11 @@ const a = shape(0), b = shape(1);
 assert.deepEqual(a.errors, []);
 assert.deepEqual(b.errors, []);
 close(a.drivePCD, 42.324900627412205);
-close(a.groove, 5.6);
-close(a.pinLength, 13.6);
-close(a.span, 9.6);
-close(a.hole.entry, 9.3);
-close(b.hole.entry, -4.3);
+close(a.groove, 5.2);                 // 홈 = 치폭 + 0.2 (사용자 2026-12-01)
+close(a.pinLength, 13.2);
+close(a.span, 9.2);
+close(a.hole.entry, 9.1);
+close(b.hole.entry, -4.1);
 assert.equal(a.hole.direction, -1);
 assert.equal(b.hole.direction, 1);
 assert.equal(a.web.sections.length, 3);
@@ -29,7 +29,7 @@ test.stages[0].carrier.bossD = 48; // fully covers the Ø4 holes on the 42.325 m
 const throughBoss = shape(0);
 assert.deepEqual(throughBoss.errors, []);
 assert.equal(throughBoss.bossCoversPin, true);
-close(throughBoss.pinLength, a.pinLength + a.bossT);
+close(throughBoss.pinLength, a.pinLength);   // 핀 = 보스를 뺀 캐리어 두께 (사용자 2026-12-01)
 assert.equal(throughBoss.slabs[0].drilling.length, 1);
 
 test.stages[0].carrier.bossD = null;
@@ -59,9 +59,9 @@ assert.deepEqual(single.errors, []);
 assert.equal(single.web, null);
 assert.equal(single.plates.length, 1);
 close(single.span, 5.5);
-close(single.pinLength, single.hole.depth + 5.5);
+close(single.pinLength, single.hole.depth + 5);   // 편단 핀 = 판 + 치폭 (자유단은 간격만큼 짧음, 사용자 2026-12-01)
 close(single.engagement[0], single.hole.depth);
-close(single.stock[0], 0);                 // pin runs from the gear's input face …
+close(single.stock[0], 0.5);               // pin starts at the axial clearance (gear free face − gap) …
 assert.equal(single.hole.entry, 5.5);         // … into the plate on the output side
 
 test.stages[1].pin.type = 'single';

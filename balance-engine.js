@@ -19,10 +19,10 @@
     orderMargin: 0.92,        // 베어링 · 구조 U ≤ 기어 최대 U × 0.92 (기어가 먼저 한계에 오도록)
     over: 0.7,                // 이 미만이면 과잉 설계로 표시
     bStep: 0.5,               // 치폭 반올림 (mm)
-    bMinPerMod: 5, bMinAbs: 2.5,       // 치폭 하한 = max(2.5, 5·m) — 가공 한계(가정값)
+    bMinPerMod: 5, bMinAbs: 3,         // 치폭 하한 = max(3, 5·m) — 니들 길이 ≥ 2 × 최소 니들 Ø1.5 (사용자 2026-12-03)
     bMaxPerD1: 1.5,                    // 치폭 상한 = 1.5 × 썬 기준원 지름 — 치폭 방향 하중 쏠림 한계(가정값)
-    pinD: [2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 10, 12],
-    wallMin: { double: 1.5, single: 3 }, wallStep: 0.5,   // 캐리어 판 두께 하한(가공 · 가정값)
+    pinD: [4, 5, 6, 7, 8, 9, 10, 11, 12],   // 1 mm 단위 · 최소 Ø4 (사용자 2026-12-03)
+    wallMin: { double: 1.5, single: 3, output: 3.5 }, wallStep: 0.5,   // 캐리어 판 두께 하한(가공 · 가정값) · 출력 캐리어 3.5 (사용자 2026-12-03)
     iters: 7,
     ratioTol: 0.01,           // 감속비 오차 ≤ 1 %
     evalBudget: 1200, evalBudgetExhaustive: 8000, geoScan: 12000, geoScanExhaustive: 60000, fixTop: 450, fixTopExhaustive: 3000, keepPerBucket: 8, keepPerBucketExhaustive: 60, pruneAt: 1.12, keep: 12, sameMass: 0.02,   // 해석 횟수 예산 (1회 ≈ 20 ms)
@@ -64,9 +64,11 @@
     out.sort((a, b) => b.U - a.U);
     const maxOf = f => out.filter(f).reduce((m, x) => Math.max(m, x.U), 0);
     const gearU = maxOf(x => x.cls === 'gear'), brgU = maxOf(x => x.cls === 'bearing'), strU = maxOf(x => x.cls === 'structure');
+    // 기어 우선 순서(0.92)는 구조 · 출력 베어링 · 정적에만. 유성 니들 피로수명은 ≤ 1.00만 요구 (2026-12-03 지시)
+    const brgOrderU = maxOf(x => x.cls === 'bearing' && !(/유성 베어링/.test(x.part) && /수명/.test(x.mode)));
     const gov = out[0] || null;
     return { rows: out, gearU, brgU, strU, maxU: gov ? gov.U : 0, gov, Tlim: gov ? gov.Tlim : 0,
-      orderOk: Math.max(brgU, strU) <= gearU * RULE.orderMargin + 1e-9 || Math.max(brgU, strU) <= RULE.over,
+      orderOk: Math.max(brgOrderU, strU) <= gearU * RULE.orderMargin + 1e-9 || Math.max(brgOrderU, strU) <= RULE.over, brgOrderU,
       over: out.filter(x => x.U < RULE.over).length };
   }
   // 부품(단 · 종류)별 최대 이용률 — 화면 막대표용
@@ -91,13 +93,14 @@
       const OD = 2 * Math.max(L.housR, L.flangeR, (L.ringOD || 0) / 2, L.raceOut || 0), H = (L.zBearShoulder ? L.zBearShoulder[1] : L.zFlange[1]) - L.zIn;
       const hard = (R.verdict || []).filter(v => !v.ok).map(v => v.k);
       hard.push(...mountFails({ ctx: R.ctx }, D, L, C));     // 출력 베어링 내륜이 캐리어 보스에 실제로 끼워지는지
+      if (C?.geomRuleFails) hard.push(...C.geomRuleFails(D, R.ctx));   // 핀 · 니들 · 출력 캐리어 판 기하 하한
       return { ok: true, R, L, U, mass, OD, H, hard, bom };
     } catch (e) { return { ok: false, why: '계산 오류: ' + e.message }; }
   }
   // 출력 베어링 장착 성립: 보스 외경 = 베어링 내경, 보스 길이 ≥ 내륜 폭, 받침 어깨 ≥ 0.5 mm (사이트 2-8 판정과 같은 기준)
   function mountFails(Rlike, D, L, C) {
     if (!C?.outBearingFit) return [];
-    try { const fit = C.outBearingFit(Rlike, D, L); return (fit?.inner?.checks || []).filter(c => ['seatD', 'seatL', 'axial'].includes(c.key) && c.status !== 'ok').map(c => `출력 베어링 장착 — ${c.label}: ${c.note}`); }
+    try { const fit = C.outBearingFit(Rlike, D, L); return (fit?.inner?.checks || []).filter(c => ['seatD', 'seatL', 'axial', 'dsmax', 'ringfit'].includes(c.key) && c.status !== 'ok').map(c => `출력 베어링 장착 — ${c.label}: ${c.note}`); }
     catch (e) { return ['출력 베어링 장착 계산 실패']; }
   }
   function mountOk(D, env) {        // 해석 없이 빠르게(기하만)
@@ -137,21 +140,18 @@
         const ok = tryStep(() => { st.b = bNew; if (old.wall > 0) setWall(st, old.wall); }, () => { st.b = old.b; st.carrier.width = old.w; }, e2 => true);
         if (ok) { changed = true; log.push(`${i + 1}단 치폭 ${old.b} → ${bNew} (기어 U ${g.U.toFixed(2)})`); }
       }
-      // (b) 핀 지름: 핀 강도 · 유성 베어링이 기어보다 먼저 오지 않는 가장 작은 지름
-      for (let i = 0; i < n; i++) {
-        const st = stageOf(D, i), lim = structLimit(ev.U);
-        const pinU = () => Math.max(stageRows(ev.U, i, 'structure', /핀/), stageRows(ev.U, i, 'bearing', /유성/));
-        const cur = st.pin.d, k = RULE.pinD.indexOf(cur) >= 0 ? RULE.pinD.indexOf(cur) : RULE.pinD.findIndex(d => d >= cur);
-        if (pinU() > lim) { for (let j = k + 1; j < RULE.pinD.length; j++) { const d = RULE.pinD[j]; if (tryStep(() => setPin(D, i, d), () => setPin(D, i, cur), e2 => true)) { changed = true; log.push(`${i + 1}단 핀 Ø${cur} → Ø${d} (핀 · 베어링 U 초과)`); if (pinU() <= structLimit(ev.U)) break; } else break; } }
-        else if (k > 0) { const d = RULE.pinD[k - 1], before = ev;
-          const ok = tryStep(() => setPin(D, i, d), () => setPin(D, i, cur), e2 => { const l2 = structLimit(e2.U); return Math.max(stageRows(e2.U, i, 'structure', /핀/), stageRows(e2.U, i, 'bearing', /유성/)) <= l2 && e2.mass <= before.mass + 1e-9 && e2.U.gearU <= Math.max(1, before.U.gearU) + 1e-9; });
-          if (ok) { changed = true; log.push(`${i + 1}단 핀 Ø${cur} → Ø${d} (과잉 축소)`); } }
+      // (b) 유성핀 · 니들: 사용자 규칙 2026-12-03 — 핀 1 mm 단위 굽힘 강도, 니들 Ø2~4(0.5) 수명, 유성 구멍 = 핀 + 2Dw · 림 두께 우선 (checks.sizePinNeedle)
+      if (env.C && env.C.sizePinNeedle) {
+        const sig = () => JSON.stringify([D.stages.map(s2 => s2.pin && s2.pin.d), (D.needle || []).map(x => x && x.Dw)]), before = sig();
+        try { env.C.sizePinNeedle(D, { uMax: structLimit(ev.U) }); } catch (e) { }   // 기어 우선 순서: 핀 · 니들 이용률 ≤ max(0.7, 기어 × 0.92)
+        if (sig() !== before) { const e2 = evaluate(D, env); evals++; if (e2.ok) { ev = e2; changed = true; log.push(`핀 · 니들 자동 선정 ${D.stages.slice(0, n).map((s2, k) => `${k + 1}단 핀 Ø${s2.pin.d} · 니들 Ø${D.needle[k] && D.needle[k].Dw}`).join(' / ')}`); } }
       }
       // (c) 캐리어 판 두께: 기둥 · 면압이 기어보다 먼저 오지 않는 가장 얇은 판
       for (let i = 0; i < n; i++) {
         const st = stageOf(D, i), dbl = isDouble(st), wall = wallOf(st, ev, i); if (!(wall > 0)) continue;
         const carU = e => Math.max(stageRows(e.U, i, 'structure', /캐리어/), stageRows(e.U, i, 'structure', /핀/));
-        const oldW = st.carrier.width, min = RULE.wallMin[dbl ? 'double' : 'single'];
+        const oldW = st.carrier.width, min = Math.max(RULE.wallMin[dbl ? 'double' : 'single'], dbl && i === n - 1 ? RULE.wallMin.output : 0, (dbl ? .8 : 1.0) * st.pin.d);   // 판 ≥ 핀 지지 길이 (2026-12-03)
+        if (wall < min - 1e-6) { const wt = Math.ceil(min / RULE.wallStep - 1e-9) * RULE.wallStep; if (tryStep(() => setWall(st, wt), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${wt.toFixed(1)} (하한)`); } continue; }
         if (carU(ev) > structLimit(ev.U)) { if (tryStep(() => setWall(st, wall + RULE.wallStep), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${(wall + RULE.wallStep).toFixed(1)}`); } }
         else { let w = wall, from = wall;
           while (w - RULE.wallStep >= min - 1e-9) { const before = ev, w2 = w - RULE.wallStep, ow = st.carrier.width;
@@ -234,7 +234,11 @@
     }
     pool.sort((p, q) => p.proj - q.proj);
     // ①-2 치폭 보정: 가벼운 순 상위는 강도 해석 1회로 "한계에 맞는 치폭"을 구해 질량을 다시 계산 (DB 추정 치폭은 오차가 큼)
-    const nFix = Math.min(pool.length, opt.exhaustive ? RULE.fixTopExhaustive : RULE.fixTop), fixed = [];
+    const nFix = Math.min(pool.length, opt.fixTop || (opt.exhaustive ? RULE.fixTopExhaustive : RULE.fixTop)), fixed = [];
+    // 분포 기록(opt.record): 치폭을 맞춘 뒤 한 번 더 계산해 점 하나로 남긴다 — 정답 탐색에는 영향 없음
+    const rec = (D, ev, kind, x) => { if (!opt.record || !ev || !ev.ok) return; const parts = byPart(ev.U), mx = parts.length ? parts[0].U : 0, mean = parts.length ? parts.reduce((a, p) => a + Math.min(p.U, 1.2), 0) / parts.length : 0;
+      opt.record.push({ kind, mass: ev.mass, OD: ev.OD, H: ev.H, cap: ev.R.reducerCap, maxU: mx, bal: mx > 0 ? mean / mx : 0, gearU: ev.U.gearU, brgU: ev.U.brgU, strU: ev.U.strU, gov: ev.U.gov ? ev.U.gov.part + ' ' + ev.U.gov.mode : '', ok: ev.hard.length === 0 && mx <= 1 + 1e-9,
+        type: x.type, n: [x.a.n, x.b.n], m: [x.a.m, x.b.m], z: [[x.a.zs, x.a.zp, x.a.zr], [x.b.zs, x.b.zp, x.b.zr]], i: [x.a.i, x.b.i], b: D.stages.slice(0, 2).map(st => st.b), brg: D.outBearing?.name || '' }); };
     for (let q = 0; q < nFix; q++) {
       if (opt.signal?.aborted) break;
       const p = pool[q]; let D; try { D = build(p.x, p.brg[0]); } catch (e) { continue; }
@@ -246,6 +250,7 @@
       const x2 = { ...p.x, e: { ...p.x.e, b1: bs[0], b2: bs[1] } }; let g2; try { g2 = geo(build(x2, p.brg[0])); } catch (e) { continue; }
       if (g2.err || g2.mount) { bump((g2.err || '출력 베어링 내경에 맞는 캐리어 보스 불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); continue; }
       fixed.push({ x: x2, brg: p.brg, proj: g2.mass });
+      if (opt.record) { try { const D2 = build(x2, p.brg[0]), e2 = evaluate(D2, env); evals++; rec(D2, e2, 'scan', x2); } catch (e) { } }
       if (opt.onProgress && q % 8 === 0) { opt.onProgress({ phase: 'scan', pct: 30 + Math.round(q / nFix * 25), found: fixed.length }); await new Promise(r => setTimeout(r, 0)); }
     }
     pool.length = 0; pool.push(...fixed.sort((p, q) => p.proj - q.proj));
@@ -264,7 +269,8 @@
         got = { ...r, type: x.type, ratio, bearing: bE.b, stages: r.D.stages.slice(0, 2).map(s => ({ m: s.m, s: s.s, p: s.p, R: s.r || s.s + 2 * s.p, n: s.n, b: s.b, beta: s.beta || 0, pin: s.pin.d })), cap: r.U.Tlim, vol: r.OD * r.OD * r.H };
         break;
       }
-      if (got) { res.push(got); if (got.mass < bestMass) { bestMass = got.mass; bestProj = Math.min(bestProj, proj); } }
+      if (got) { if (opt.record) rec(got.D, { ok: true, mass: got.mass, OD: got.OD, H: got.H, R: got.R, U: got.U, hard: got.hard }, 'bal', x);
+        res.push(got); if (got.mass < bestMass) { bestMass = got.mass; bestProj = Math.min(bestProj, proj); } }
       if (opt.onProgress) { opt.onProgress({ phase: 'eval', pct: Math.min(99, 55 + Math.round(Math.max(0, evals - nFix) / Math.max(1, budget - nFix) * 45)), found: res.length }); await new Promise(r => setTimeout(r, 0)); }
     }
     const complete = !(evals >= budget);                          // 예산 안에 가지치기 조건까지 도달 = 훑은 범위 안에서는 끝까지 봄
@@ -299,6 +305,36 @@
     return out;
   }
 
-  const api = { RULE, utilization, byPart, evaluate, balance, search, solve };
+  // 부품별 지배 이유 (사용자 2026-12-03): 강도 지배(이용률 ≥ 0.85) / 하한 지배(제조 · 장착 하한에 닿아 크기가 정해짐) / 여유
+  // + 1단 무게 비중(참고 지표 — 사용자 경험값 15~25 %, 제약 아님). ev = evaluate() 결과, C = PGDChecks
+  function partReasons(ev, D, C) {
+    if (!ev || !ev.ok) return null;
+    const G = (C && C.GEO_RULES) || { PIN_MIN: 4, PIN_PER_DW: 2, LW_PER_DW: 2, OUT_PLATE_MIN: 3.5 }, n = D.config.stages || D.stages.length, ctx = ev.R.ctx, eps = 0.02;
+    const Umax = f => ev.U.rows.filter(f).reduce((m, r) => Math.max(m, r.U), 0), near = (a, b) => fin(a) && fin(b) && Math.abs(a - b) <= eps;
+    const total = ev.bom.reduce((s, q) => s + (q.mass || 0) * (q.qty || 1), 0), out = [];
+    for (const q of ev.bom) {
+      const mass = (q.mass || 0) * (q.qty || 1), mt = /(\d)$/.exec(q.id || ''), k = mt ? +mt[1] : 0, i = k - 1, st = D.stages[i], N = D.needle && D.needle[i], g = ctx.stages[i] && ctx.stages[i].geo, c = ctx.stages[i] && ctx.stages[i].carrier;
+      const name = String(q.name).replace(/\s*\(.*\)$/, ''), floors = []; let U = 0;
+      const bMin = st ? Math.max(RULE.bMinAbs, RULE.bMinPerMod * st.m) : 0, Dw = N && N.use ? +N.Dw : NaN;
+      if (/^sun|^planet/.test(q.id) && st) { U = Umax(r => r.cls === 'gear' && r.part === `${k}단 ${/^sun/.test(q.id) ? '썬' : '유성'}`);
+        if (st.b <= bMin + eps) floors.push(`치폭 하한 ${bMin}`); if (fin(Dw) && st.b <= G.LW_PER_DW * Dw + eps) floors.push('치폭 = 2 × 니들'); }
+      else if (/^ring/.test(q.id) && g) { U = Umax(r => r.cls === 'gear' && r.part === `${k}단 링`); const rim = (g.rims[2].diameter - g.parts[2].df) / 2; if (rim <= 3.0 + eps) floors.push('링 살두께 3 mm'); }
+      else if (/^pin/.test(q.id) && st) { U = Umax(r => r.cls === 'structure' && r.part === `${k}단 유성 핀`);
+        if (st.pin.d <= G.PIN_MIN + eps) floors.push(`핀 최소 Ø${G.PIN_MIN}`); if (fin(Dw) && near(st.pin.d, G.PIN_PER_DW * Dw)) floors.push('핀 = 2 × 니들'); }
+      else if (/^needle/.test(q.id)) { U = Umax(r => r.cls === 'bearing' && r.part === `${k}단 유성 베어링`); if (fin(Dw) && Dw <= 1.5 + eps) floors.push('니들 최소 Ø1.5'); }
+      else if (/^carrier/.test(q.id) && c && st) { U = Umax(r => r.cls === 'structure' && (r.part === `${k}단 캐리어` || r.part === `${k}단 유성 핀`));
+        const dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? (k === n ? Math.max(G.OUT_PLATE_MIN, .8 * st.pin.d) : Math.max(RULE.wallMin.double, .8 * st.pin.d)) : Math.max(RULE.wallMin.single, st.pin.d);
+        if (c.wall <= wMin + eps) floors.push(`판 하한 ${(+wMin).toFixed(1)}`);
+        const ds = D.outBearing && D.outBearing.innerShoulderD; if (k === n && near(c.outerD, ds)) floors.push('외경 = 베어링 어깨'); else if (near(c.outerD, c.needleCover)) floors.push('외경 = 니들 덮개');
+        if (c.boss) floors.push('보스 = 베어링 내경 × 폭 · 벽 3'); }
+      else if (/xroller/.test(q.id)) { U = Umax(r => r.part === '출력 베어링'); floors.push('외력 · 링 맞춤 선정'); }
+      else U = Umax(r => r.part && name.indexOf(r.part) >= 0);
+      const reason = U >= 0.85 ? '강도' : floors.length ? '하한' : '여유';
+      out.push({ id: q.id, name, stage: k, mass: +(mass * 1000).toFixed(1), U: +U.toFixed(2), reason, floors });
+    }
+    const m1 = out.filter(p => p.stage === 1).reduce((s, p) => s + p.mass, 0);
+    return { parts: out, total: +(total * 1000).toFixed(1), stage1Share: total > 0 ? m1 / (total * 1000) : NaN, share: { lo: 0.15, hi: 0.25, src: '사용자 경험값 (가정값 · 참고 지표)' } };
+  }
+  const api = { RULE, utilization, byPart, evaluate, balance, search, solve, partReasons };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PGDBalance = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1195,9 +1195,9 @@ const W = {
   },
   scuff() {
     if (!R?.lube) return '';
-    return `<div class="card scroll"><h3>스커핑 · 피크 ${D.req.Tpeak} N·m</h3><table><tr><th>단</th><th>치합</th><th>최대 섬광온도 K</th><th>접촉 온도 θB °C</th><th>스커핑 온도 θS °C</th><th>안전율 SB</th></tr>
-      ${R.lube.peak.map(m => `<tr class="${m.SB < (D.req.SBmin || 1.5) ? 'bad' : ''}"><td>${m.stage}단</td><td>${m.mesh}</td><td>${fmt(m.flash, 1)}</td><td>${fmt(m.thetaB, 1)}</td><td>${fmt(m.thetaS, 0)}</td><td>${Number.isFinite(m.SB) ? fmt(m.SB, 1) : '∞'}</td></tr>`).join('')}</table>
-      <p class="note">벌크 온도 = 운전 온도(5-10 가정). 저속 관절에서는 스커핑보다 λ가 낮은 경계 윤활 마모가 실제 위험입니다.</p></div>`;
+    return `<div class="card scroll"><h3>스커핑 · 피크 ${D.req.Tpeak} N·m</h3><table><tr><th>단</th><th>치합</th><th>최대 섬광온도 K</th><th>접촉 온도 θB °C</th><th>스커핑 온도 θS °C</th><th>섬광 S_B (참고)</th><th>적분 온도 S_Sint (판정)</th></tr>
+      ${R.lube.peak.map(m => `<tr class="${(Number.isFinite(m.SSint) ? m.SSint < (D.req.SSmin || 2.0) : m.SB < (D.req.SBmin || 1.5)) ? 'bad' : ''}"><td>${m.stage}단</td><td>${m.mesh}</td><td>${fmt(m.flash, 1)}</td><td>${fmt(m.thetaB, 1)}</td><td>${fmt(m.thetaS, 0)}</td><td>${Number.isFinite(m.SB) ? fmt(m.SB, 1) : '∞'}</td><td>${Number.isFinite(m.SSint) ? '<b>' + fmt(m.SSint, 2) + '</b>' : '—'}</td></tr>`).join('')}</table>
+      <p class="note">판정 = 적분 온도법 S_Sint ≥ ${D.req.SSmin || 2.0} (ISO/TS 6336-21, Rust 엔진 · KISSsoft ±4 %, 요구값 2.0은 가정값). 섬광 S_B는 원문 미대조 참고값. 벌크 온도 = 운전 온도(5-10 가정). 저속 관절에서는 스커핑보다 λ가 낮은 경계 윤활 마모가 실제 위험입니다.</p></div>`;
   },
   mat() {
     if (!R?.ctx) return '';
@@ -1301,7 +1301,7 @@ const W = {
       ${R.backlash.meshMargins.map(m => `<tr class="${m.min < 0 ? 'bad' : ''}"><td>${m.stage}단 ${m.mesh} · 최소 여유</td><td>${fmt(m.min, 2)} µm · ${m.min < 0 ? '간섭 가능' : '충족'}</td></tr>`).join('')}
       <tr><td>출력축 최대 백래시</td><td>${fmt(R.backlash.range[1], 2)} / 허용 ${fmt(D.req.backlashMax, 2)} arcmin</td></tr>
       ${R.backlash.stages.map(s => `<tr><td>${s.stage}단 기여 (출력축 환산)</td><td>${fmt(s.arcminOut, 2)} arcmin</td></tr>`).join('')}
-      <tr><td>비틀림 강성 (치합 + 핀 + 니들 + 캐리어) <span class="srcchip">근사</span></td><td><b>${fmt(R.stiffness.NmPerArcmin, 2)} N·m/arcmin</b>${R.stiffness.needleMissing ? ' <span class="warn">니들 치수 미상 — 니들 미포함</span>' : ''}</td></tr>
+      <tr><td>비틀림 강성 (치합 + 핀 + 니들 + 캐리어) <span class="srcchip">근사</span><br><small class="warn">링·하우징·출력 베어링·입력축 미포함 — 상용 카탈로그 실측값(전체 조립)보다 크게 나옴(동급 2.6~8배, 점검 중)</small></td><td><b>${fmt(R.stiffness.NmPerArcmin, 2)} N·m/arcmin</b>${R.stiffness.needleMissing ? ' <span class="warn">니들 치수 미상 — 니들 미포함</span>' : ''}</td></tr>
       <tr><td>참고: 니들 제외 (이전 계산)</td><td>${fmt(R.stiffness.NmPerArcminMeshPinCarrier, 2)} N·m/arcmin</td></tr>
       ${R.stiffness.stages.map(s => `<tr><td>${s.stage}단 캐리어 기준 · 치합+핀 / 니들 / 캐리어</td><td>${fmt(s.Kmesh * Math.PI / 10800, 1)} / ${Number.isFinite(s.Knb) ? fmt(s.Knb * Math.PI / 10800, 1) : '—'} / ${Number.isFinite(s.Kcar) ? fmt(s.Kcar * Math.PI / 10800, 1) : '강체'} N·m/′</td></tr>`).join('')}
       <tr><td>토크별 강성 (10 / 25 / 50 / 100 % 정격)</td><td>${(R.stiffness.atLoad || []).map(a => fmt(a.NmPerArcmin, 1)).join(' / ')} N·m/arcmin</td></tr>
@@ -1789,7 +1789,7 @@ function buildIssues() {
     else if (v.k.startsWith('유성 베어링')) { const value = b => v.k.includes('정적') ? b.governing.s0 : b.L10h; const b = R.bearings.reduce((m, x) => value(x) < value(m) ? x : m); id = `needle${b.stage}`; kind = 'bearing'; }
     else if (v.k.startsWith('출력 베어링')) { id = 'xroller'; kind = 'obearing'; }
     else if ((v.id || v.k).startsWith('유성 핀')) { const c = R.carrierPin.reduce((m, x) => x.gov.S < m.gov.S ? x : m); id = c.gov.mode === 'web' ? `carrier${c.stage}` : `pin${c.stage}`; kind = 'carrier'; }
-    else if (v.k.startsWith('스커핑')) { const l = R.lube.peak.reduce((m, x) => x.SB < m.SB ? x : m); id = `sun${l.stage}`; kind = 'lube'; }
+    else if (v.k.startsWith('스커핑')) { const key = R.lube.peak.some(x => Number.isFinite(x.SSint)) ? 'SSint' : 'SB', l = R.lube.peak.reduce((m, x) => x[key] < m[key] ? x : m); id = `sun${l.stage}`; kind = 'lube'; }
     else if (v.k.endsWith('최소 백래시')) { id = 'planet' + parseInt(v.k, 10); kind = 'perf'; }
     else if (v.k.startsWith('효율') || v.k.startsWith('출력 백래시')) { id = 'planet1'; kind = 'perf'; }
     push(id, v, 'bad', kind);
@@ -2575,4 +2575,6 @@ $('#bMore').onclick = e => { e.stopPropagation(); $('#moreMenu').hidden = !$('#m
 document.addEventListener('click', e => { if (!e.target.closest('#moreMenu')) $('#moreMenu').hidden = true; });
 window.PGDApp = { go, state: () => ({ D, R }), view: () => view, rvState: id => rvState(id), sig: id => sigOf(id, ictx()), mapSelect: id => MAPV?.select(id), mapState: () => MAPV?.state(), items: () => procEval().flatMap(g => g.items.map(i => i.id)), groups: () => window.PGDGroups?.ORDER || [], studio: () => ({ id: STUDIO.id, parts: studioParts(), dims: studioDims(STUDIO.id).length, mounted: !!PARTV }), studioPick: id => { STUDIO.id = id; STUDIO.view = null; render(true); } };
 compute(); renderRail(); renderVerdict(); render();
+// 계산 엔진 교체 (2026-12-03): Rust(WebAssembly) 준비되면 다시 계산
+if (window.PGDRS) { PGDRS.install(E); PGDRS.init('vendor/rs/gear_wasm.wasm?v=rs1').then(() => { compute(); renderRail(); renderVerdict(); render(); }).catch(e => console.warn('Rust 엔진 적재 실패 — JS 엔진 사용:', e)); }
 }

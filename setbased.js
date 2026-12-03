@@ -18,11 +18,21 @@
  */
 (function (root) {
   'use strict';
-  const RULE = { v: 'sb-0', bMinAbs: 2.5, bMinPerMod: 5, bMaxPerD1: 1.5, bStep: 0.5, ratioTol: 0.01, over: 0.7, lifeExp: 0.3, housing: 6 };
+  const RULE = { v: 'sb-1', bMinAbs: 3, bMinPerMod: 5, bMaxPerD1: 1.5, bStep: 0.5, ratioTol: 0.01, over: 0.7, lifeExp: 0.3, housing: 6 };
   const fin = Number.isFinite, up = (v, s) => Math.ceil(v / s - 1e-9) * s;
 
   // ---------------------------------------------------------------- STEP A + B : 단별 라이브러리 한 행
   // env = { E, C, PG, V2, BAL, base1 (1단 기본 설계), brg (출력 베어링 아무거나 — 단 라이브러리에선 무게 · 판정에서 제외) }
+  // 핀 지름 미리 맞춤 (예측 정확도용): 굽힘 안전율 S → d · S^(−1/3)을 1 mm 올림, 판 두께도 핀 지지 길이 규칙으로 다시
+  // 기하 하한 (2026-12-03): 핀 ≥ Ø4 · 핀 ≥ 2·Dw · 니들 길이(치폭) ≥ 2·Dw · 출력 캐리어 판 ≥ 3.5
+  function presizePin(env, D, i, out) {
+    const { E, C } = env, st = D.stages[i]; if (!C || !st?.pin) return;
+    try { C.ensure(D); C.applyNeedles(D); const ctx = E.prepare(D); if (ctx.errors?.length) return; const cp = E.carrierPin(ctx, D)[i]; const S = cp?.Sbend; if (!fin(S) || !(S > 0)) return;
+      const dn = Math.max(4, Math.ceil(st.pin.d * Math.pow(1 / S, 1 / 3) - 1e-9));
+      st.pin.d = dn; const N = D.needle?.[i]; if (N) { N.Dw = Math.max(1.5, Math.floor(Math.min(N.Dw, dn / 2, st.b / 2) * 2 + 1e-9) / 2); const g = ctx.stages[i].geo, maxBore = g.parts[1].df - 2 * 1.2 * 2.25 * st.m; while (dn + 2 * N.Dw > maxBore + 1e-9 && N.Dw > 1.5) N.Dw -= 0.5; N.Z = null; N.Lw = null; } if (st.bearing) delete st.bearing.calc;
+      const dbl = st.pin.type !== 'single', plate = dbl ? Math.max(out ? 3.5 : 1.5, .8 * dn) : Math.max(3, dn); st.carrier.width = +(dbl ? st.b + .2 + 2 * plate : plate).toFixed(2); st.pin.wall = null;
+    } catch (e) { }
+  }
   function libRow(env, r) {
     const { E, V2, BAL } = env, d1 = r.m * r.zs / Math.cos((r.beta || 0) * Math.PI / 180);
     const lo = up(Math.max(RULE.bMinAbs, RULE.bMinPerMod * r.m), RULE.bStep), hi = Math.floor(RULE.bMaxPerD1 * d1 / RULE.bStep) * RULE.bStep;
@@ -34,13 +44,14 @@
       const cand = { beta: r.beta, type: 'sep', bearing: env.brg, lim: {}, stages: [{ m: r.m, s: r.zs, p: r.zp, R: r.zr, n: r.n, ratio: r.i, profile: { xs: r.xs, xp: r.xp, xr: r.xr } }] };
       const D = V2.buildDesign(env.base1, { ratio: r.i, OD: 0, H: 0, hollow: 0 }, cand, [b], { grade: 6 }, E);
       // 1단 위치 = 2단 조립에서 만드는 형태 그대로: 편단(한쪽) 지지 핀 · 캐리어 판 10·m · 보스 없음
-      if (natural) { Object.assign(D.stages[0].carrier, { outerD: null, bossD: null, bossT: 0, width: +(10 * r.m).toFixed(3) }); D.stages[0].pin.type = 'single'; }
+      if (natural) { Object.assign(D.stages[0].carrier, { outerD: null, minOuterD: null, bossD: null, bossT: 0, width: null }); D.stages[0].pin.type = 'single'; D.stages[0].pin.wall = null; }
+      presizePin(env, D, 0, !natural);
       const Tref = Math.max(0.05, r.Trated * b / (10 * r.m));
       Object.assign(D.req, { Trated: Tref, Tpeak: 2 * Tref, Temerg: 3 * Tref, ext: { Fr: 0, Fa: 0, M: 0 } });
       let ev; try { ev = BAL.evaluate(D, env); } catch (e) { ev = { ok: false, why: e.message }; }
       if (!ev.ok) { why.add(String(ev.why || '').slice(0, 40)); return null; }
       // 성립(가공 · 조립)만 탈락 사유로 봄 — 강도 · 수명은 한계 토크로 다룸
-      const hard = (ev.R.verdict || []).filter(v => !v.ok && /최소 백래시/.test(v.id)).map(v => v.k); if (hard.length) { hard.forEach(h => why.add(h.slice(0, 40))); return null; }
+      const hard = (ev.R.verdict || []).filter(v => !v.ok && /최소 백래시/.test(v.id)).map(v => v.k).concat(env.C?.geomRuleFails ? env.C.geomRuleFails(D, ev.R.ctx) : []); if (hard.length) { hard.forEach(h => why.add(h.slice(0, 40))); return null; }
       const rows = ev.U.rows.filter(x => x.stage === 1), minT = f => rows.filter(f).reduce((m, x) => Math.min(m, x.Tlim), Infinity);
       const gm = rows.filter(x => x.cls === 'gear').reduce((m, x) => x.Tlim < m.Tlim ? x : m, { Tlim: Infinity });
       // 무게: 기어 · 핀 · 니들 + 캐리어 판(보스 제외)
@@ -231,10 +242,12 @@
       let D; try { D = V2.buildDesign(env.base1, { ratio: r.i, OD: spec.D, H: 150, hollow: null }, cand, [b], { grade: 6 }, E); } catch (e) { return { err: '설계 생성 실패' }; }
       D.stages[0].carrier = D.stages[0].carrier || {}; D.stages[0].carrier.groove = null; D.stages[0].carrier.axialClearance = null;
       Object.assign(D.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, rpm: (env.rpm || 2000) * r.i / spec.i, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } });
+      presizePin(env, D, 0, true);
+      Object.assign(D.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, rpm: (env.rpm || 2000) * r.i / spec.i, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } });
       const ev = BAL.evaluate(D, env); if (!ev.ok) return { err: String(ev.why || '해석 실패').replace(/^1단 /, '') };
       const rows = ev.U.rows.filter(x => x.stage === 1), minT = f => rows.filter(f).reduce((m, x) => Math.min(m, x.Tlim), Infinity);
       const gm = rows.filter(x => x.cls === 'gear').reduce((m, x) => x.Tlim < m.Tlim ? x : m, { Tlim: Infinity });
-      const mount = ev.hard.filter(h => /출력 베어링 장착/.test(h)), geo = (ev.R.verdict || []).filter(v => !v.ok && /최소 백래시/.test(v.id)).map(v => v.k);
+      const mount = ev.hard.filter(h => /출력 베어링 장착/.test(h)), geo = (ev.R.verdict || []).filter(v => !v.ok && /최소 백래시/.test(v.id)).map(v => v.k).concat(env.C?.geomRuleFails ? env.C.geomRuleFails(D, ev.R.ctx) : []);
       return { b, G: minT(x => x.cls === 'gear'), B: minT(x => x.cls === 'bearing' && /유성/.test(x.part)), S: minT(x => x.cls === 'structure'), OB: minT(x => /출력 베어링/.test(x.part)), M: ev.mass * 1000, OD: ev.OD,
         hard: [...mount, ...geo], gearMode: gm.part ? `${gm.part.replace(/^1단 /, '')} ${gm.mode}` : '' };
     };
@@ -248,6 +261,13 @@
     bN = Math.max(lo, up(bN, RULE.bStep));
     if (bN > cap + 1e-9) return { ok: false, why: '기어 용량 부족 (치폭 상한)', b: cap };
     let p = bN === p0.b ? p0 : p1 && bN === p1.b ? p1 : at(bN); if (p.err) return { ok: false, why: p.err };
+    // 치폭 과대 보정 (2026-12-03 진단: 두 점 외삽이 9 mm로 잡고 밸런스가 5 mm로 줄여 2단 무게 과대 예측) — 실제 두 점 할선으로 다시 맞추고 한 칸씩 내려 봄
+    if (p.G > need * 1.03 && p.b > lo + 1e-9) {
+      const q = p !== p0 ? p0 : p1 && !p1.err ? p1 : null; let e = q && q.G > 0 && Math.abs(q.b - p.b) > 1e-9 ? Math.log(p.G / q.G) / Math.log(p.b / q.b) : 1; if (!(e > 0.3 && e < 3)) e = 1;
+      const bS = Math.max(lo, up(p.b * Math.pow(need / p.G, 1 / e), RULE.bStep));
+      if (bS < p.b - 1e-9) { const ps = at(bS); if (!ps.err && ps.G >= need * 0.995) p = ps; }
+      for (let k = 0; k < 3 && p.b - RULE.bStep >= lo - 1e-9; k++) { const pd = at(p.b - RULE.bStep); if (pd.err || pd.G < need * 0.995) break; p = pd; }
+    }
     if (p.G < need * 0.995) { const p2 = at(Math.min(cap, p.b + RULE.bStep)); if (!p2.err && p2.G >= need * 0.995) p = p2; }
     const Ug = T / p.G, Ub = T / p.B, Us = T / p.S, ord = Math.max(Ug * spec.k, RULE.over);
     let why = '';
@@ -281,6 +301,77 @@
     return { best: out[0] && out[0].best, perBearing: out, ms: Date.now() - t0, evals, res: out[0] };
   }
 
-  const api = { RULE, libRow, outputStage, solveBearingFirst, interp, fitStage, rowsOf, solve, sensitivity, grid, explain };
+  // ================================================================ 분기 한정(Branch & Bound) 탐색 — 사용자 지시 2026-12-03
+  // ① 구조 버킷 = [링 분리 / 링 공유] × [출력단 유성 수 3 / 4 / 5]
+  // ② 출력 베어링 = 외력 · 외경 통과 중 (외경, 폭, 무게) 파레토 우세 후보 전부 (내경당 1개 제한 없음)
+  // ③ 베어링 순서 = 물리 하한 질량 M_LB = 베어링 + 최소 중공 보스 + 최소 링(b = max(2.5, 5 m_min)) 오름차순
+  // ④ 링 역생성: 롤러 PCD ≈ 링 PCD (|차| ≤ max((D − d)/4, 3 mm)) · 링 외경 ≤ 베어링 외경인 (모듈, 링 잇수)만 → 그 링의 2단 조합 전부를 실제 베어링으로 계산
+  // ⑤ 1단 조인: 링 분리 = 1단 최경량 표(감속비 구간 · 1단 토크로 캐시), 링 공유 = 같은 링(m · Zr · β · xr) 1단 → 시스템 총질량(1단 + 2단)
+  // ⑥ 가지치기: 다음 베어링의 M_LB > 그 버킷의 현재 최선 총질량이면 그 버킷 종료 — M_LB는 진짜 하한이라 박형 · 대구경 해를 자르지 않음
+  // ⑦ 버킷마다 상위 K개를 전체 해석(핀 · 니들 자동 선정 · 파손 순서)으로 검증 (도구 쪽)
+  const RHO = 7.85e-3, BOSS_WALL_MIN = 3.0, RING_HOUSING_MIN = 3.0, M_MIN = 0.4;   // 사용자 2026-12-03: 보스 · 링 최소 3.0 mm
+  const ringBand = b => Math.max((b.D - b.d) / 4, 3.0);
+  const ringODof = (m, pcd) => pcd + 2.5 * m + 2 * Math.max(1.2 * 2.25 * m, RING_HOUSING_MIN);   // 이뿌리원 + 2 × 림 (engine rim과 같은 식, 전위 0 근사)
+  function paretoBearings(list) {
+    // 같은 내경 안에서만 우열 비교 (내경이 크면 링 · 치폭 이점이 있어 다른 내경끼리는 하한 정렬 · 가지치기가 판단)
+    return list.filter(x => !list.some(y => y !== x && y.b.d === x.b.d && y.b.D <= x.b.D && y.b.B <= x.b.B && (y.b.mass || 9) <= (x.b.mass || 9) && (y.b.D < x.b.D || y.b.B < x.b.B || (y.b.mass || 9) < (x.b.mass || 9))));
+  }
+  function massLB(bE) {
+    const b = bE.b, dp = b.dp || (b.d + b.D) / 2, band = ringBand(b), pcd = Math.max(0, dp - band), w = Math.max(RULE.bMinAbs, RULE.bMinPerMod * M_MIN);
+    const boss = Math.PI / 4 * (b.d ** 2 - Math.max(0, b.d - 2 * BOSS_WALL_MIN) ** 2) * b.B * RHO;
+    const ringIn = pcd - 2 * M_MIN, ringOut = ringODof(M_MIN, pcd), ring = Math.PI / 4 * (ringOut ** 2 - ringIn ** 2) * w * RHO;
+    return (b.mass || 0) * 1000 + boss + ring;
+  }
+  function solveBB(env, rows, spec, opt = {}) {
+    const t0 = Date.now(), T = spec.T, iT = spec.i, tol = RULE.ratioTol, cache2 = opt.cache2 || new Map(), cache1 = new Map();
+    const pool = paretoBearings(opt.bearings || []).map(bE => ({ bE, LB: massLB(bE) })).sort((p, q) => p.LB - q.LB);
+    const bucketKey = (type, n) => `${type}|${n >= 5 ? 5 : n}`, best = new Map(), closed = new Set(), out = [];
+    const BUCKETS = ['sep|3', 'sep|4', 'sep|5', 'shared|3', 'shared|4', 'shared|5'];
+    const lib1 = rows.filter(r => r.OD + RULE.housing <= spec.D + 1e-9).sort((a, b) => a.i - b.i);
+    const best1 = (lo, hi, Ts1, filt) => {   // 1단 최경량 (라이브러리 · 편단 지지 위치)
+      const key = filt ? null : `${lo.toFixed(4)}|${hi.toFixed(4)}|${Ts1.toFixed(3)}`; if (key && cache1.has(key)) return cache1.get(key);
+      let bestF = null; for (const r of lib1) { if (r.i < lo) continue; if (r.i > hi) break; if (filt && !filt(r)) continue;
+        const f = fitStage(r.L, Ts1, 1, spec, 1); if (f.ok && (!bestF || f.M < bestF.f.M)) bestF = { r, f }; }
+      if (key) cache1.set(key, bestF); return bestF; };
+    let evals2 = 0, tested = 0, ok2 = 0, bearingsSeen = 0;
+    for (const { bE, LB } of pool) {
+      const open = BUCKETS.filter(k => !closed.has(k));
+      for (const k of open) if (best.has(k) && LB > best.get(k).total) closed.add(k);
+      if (BUCKETS.every(k => closed.has(k))) break;
+      bearingsSeen++;
+      const b = bE.b, dp = b.dp || (b.d + b.D) / 2, band = ringBand(b);
+      // ④ 링 역생성 + 그 링의 2단 조합 (1단 감속비가 3~10에 들어오는 것)
+      const ringRows = rows.filter(r => { const pcd = r.m * r.zr / Math.cos((r.beta || 0) * Math.PI / 180);
+        if (Math.abs(pcd - dp) > band + 1e-9 || ringODof(r.m, pcd) > b.D + 1e-9) return false;
+        if (b.d + 1.2 > r.m * r.zr - 0.6) return false;                                   // 보스가 링 이끝 안쪽으로
+        // 니들 궤도 덮개(2 × 궤도 + 유성 구멍) > 어깨 상한 ds 이면 장착 판정에서 반드시 탈락 → 미리 제외 (유성 구멍 ≥ 핀 2 + 니들 2 × 2 = 6 mm 하한)
+        if (Number.isFinite(b.innerShoulderD)) { const mt = r.m / Math.cos((r.beta || 0) * Math.PI / 180), cover = mt * (r.zs + r.zp) + 6; if (cover > b.innerShoulderD + 1e-9) return false; }
+        const i1 = iT / r.i; return i1 >= 3 - 1e-9 && i1 <= 10 + 1e-9; });
+      // 후보 하한: 베어링 + 최소 보스 + 2단 기어 세트(라이브러리 질량) + 1단 최경량 → 정렬 후, 두 버킷 최선을 넘으면 계산 생략
+      const bossMin = Math.PI / 4 * (b.d ** 2 - Math.max(0, b.d - 2 * BOSS_WALL_MIN) ** 2) * b.B * RHO, bm = (b.mass || 0) * 1000;
+      const cands = ringRows.map(r => { const f0 = fitStage(r.L, T, Math.pow(iT / r.i, RULE.lifeExp), spec, 2), lo = iT * (1 - tol) / r.i, hi = iT * (1 + tol) / r.i, s1 = best1(lo, hi, T / r.i);
+        return { r, f0, s1, rowLB: bm + bossMin + (fin(f0.M) ? f0.M : 0) + (s1 ? s1.f.M : 0) }; }).filter(c => fin(c.f0.M)).sort((p, q) => p.rowLB - q.rowLB);
+      for (const { r, f0: f0r, rowLB } of cands) {
+        const bk2 = bucketKey('sep', r.n), bks = bucketKey('shared', r.n), lim = k => best.has(k) ? best.get(k).total : Infinity;
+        if ((closed.has(bk2) || rowLB > lim(bk2)) && (closed.has(bks) || rowLB > lim(bks))) continue;
+        const ck = opt.cacheBySpeed ? `${b.model || b.name}|${r.idx}|${(iT / r.i).toFixed(2)}` : `${b.model || b.name}|${r.idx}`;   // 기본: 감속비가 달라도 같은 (베어링, 2단) 결과 재사용 (2단 입력 회전수 차이는 니들 수명에만 영향 — 검증 단계에서 실제값 확인)
+        let fb = cache2.get(ck);
+        if (!fb) { fb = outputStage(env, r, spec, bE, fin(f0r.b) ? f0r.b : RULE.bMinPerMod * r.m); cache2.set(ck, fb); evals2 += 3; }
+        tested++; if (!fb.ok) continue; ok2++;
+        const lo = iT * (1 - tol) / r.i, hi = iT * (1 + tol) / r.i, Ts1 = T * (iT / r.i) / iT * (1);   // 1단 출력 토크 = T / i2
+        const T1 = T / r.i;
+        // 링 분리
+        { const k = bucketKey('sep', r.n); if (!closed.has(k)) { const s1 = best1(lo, hi, T1); if (s1) { const x = mk('sep', false, s1.r, r, s1.f, fb, spec); x.total = x.mass; x.bucket = k; x.brg = b.model || b.name; out.push(x); if (!best.has(k) || x.total < best.get(k).total) best.set(k, x); } } }
+        // 링 공유: 같은 링 (m · Zr · β · xr)
+        { const k = bucketKey('shared', r.n); if (!closed.has(k)) { const s1 = best1(lo, hi, T1, q => q.m === r.m && q.zr === r.zr && q.beta === r.beta && Math.abs(q.xr - r.xr) < 1e-6);
+          if (s1) { const x = mk('shared', false, s1.r, r, s1.f, fb, spec); x.total = x.mass; x.bucket = k; x.brg = b.model || b.name; out.push(x); if (!best.has(k) || x.total < best.get(k).total) best.set(k, x); } } }
+      }
+    }
+    out.sort((p, q) => p.total - q.total);
+    const byBucket = {}; for (const x of out) (byBucket[x.bucket] = byBucket[x.bucket] || []).push(x);
+    return { best: out[0] || null, list: out, byBucket, bucketBest: Object.fromEntries(best), pool: pool.map(p => ({ model: p.bE.b.model || p.bE.b.name, LB: +p.LB.toFixed(1) })), bearingsSeen, closed: [...closed], evals2, tested, ok2, ms: Date.now() - t0, spec };
+  }
+
+  const api = { RULE, libRow, outputStage, solveBearingFirst, interp, fitStage, rowsOf, solve, sensitivity, grid, explain, solveBB, paretoBearings, massLB };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PGDSetBased = api;
 })(typeof self !== 'undefined' ? self : this);

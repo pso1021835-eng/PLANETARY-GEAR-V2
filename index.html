@@ -180,12 +180,13 @@ footer b{color:var(--text)}
 <footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
 <script src="vendor/three/three.min.js"></script>
 <script>/* 계산·형상 스크립트는 항상 최신본으로 (브라우저에 남은 옛 파일과 섞이면 형상이 어긋남) */
-['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
+['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js', 'rs-engine.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
 <script>
 (() => {
   const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
   const fill = (dst, src) => { for (const k in src) { if (dst[k] === undefined || dst[k] === null && src[k] !== null && typeof src[k] === 'object') dst[k] = JSON.parse(JSON.stringify(src[k])); else if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') fill(dst[k], src[k]); } return dst; };
-  const load0 = d => { d = JSON.parse(JSON.stringify(d)); d.schema = 'pgd/1'; d.config.floatingSun = false; d = fill(E.migrateDuty(d), E.defaultDesign()); E.syncSharedRing(d); C.migrateNeedles && C.migrateNeedles(d); (d.stages || []).forEach((s, i) => { if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto'; if (s.carrier) { s.carrier.groove = null; s.carrier.axialClearance = null; } if (s.pin) { s.pin.holeMode = 'through'; s.pin.depth = null; } }); return d; };
+  const load0 = d => { d = JSON.parse(JSON.stringify(d)); d.schema = 'pgd/1'; d.config.floatingSun = false; d = fill(E.migrateDuty(d), E.defaultDesign()); E.syncSharedRing(d); C.migrateNeedles && C.migrateNeedles(d); const fresh = d.rules3d !== 'v1';   // 처음 한 번만 현행 기본 규칙(홈 = 치폭 + 0.2, 편단 간격 0.2, 관통 핀 홀)으로 맞춤 — 이후 부품 편집에서 바꾼 값은 유지 (사용자 2026-12-03)
+    (d.stages || []).forEach((s, i) => { if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto'; if (fresh) { if (s.carrier) { s.carrier.groove = null; s.carrier.axialClearance = null; } if (s.pin) { s.pin.holeMode = 'through'; s.pin.depth = null; } } }); d.rules3d = 'v1'; return d; };
   let spinOn = true;
   let D = window.__DESIGN ? load0(window.__DESIGN) : E.defaultDesign(), R, V, sel = null, edges = false, hidden = new Set(), ghost = new Set();
   const GH = '<svg viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" opacity=".55"/></svg>';
@@ -305,6 +306,13 @@ footer b{color:var(--text)}
     const cap = Number.isFinite(R.reducerCap) ? R.reducerCap : R.capacityLife;
     const st = [failed.length && failed.length + '개 미달', na.length && na.length + '개 계산 불가'].filter(Boolean).join(' · ') || '계산 항목 충족';
     $('#vchip').innerHTML = `<span><span class="k">감속비</span> <b>${R.ratio.toFixed(2)} : 1</b></span><span class="sep"></span><span><span class="k">허용</span> <b style="color:${cap >= D.req.Trated ? 'var(--text)' : 'var(--bad)'}">${f1(cap)}</b> <span class="k">/ 요구</span> <b>${f1(D.req.Trated)} N·m</b> <span class="k">· 피크</span> ${f1(D.req.Tpeak)} <span class="k">· 비상</span> ${f1(D.req.Temerg)} <span class="k">· 정격 fs</span> ${ft(fs)} <span class="k">· 비상 fs</span> ${ft(fsE)}</span><span class="vb ${ok ? 'ok' : 'bad'}">${st}</span><span class="k">▾</span>`;
+    { const en = R.engine || { name: 'js' }, rs = en.name === 'rust' && en.ok, b = document.createElement('span'), NL = '\n', can = !!(window.PGDRS && PGDRS.ready());
+      b.className = 'engb'; b.title = rs ? ['Rust 계산: ' + en.cover.rust.join(' · '), 'JS 계산(아직 Rust 없음): ' + en.cover.js.join(' · '), '기존 엔진과 다른 값 ' + en.diffs.length + '개 · ' + en.ms.toFixed(0) + ' ms', '누르면 기존 JS 엔진으로 전환'].join(NL)
+        : '기존 JS 엔진' + (en.reason || en.err ? ' (' + (en.reason || en.err) + ')' : '') + (can ? NL + '누르면 Rust 엔진으로 전환' : '');
+      b.innerHTML = '<span class="sep"></span><span class="k">엔진</span> <b style="color:' + (rs ? 'var(--ok)' : 'var(--mute)') + '">' + (rs ? 'Rust' : 'JS') + '</b>';
+      b.style.cursor = can ? 'pointer' : 'default';
+      b.onclick = ev => { ev.stopPropagation(); if (!can) return; PGDRS.setMode(rs ? 'js' : 'rs'); calc(); mount(); };
+      $('#vchip').appendChild(b); }
     $('#vlist').innerHTML = [...failed, ...na, ...list.filter(x => !miss(x) && x.ok)].map(x => `<div class="vr ${miss(x) ? '' : x.ok ? 'ok' : 'bad'}"><span>${x.k}</span><b>${fv(x.value)}${x.target != null ? ' <span style="color:var(--mute);font-weight:400">/ ' + fv(x.target) + '</span>' : ''} <span style="color:var(--mute);font-weight:400">${x.unit || ''}</span></b></div>`).join('') || '<div class="vr">판정 항목 없음</div>';
     $('#foot').innerHTML = `<span class="sp" style="flex:1"></span><span>드래그 회전 · 휠 확대 · 부품 클릭 = 선택</span>`;
   }
@@ -405,6 +413,8 @@ footer b{color:var(--text)}
   setInterval(() => { if (P('setP').style.display === 'block') P('pFps').textContent = (window.__fps || '—') + ' FPS'; }, 500);
 
   calc(); mount();
+  // 계산 엔진 교체 (2026-12-03): Rust(WebAssembly) 엔진 준비되면 다시 계산 — 실패하면 기존 JS 엔진 그대로
+  if (window.PGDRS) { PGDRS.install(E); PGDRS.init('vendor/rs/gear_wasm.wasm?v=' + Date.now()).then(() => { try { calc(); mount(); } catch (e) { console.error(e); } }).catch(e => { console.warn('Rust 엔진 적재 실패 — JS 엔진 사용:', e); }); }
   setTimeout(() => { const st = V?.state; if (st && st.playing) { const b = [...document.querySelectorAll('#vp button')].find(x => /회전 정지/.test(x.innerText)); b?.click(); } }, 800);
   // ── 추천 제원 (사이트 간이 모드 화면 구성): 버튼 → 모델을 가운데 두고 좌측 요구 조건·추천 후보 / 우측 후보 설명
   const RS = { in: { T: 20, i: 16, OD: 90, H: 55, hol: '', brg: '', helix: 'any', shift: 'any', ring: 'any', relax: 'relax', np: 'any' }, busy: false, answer: null, prog: '', recs: [], extras: [], pick: -1, msg: '', w: null, ran: null };
@@ -643,16 +653,8 @@ footer b{color:var(--text)}
   }
   function sbLoad() {
     let L; try { L = JSON.parse(localStorage.getItem('pgd-sb-load-v1') || 'null'); } catch (_) { L = null; } if (!L || !window.PGDRecommendV2) return;
-    const V2 = window.PGDRecommendV2, T = +L.T, I = +L.target, OD = +L.D, base = E.defaultDesign();
-    base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
-    base.materials = [...base.materials.slice(0, 3), ...base.materials.slice(0, 3)];
-    Object.assign(base.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, s0: 1, ratio: I, Dmax: OD, Lmax: 150, lifeH: 20000, rpm: 2000, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } }); base.loads.kgMode = 'agma'; base.loads.KA = 1.25;
-    const brg = (window.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === L.brg); if (!brg) { alert('출력 베어링 ' + L.brg + '을(를) 찾을 수 없습니다.'); return; }
-    const lim = V2.evaluateBearingLimits(brg, Object.assign(JSON.parse(JSON.stringify(base.req)), { Dmax: 120, Lmax: 150 }));
-    const c2 = { beta: L.st[0][5], type: L.type, bearing: brg, lim, stages: L.st.map(a => ({ m: a[0], s: a[1], p: a[2], R: a[3], n: a[4], beta: a[5], ratio: a[9], profile: { xs: a[6], xp: a[7], xr: a[8] } })) };
-    let N; try { N = V2.buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E); } catch (e) { alert('설계를 만들 수 없습니다: ' + e.message); return; }
-    N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
-      if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin && s.pin.d !== L.v.pin[i]) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    const V2 = window.PGDRecommendV2;
+    let N; try { N = V2.designFromSb(L, E); } catch (e) { alert('설계를 만들 수 없습니다: ' + e.message); return; }
     N.name = `교차범위 탐색 · ${L.label || ''} (i=${(+L.ratio).toFixed(2)})`;
     const M = load0(N), good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, M); calc();
     if (R.errors && R.errors.length) { const m = R.errors[0]; Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; alert('이 조합은 3D로 만들 수 없습니다: ' + m); return; }

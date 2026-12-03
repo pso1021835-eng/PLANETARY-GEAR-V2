@@ -27,5 +27,7 @@ jobs:
         run: node balance_test.js
       - name: 교차범위 미리 계산 재입력 · 재판정
         run: node setbased_test.js
+      - name: Rust 엔진 연결 (WebAssembly) — 정격 강도 JS 일치 · 의도 차이만
+        run: node rs_engine_test.js
       - name: 스크립트 문법
-        run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js balance-engine.js setbased.js app.js; do node --check "$f"; done
+        run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js balance-engine.js setbased.js app.js rs-engine.js items.js process.js; do node --check "$f"; done

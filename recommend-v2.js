@@ -781,6 +781,7 @@
       d: b.d, D: b.D, B: b.B, dp: rg.dp, dpEst: b.dp == null,
       C: b.C, C0: b.C0, mass: b.mass, r: b.r, rIn: b.rIn ?? b.r, rOut: b.rOut ?? b.r, rSrc: b.rSrc,
       status: b.status, source: b.source, holes: !!b.holes,
+      innerShoulderD: b.innerShoulderD ?? null, outerShoulderD: b.outerShoulderD ?? null, mountH: b.mountH ?? null, shoulderSrc: b.shoulderSrc ?? null,   // 카탈로그 장착 어깨 (2026-12-03)
       Dw: rg.Dw, Lw: rg.Lw, DwEst: true, Z: 0,
       auto: '추천 v2: 베어링 기준 선정',
     };
@@ -865,33 +866,43 @@
       else if (hState === 'solid') sunBore = 0;
       else sunBore = Math.max(0, Math.floor((dfS - 2 * RULE.sunRimFactor * 2.25 * m) * 2) / 2);
 
-      const boreP = Math.max(3, f05(0.55 * dfP));
-      const nDw = Math.max(1, r05(0.21 * boreP));
-      const pin = Math.max(2, boreP - 2 * nDw);
+      // 사용자 규칙 2026-12-03: 유성핀 1 mm 단위(굽힘 강도로 선정 → checks.sizePinNeedle), 니들 Dw 0.5 mm 단위 2~4 자동,
+      // 유성 구멍 = 핀 + 2·Dw, 림 두께 안전(≥ 1.2 × 2.25 m) 우선. 여기서는 형상 초기값만 (강도 · 수명 맞춤은 sizePinNeedle)
+      const rimMin = 1.2 * 2.25 * m, maxBore = dfP - 2 * rimMin, bore0 = f05(0.55 * dfP);
+      // 기하 하한 (2026-12-03): 핀 ≥ Ø4, 핀 ≥ 2·Dw, 니들 길이(치폭) ≥ 2·Dw, Dw 1.5~4
+      let nDw = Math.min(4, b / 2, Math.max(1.5, r05(0.21 * bore0))), pin = Math.max(4, Math.floor(bore0 - 2 * nDw + 1e-9));
+      nDw = Math.max(1.5, Math.floor(Math.min(nDw, pin / 2) * 2 + 1e-9) / 2);
+      while (pin + 2 * nDw > maxBore + 1e-9 && nDw > 1.5) nDw -= 0.5;
+      while (pin + 2 * nDw > maxBore + 1e-9 && pin > 4) pin -= 1;
+      const boreP = +(pin + 2 * nDw).toFixed(2);
       const Z = Math.max(6, Math.floor(PI * (pin + nDw) / (nDw * 1.05)));
       D.needle.push({ use: true, apply: true, Dw: nDw, Lw: null, Z, HRCpin: 60, HRCbore: 58 });
       const bscale = (Z * nDw * b) / (11 * 1.5 * tpl.b);
       // T29 사용자 규칙: 캐리어 축방향 두께 = 양단지지 b + 10·m, 편단지지 10·m
-      const carrierW = +(out ? (b + 10 * m) : (10 * m)).toFixed(2);
-      const plate = +(out ? Math.max(1.0, (10 * m - 0.6) / 2) : carrierW).toFixed(2);
+      // 캐리어 판 두께 (2026-12-03 사용자 지시): 10m → 핀 지지 길이 기준 — 양단 판 각 0.8 × 핀 지름, 편단 판 1.0 × 핀 지름 (최소 1.5 / 3 mm).
+      // 기둥 전단 · 굽힘 · 핀 구멍 면압은 밸런스 엔진이 강도로 키움
+      const plate = +(out ? Math.max(3.5, 0.8 * pin) : Math.max(3, 1.0 * pin)).toFixed(2);   // 출력 캐리어 판 ≥ 3.5 (2026-12-03)
+      const carrierW = +(out ? (b + 0.2 + 2 * plate) : plate).toFixed(2);
 
       // 출력 캐리어 보스: carrier-geometry.js 핀홀 간섭 규칙(rb ≥ orbit+pinR 또는 rb ≤ orbit-pinR) 및 checks.js 2-8 어깨(≥0.5mm) 동시 충족 시 자동 안착
       const orbit = mt * (c.s + c.p) / 2;
       const pinR = pin / 2;
       const sunDa = mt * c.s + (2 + 2 * prof.xs) * m;
       const ringDa = mt * c.R + (2 * prof.xr - 2) * m;
-      let bossD = null, bossT = Math.max(2, r05(9.6 * kScale)), outerD = null;
+      let bossD = null, bossT = Math.max(2, r05(9.6 * kScale)), outerD = null, minOuterD = null;
       if (out && opts.autoSeat !== false) {
         const bD = +cand.bearing.d.toFixed(2);
         const rb = bD / 2;
-        const bT = +(cand.bearing.B + 0.5).toFixed(1);
+        const bT = +cand.bearing.B.toFixed(2);   // 사용자 2026-12-03: 출력 보스 = 베어링 내경 × 베어링 폭만큼 돌출
         const coversPin = rb >= orbit + pinR + 0.05;
         const avoidsPin = rb <= orbit - pinR - 0.05;
         const clearsSun = bD > sunDa + 1.4;
         if (clearsSun && (coversPin || avoidsPin)) {
           bossD = bD;
           bossT = bT;
-          outerD = +(Math.max(bD + 1.2, 2 * (orbit + pinR) + 1.0, Math.min(ringDa - 1.0, bD + 2.0))).toFixed(2);
+          // 사용자 2026-12-03: 출력 캐리어 외경 = max(유성 구멍(니들 궤도) 덮개, 출력 베어링 카탈로그 어깨 치수). 어깨 치수 없으면 내경 + 2 (가정값)
+          // 판 외경 = 어깨 치수 ds(카탈로그, 없으면 내경 + 2 가정). 니들 궤도 덮개는 carrier-geometry가 최종 유성 구멍으로 보장 → 덮개 > ds 이면 장착 판정(어깨 상한)에서 탈락
+          minOuterD = +(Number.isFinite(cand.bearing.innerShoulderD) ? cand.bearing.innerShoulderD : bD + 2.0).toFixed(2);
         }
       }
 
@@ -909,7 +920,7 @@
           ? { d: pin, type: 'double', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null }
           : { d: pin, type: 'single', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null },
         carrier: out
-          ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, innerD: null, bossD, bossT, material: 'S45C' }
+          ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, minOuterD, innerD: null, bossD, bossT, material: 'S45C' }
           : { width: carrierW, outerD: null, innerD: null, bossT: 0, bossD: null, axialClearance: 0.2, material: 'S45C' },
       });
     });
@@ -1176,9 +1187,14 @@
     if (CK['2-6'] && CK['2-6'].ok === false) {
       addFail('joint:2-6', '1단 썬–모터축 결합 미달', 'pass', 'fail', '', 'status', 'checks.js 2-6');
     }
-    for (const cp of R.carrierPin || []) {
-      if (Number.isFinite(cp.Sshear) && cp.Sshear < 1 - 1e-9) {
-        addFail(`pin:shear-${cp.stage}`, `${cp.stage}단 유성 핀 전단 안전율`, 1, cp.Sshear, '', 'min', '핀 전단 강도(PG-IMP-1)');
+    const hasPinVerdictFail = (R.verdict || []).some(v =>
+      isMandatoryVerdict(v) && !v.ok && (v.id === '유성 핀·캐리어 정적 (듀티 전체)' || v.k === '유성 핀·캐리어 정적 (듀티 전체)')
+    );
+    if (!hasPinVerdictFail) {
+      for (const cp of R.carrierPin || []) {
+        if (Number.isFinite(cp.Sshear) && cp.Sshear < 1 - 1e-9) {
+          addFail(`pin:shear-${cp.stage}`, `${cp.stage}단 유성 핀 전단 안전율`, 1, cp.Sshear, '', 'min', '핀 전단 강도(PG-IMP-1)');
+        }
       }
     }
 
@@ -1457,7 +1473,8 @@
     const Treq = r.D.req.Trated > 0 ? r.D.req.Trated : (baseReq?.Trated || 0);
     const capStatus = r.cap < Treq ? 'under' : (Treq > 0 && r.cap > Treq * RULE.overRatio ? 'over' : 'ok');
     push('cap_request', '감속기 허용 정격 vs 요구 정격', 'min', Treq, r.cap, 'N·m', capStatus, '토크 기준 B (정격=의뢰)');
-    push('root_at_emerg', `비상 토크(${r.D.req.Temerg} N·m) 치근 정적 굽힘 SF`, 'min', 1, r.rootAtLimit.SF, '',
+    const rootEmergReq = Number.isFinite(r.rootAtLimit?.target) ? r.rootAtLimit.target : (r.D.req.SFstat ?? 1.2);
+    push('root_at_emerg', `비상 토크(${r.D.req.Temerg} N·m) 치근 정적 굽힘 SF`, 'min', rootEmergReq, r.rootAtLimit.SF, '',
       r.rootAtLimit.ok ? 'ok' : 'under', 'ISO 6336-3 정적 YNT · 토크 기준 B');
     push('brg_M0_check', '출력 베어링 M0 (참고·점검)', 'min', 0, r.bearingLimits.M0, 'N·m', 'ok', 'M0 = C0·dp/2000 (점검 표시)');
 
@@ -2192,6 +2209,23 @@
     };
   }
 
+  // 교차범위 탐색 저장 조합 → 설계 (사이트 3D 불러오기 · 탐색 화면 부품 표가 같은 함수 사용)
+  // L = { T, target, D, type, st, b, brg, v: { b, pin, cw } }. 니들 지름은 저장하지 않으므로 같은 규칙(핀 ≥ 2Dw · 길이 ≥ 2Dw · 림 · 수명)으로 다시 고름
+  function designFromSb(L, E) {
+    const T = +L.T, I = +L.target, base = E.defaultDesign();
+    base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
+    base.materials = [...base.materials.slice(0, 3), ...base.materials.slice(0, 3)];
+    Object.assign(base.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, s0: 1, ratio: I, Dmax: +L.D, Lmax: 150, lifeH: 20000, rpm: 2000, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } }); base.loads.kgMode = 'agma'; base.loads.KA = 1.25;
+    const brg = (root.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === L.brg); if (!brg) throw new Error('출력 베어링 ' + L.brg + '을(를) 찾을 수 없습니다');
+    const lim = evaluateBearingLimits(brg, Object.assign(JSON.parse(JSON.stringify(base.req)), { Dmax: 120, Lmax: 150 }));
+    const c2 = { beta: L.st[0][5], type: L.type, bearing: brg, lim, stages: L.st.map(a => ({ m: a[0], s: a[1], p: a[2], R: a[3], n: a[4], beta: a[5], ratio: a[9], profile: { xs: a[6], xp: a[7], xr: a[8] } })) };
+    const N = buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E);
+    N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
+      if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    const C = root.PGDChecks; if (C && C.sizePinNeedle && L.v && L.v.pin) { try { C.sizePinNeedle(N, { keepPin: true }); } catch (e) { } }
+    return N;
+  }
+
   const api = {
     RULE,
     moduleTier,
@@ -2209,6 +2243,7 @@
     selectBearingCandidates,
     stageOptionsV2,
     buildDesign,
+    designFromSb,
     computeStage1Dynamics,
     evaluateDesign,
     gearRootAtLimit,

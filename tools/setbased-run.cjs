@@ -26,6 +26,15 @@ const show = x => `${x.mass.toFixed(0)} g · ${x.density.toFixed(1)} N·m/kg · 
 console.log('스펙', JSON.stringify(spec), '· 출력 베어링 후보(가벼운 순):', brgAll.slice(0, 4).map(x => `${x.b.model} d${x.b.d}/D${x.b.D} ${Math.round((x.b.mass || 0) * 1000)} g`).join(', '));
 let res;
 if (args.includes('--lib-only')) { res = SB.solve(rows, spec); console.log('라이브러리만 (출력단 근사):'); }
+else if (args.includes('--bb')) {
+  const bb = SB.solveBB(env, rows, spec, { bearings: brgAll });
+  console.log(`분기 한정 탐색 ${(bb.ms / 1000).toFixed(1)} s · 파레토 베어링 ${bb.pool.length}종 중 ${bb.bearingsSeen}종 탐색 · 2단 시험 ${bb.tested} 성립 ${bb.ok2} · 닫힌 버킷 ${bb.closed.join(', ') || '없음'}`);
+  console.log('  베어링 하한 순서:', bb.pool.slice(0, 10).map(p => `${p.model} ${p.LB} g`).join(' · '));
+  for (const [k, x] of Object.entries(bb.bucketBest)) console.log(`  버킷 ${k}: ${x.total.toFixed(0)} g · ${x.brg} · 1단 m${x.a.m} ${x.a.zs}/${x.a.zp}/${x.a.zr}×${x.a.n} b${x.b1} · 2단 m${x.b.m} ${x.b.zs}/${x.b.zp}/${x.b.zr}×${x.b.n} b${x.b2}`);
+  res = { ...bb, byClass: {}, count: bb.list.length };
+  // 버킷마다 상위 K개 검증 대상으로
+  const K = flagV('--k') || 5, pick = []; for (const arr of Object.values(bb.byBucket)) pick.push(...arr.slice(0, K)); res.list = pick.sort((p, q) => p.total - q.total); res.bearing = null;
+}
 else {
   // 출력 베어링: 내경마다 가장 가벼운 것 하나씩 (베어링 자체 무게만 보면 큰 내경 · 큰 링으로 끌려감 — 기존 엔진 비교에서 확인)
   const perBore = []; for (const x of brgAll) if (!perBore.some(y => y.b.d === x.b.d)) perBore.push(x);
@@ -45,7 +54,7 @@ if (NV > 0) {
   console.log(`검증 (기존 엔진 2단 전체 해석 → 기존 밸런스 재조정, 상위 ${NV}개):`);
   const verified = []; let n = 0;
   for (const x of res.list) { if (n >= NV) break; n++;
-    const bE = (res.bearing && brgAll.find(o => o.b === res.bearing)) || brgAll.find(o => o.b.d + 1.2 <= x.b.m * x.b.zr - 0.6); if (!bE) { console.log(`  ${n}. 출력 베어링 맞춤 없음`); continue; }
+    const bE = (x.brg && brgAll.find(o => (o.b.model || o.b.name) === x.brg)) || (res.bearing && brgAll.find(o => o.b === res.bearing)) || brgAll.find(o => o.b.d + 1.2 <= x.b.m * x.b.zr - 0.6); if (!bE) { console.log(`  ${n}. 출력 베어링 맞춤 없음`); continue; }
     const c2 = { beta: x.a.beta, type: x.type, bearing: bE.b, lim: bE.lim, stages: [x.a, x.b].map(r => ({ m: r.m, s: r.zs, p: r.zp, R: r.zr, n: r.n, beta: r.beta, ratio: r.i, profile: { xs: r.xs, xp: r.xp, xr: r.xr } })) };
     let D; try { D = V2.buildDesign(base2, { ratio: I, OD, H: 150, hollow: null }, c2, [x.b1, x.b2], { grade: V2.RULE.grade }, E); } catch (e) { console.log(`  ${n}. 설계 생성 실패 ${e.message}`); continue; }
     D.stages.forEach((st, i) => { st.carrier = st.carrier || {}; st.carrier.groove = null; st.carrier.axialClearance = null; if (i > 0 && st.sunBearing == null) st.sunBearing = 'auto'; });

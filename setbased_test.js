@@ -10,15 +10,9 @@ const env = { E, C: globalThis.PGDChecks, PG: globalThis.PGD3D };
 const dir = path.join(root, 'data', 'sb');
 if (!fs.existsSync(path.join(dir, 'index.json'))) { console.log('setbased_test: data/sb 없음 — 건너뜀'); process.exit(0); }
 // sbLoad(index.html)와 같은 재구성
-function rebuild(T, I, e) {
-  const base = E.defaultDesign(); base.config.stages = 2; base.config.sharedRing = false; base.stages = [structuredClone(base.stages[0]), structuredClone(base.stages[0])]; base.stages.forEach(s => { s.grade = 6; });
-  base.materials = [...base.materials.slice(0, 3), ...base.materials.slice(0, 3)];
-  Object.assign(base.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, s0: 1, ratio: I, Dmax: 120, Lmax: 150, lifeH: 20000, rpm: 2000, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T }, duty: [{ torque: 100, time: 100, rpm: 0, mode: 'rated' }] }); base.loads.kgMode = 'agma'; base.loads.KA = 1.25;
-  const brg = globalThis.PGDBearings.crossRoller.find(b => (b.model || b.name) === e.brg), lim = V2.evaluateBearingLimits(brg, Object.assign(structuredClone(base.req), { Dmax: 120, Lmax: 150 }));
-  const c2 = { beta: e.st[0][5], type: e.t, bearing: brg, lim, stages: e.st.map(a => ({ m: a[0], s: a[1], p: a[2], R: a[3], n: a[4], beta: a[5], ratio: a[9], profile: { xs: a[6], xp: a[7], xr: a[8] } })) };
-  const N = V2.buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, e.b, { grade: 6 }, E);
-  N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
-    s.b = e.v.b[i]; if (e.v.pin[i] && s.pin.d !== e.v.pin[i]) { s.pin.d = e.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (e.v.cw[i]) s.carrier.width = e.v.cw[i]; });
+function rebuild(T, I, e) {   // 사이트(index.html sbLoad · setbased.html)와 같은 공용 함수 — 니들 지름은 저장하지 않으므로 같은 규칙으로 다시 고름
+  const N = V2.designFromSb({ T, target: I, D: 120, type: e.t, st: e.st, b: e.b, brg: e.brg, v: e.v }, E);
+  Object.assign(N.req, { duty: [{ torque: 100, time: 100, rpm: 0, mode: 'rated' }] });
   return N;
 }
 const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
