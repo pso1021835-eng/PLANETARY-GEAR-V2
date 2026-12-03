@@ -373,7 +373,13 @@
     L.S.forEach((x, i) => {
       const g = x.g, n = x.st.n, st = i + 1, mi = i * 3;
       const gm = (p, bore, w) => annulusMass((bore || 0) / 2, (p.da + p.df) / 4, w, STEEL);
-      out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width), step: 's3', verdict: gearVerdict(st, 0) });
+      // 썬 = 이 + (2단 이후) 앞 단 캐리어 결합 구간(스플라인 연장 또는 스피곳) + 지지 베어링 저널 — 한 부품으로 깎는 축
+      let sunShaft = 0;
+      if (i > 0) { const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = (x.sunBore || 0) / 2, rj = prev.carrier.joint?.fitD > 0 ? prev.carrier.joint.fitD / 2 : 0;
+        const lj = Math.max(0, x.z0 - (prev.z0 + pPlate[0])), seat = x.carrier.sunSeat;
+        if (rj > rb2) sunShaft += Math.PI * (rj * rj - rb2 * rb2) * lj * STEEL;
+        if (seat && seat.d / 2 > rb2) sunShaft += Math.PI * ((seat.d / 2) ** 2 - rb2 * rb2) * Math.max(0, seat.z[1] - x.b) * STEEL; }
+      out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width) + sunShaft, step: 's3', verdict: gearVerdict(st, 0) });
       out.push({ id: `planet${st}`, name: compName(R, D, `planet${st}`), qty: n, ...fam(mi + 1), mass: gm(g.parts[1], x.planetBore, g.parts[1].width), step: 's3', verdict: gearVerdict(st, 1) });
       if (!L.shared || i === 0) out.push({ id: L.shared ? 'ring' : `ring${st}`, name: compName(R, D, L.shared ? 'ring' : `ring${st}`), qty: 1, ...fam(mi + 2),
         mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, (L.shared ? L.ringOD : x.ringOD) / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL), step: 's3',   // 분리 링은 그 단의 외경
@@ -387,6 +393,10 @@
       out.push({ id: `carrier${st}`, name: compName(R, D, `carrier${st}`), qty: 1, material: x.st.carrier?.material || 'S45C', heat: '조질', step: 'scar',
         mass: x.carrier.materialVolume * STEEL,
         verdict: cp ? { ok: cp.Sweb >= 1, text: Number.isFinite(cp.Sweb) ? `기둥 S ${fmt(cp.Sweb, 2)} · ${cp.modes.web.kind} ${fmt(cp.modes.web.T, 1)} N·m` : '편단 지지' } : null });
+      // 2단 썬 지지 베어링도 부품표 · 무게에 포함 (설계실 화면과 같게, 2026-12-03)
+      const ss = x.carrier.sunSeat;
+      if (ss) { const sv = (R.sunSupport || [])[i]?.selected; out.push({ id: `sunbrg${st}`, name: `${st}단 썬 지지베어링 (${ss.model})`, qty: 1, material: '베어링강', heat: '담금질', step: 's9',
+        mass: annulusMass(ss.d / 2, ss.D / 2, ss.B, STEEL) * .6, verdict: sv ? { ok: sv.ok, text: `L10 ${sv.L10h >= 1e6 ? fmt(sv.L10h / 1e6, 1) + 'M' : fmt(sv.L10h / 1e3, 1) + 'k'} h · s0 ${fmt(sv.s0, 1)}` } : null }); }
     });
     const ob = R.outBearing, roll = ob.roll;
     out.push({ id: 'xroller', name: `출력베어링 (${D.outBearing.name})`, qty: 1, material: '베어링강', heat: '담금질', step: 's9',
@@ -1056,7 +1066,8 @@
       // 2단 이후 썬: 설계(3D) 화면과 같은 형상 — 앞 단 캐리어 결합 허브(스플라인) + 지지 베어링 자리 허브
       if (i > 0) {
         const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = Math.max(.01, rb), zb = x.z0;
-        const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
+        const hubR = prev.carrier.joint?.fitD > 0 ? prev.carrier.joint.fitD / 2 : Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5),   // 앞 단 캐리어 결합 자리: 스플라인 = 썬 이 연장(선삭, 피치원) / 헬리컬 = 스피곳
+          zFrom = prev.z0 + pPlate[0] - zb;
         if (zFrom < -.2) {
           root.add(lathe_(rb2, hubR, zFrom, 0, COL.sun));
         }
