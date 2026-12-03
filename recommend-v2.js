@@ -1176,9 +1176,14 @@
     if (CK['2-6'] && CK['2-6'].ok === false) {
       addFail('joint:2-6', '1단 썬–모터축 결합 미달', 'pass', 'fail', '', 'status', 'checks.js 2-6');
     }
-    for (const cp of R.carrierPin || []) {
-      if (Number.isFinite(cp.Sshear) && cp.Sshear < 1 - 1e-9) {
-        addFail(`pin:shear-${cp.stage}`, `${cp.stage}단 유성 핀 전단 안전율`, 1, cp.Sshear, '', 'min', '핀 전단 강도(PG-IMP-1)');
+    const hasPinVerdictFail = (R.verdict || []).some(v =>
+      isMandatoryVerdict(v) && !v.ok && (v.id === '유성 핀·캐리어 정적 (듀티 전체)' || v.k === '유성 핀·캐리어 정적 (듀티 전체)')
+    );
+    if (!hasPinVerdictFail) {
+      for (const cp of R.carrierPin || []) {
+        if (Number.isFinite(cp.Sshear) && cp.Sshear < 1 - 1e-9) {
+          addFail(`pin:shear-${cp.stage}`, `${cp.stage}단 유성 핀 전단 안전율`, 1, cp.Sshear, '', 'min', '핀 전단 강도(PG-IMP-1)');
+        }
       }
     }
 
@@ -1457,7 +1462,8 @@
     const Treq = r.D.req.Trated > 0 ? r.D.req.Trated : (baseReq?.Trated || 0);
     const capStatus = r.cap < Treq ? 'under' : (Treq > 0 && r.cap > Treq * RULE.overRatio ? 'over' : 'ok');
     push('cap_request', '감속기 허용 정격 vs 요구 정격', 'min', Treq, r.cap, 'N·m', capStatus, '토크 기준 B (정격=의뢰)');
-    push('root_at_emerg', `비상 토크(${r.D.req.Temerg} N·m) 치근 정적 굽힘 SF`, 'min', 1, r.rootAtLimit.SF, '',
+    const rootEmergReq = Number.isFinite(r.rootAtLimit?.target) ? r.rootAtLimit.target : (r.D.req.SFstat ?? 1.2);
+    push('root_at_emerg', `비상 토크(${r.D.req.Temerg} N·m) 치근 정적 굽힘 SF`, 'min', rootEmergReq, r.rootAtLimit.SF, '',
       r.rootAtLimit.ok ? 'ok' : 'under', 'ISO 6336-3 정적 YNT · 토크 기준 B');
     push('brg_M0_check', '출력 베어링 M0 (참고·점검)', 'min', 0, r.bearingLimits.M0, 'N·m', 'ok', 'M0 = C0·dp/2000 (점검 표시)');
 
