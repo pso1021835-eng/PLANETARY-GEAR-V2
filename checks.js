@@ -435,7 +435,8 @@
         if (d < PIN_PER_DW * w - 1e-9) bad.push(`${i + 1}단 핀 Ø${d} < 2 × 니들 Ø${w}`);
         if (Lw < LW_PER_DW * w - 1e-9) bad.push(`${i + 1}단 니들 길이 ${Lw} < 2 × 니들 Ø${w}`);
         const g = ctx?.stages?.[i]?.geo; if (g) { const dfP = g.parts[1].df, rimMin = 1.2 * 2.25 * st.m; if ((dfP - d - 2 * w) / 2 < rimMin - 1e-6) bad.push(`${i + 1}단 유성 림 ${((dfP - d - 2 * w) / 2).toFixed(2)} < ${rimMin.toFixed(2)}`); } }
-      if (i === n - 1 && (st.pin.type || 'double') !== 'single') { const wall = ctx?.stages?.[i]?.carrier?.wall; if (fin(wall) && wall < OUT_PLATE_MIN - 1e-6) bad.push(`출력 캐리어 판 ${wall.toFixed(2)} < ${OUT_PLATE_MIN}`); }
+      { const wall = ctx?.stages?.[i]?.carrier?.wall, dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? 5 * st.m - 0.1 : 10 * st.m;   // 캐리어 두께 = 치폭 + 10·m (양단) / 10·m (편단)
+        if (fin(wall) && wall < wMin - 1e-6) bad.push(`${i + 1}단 캐리어 ${dbl ? '벽' : '판'} ${wall.toFixed(2)} < ${wMin.toFixed(2)} (${dbl ? '5·m − 0.1' : '10·m'})`); }
     }
     return bad;
   }

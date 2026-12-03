@@ -881,8 +881,9 @@
       // T29 사용자 규칙: 캐리어 축방향 두께 = 양단지지 b + 10·m, 편단지지 10·m
       // 캐리어 판 두께 (2026-12-03 사용자 지시): 10m → 핀 지지 길이 기준 — 양단 판 각 0.8 × 핀 지름, 편단 판 1.0 × 핀 지름 (최소 1.5 / 3 mm).
       // 기둥 전단 · 굽힘 · 핀 구멍 면압은 밸런스 엔진이 강도로 키움
-      const plate = +(out ? Math.max(3.5, 0.8 * pin) : Math.max(3, 1.0 * pin)).toFixed(2);   // 출력 캐리어 판 ≥ 3.5 (2026-12-03)
-      const carrierW = +(out ? (b + 0.2 + 2 * plate) : plate).toFixed(2);
+      // 캐리어 두께 = 치폭 + 10·m (양단) / 10·m (편단) — 사용자 규칙 · 도면(QDD) 확인 2026-12-03. 벽 = 5·m − 0.1
+      const plate = +(out ? 5 * m - 0.1 : 10 * m).toFixed(2);
+      const carrierW = +(out ? (b + 10 * m) : 10 * m).toFixed(2);
 
       // 출력 캐리어 보스: carrier-geometry.js 핀홀 간섭 규칙(rb ≥ orbit+pinR 또는 rb ≤ orbit-pinR) 및 checks.js 2-8 어깨(≥0.5mm) 동시 충족 시 자동 안착
       const orbit = mt * (c.s + c.p) / 2;
@@ -917,7 +918,7 @@
         ...(baseSunBrg ? { sunBearing: baseSunBrg } : {}),
         bearing: { name: `풀니들 Ø${nDw} × ${Z} (추정)`, C: Math.round(1600 * bscale), C0: Math.round(1500 * bscale), count: 1 },
         pin: out
-          ? { d: pin, type: 'double', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null }
+          ? { d: pin, type: 'double', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'auto', depth: null }
           : { d: pin, type: 'single', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null },
         carrier: out
           ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, minOuterD, innerD: null, bossD, bossT, material: 'S45C' }

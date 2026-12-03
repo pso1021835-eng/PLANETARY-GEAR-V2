@@ -150,7 +150,7 @@
       for (let i = 0; i < n; i++) {
         const st = stageOf(D, i), dbl = isDouble(st), wall = wallOf(st, ev, i); if (!(wall > 0)) continue;
         const carU = e => Math.max(stageRows(e.U, i, 'structure', /캐리어/), stageRows(e.U, i, 'structure', /핀/));
-        const oldW = st.carrier.width, min = Math.max(RULE.wallMin[dbl ? 'double' : 'single'], dbl && i === n - 1 ? RULE.wallMin.output : 0, (dbl ? .8 : 1.0) * st.pin.d);   // 판 ≥ 핀 지지 길이 (2026-12-03)
+        const oldW = st.carrier.width, min = dbl ? 5 * st.m - 0.1 : 10 * st.m;   // 벽 규칙: 두께 = 치폭 + 10·m → 벽 5·m − 0.1 (양단) / 10·m (편단) — 사용자 규칙 · 도면 확인 2026-12-03. 강도가 모자랄 때만 두껍게
         if (wall < min - 1e-6) { const wt = Math.ceil(min / RULE.wallStep - 1e-9) * RULE.wallStep; if (tryStep(() => setWall(st, wt), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${wt.toFixed(1)} (하한)`); } continue; }
         if (carU(ev) > structLimit(ev.U)) { if (tryStep(() => setWall(st, wall + RULE.wallStep), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${(wall + RULE.wallStep).toFixed(1)}`); } }
         else { let w = wall, from = wall;
@@ -323,10 +323,10 @@
         if (st.pin.d <= G.PIN_MIN + eps) floors.push(`핀 최소 Ø${G.PIN_MIN}`); if (fin(Dw) && near(st.pin.d, G.PIN_PER_DW * Dw)) floors.push('핀 = 2 × 니들'); }
       else if (/^needle/.test(q.id)) { U = Umax(r => r.cls === 'bearing' && r.part === `${k}단 유성 베어링`); if (fin(Dw) && Dw <= 1.5 + eps) floors.push('니들 최소 Ø1.5'); }
       else if (/^carrier/.test(q.id) && c && st) { U = Umax(r => r.cls === 'structure' && (r.part === `${k}단 캐리어` || r.part === `${k}단 유성 핀`));
-        const dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? (k === n ? Math.max(G.OUT_PLATE_MIN, .8 * st.pin.d) : Math.max(RULE.wallMin.double, .8 * st.pin.d)) : Math.max(RULE.wallMin.single, st.pin.d);
-        if (c.wall <= wMin + eps) floors.push(`판 하한 ${(+wMin).toFixed(1)}`);
+        const dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? 5 * st.m - 0.1 : 10 * st.m;
+        if (c.wall <= wMin + eps) floors.push(dbl ? `벽 = 5m − 0.1 (${(+wMin).toFixed(1)})` : `판 = 10m (${(+wMin).toFixed(1)})`);
         const ds = D.outBearing && D.outBearing.innerShoulderD; if (k === n && near(c.outerD, ds)) floors.push('외경 = 베어링 어깨'); else if (near(c.outerD, c.needleCover)) floors.push('외경 = 니들 덮개');
-        if (c.boss) floors.push('보스 = 베어링 내경 × 폭 · 벽 3'); }
+        if (c.boss) floors.push('몸체 = 출력 베어링 내경 × 폭'); }
       else if (/xroller/.test(q.id)) { U = Umax(r => r.part === '출력 베어링'); floors.push('외력 · 링 맞춤 선정'); }
       else U = Umax(r => r.part && name.indexOf(r.part) >= 0);
       const reason = U >= 0.85 ? '강도' : floors.length ? '하한' : '여유';

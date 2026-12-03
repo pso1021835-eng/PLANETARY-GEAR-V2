@@ -35,8 +35,9 @@
       if (st.mod?.crown) s.crown_mm = st.mod.crown; if (st.mod?.tip != null) s.tip_relief_um = st.mod.tip; if (st.mod?.verified) s.mod_verified = String(st.mod.verified);
       const extraFsh = D.loads?.extraFsh?.[i] || 0; if (extraFsh) s.f_sh_extra_um = extraFsh;
       if (st.cutter && (st.cutter.z0 != null || st.cutter.x0)) { s.cutter = { x0: st.cutter.x0 || 0 }; if (st.cutter.z0 != null) s.cutter.z0 = st.cutter.z0; }
-      if (st.pin && st.pin.d > 0) { const p = { diameter_mm: st.pin.d }; if (st.pin.type) p.support_type = String(st.pin.type); if (st.pin.holeMode) p.hole_mode = String(st.pin.holeMode);
-        put(p, 'depth_mm', num(st.pin.depth)); if (st.pin.material) p.material = String(st.pin.material);
+      if (st.pin && st.pin.d > 0) { const p = { diameter_mm: st.pin.d }; if (st.pin.type) p.support_type = String(st.pin.type);
+        // 핀 구멍은 사이트가 확정한 형상(도면 규칙 auto → 막힌 구멍 깊이)을 그대로 넘김
+        { const h = stg.carrier?.hole; if (h?.rule) { p.hole_mode = h.mode; if (h.mode === 'blind') p.depth_mm = h.depth; } else { if (st.pin.holeMode) p.hole_mode = String(st.pin.holeMode); put(p, 'depth_mm', num(st.pin.depth)); } } if (st.pin.material) p.material = String(st.pin.material);
         put(p, 'carrier_width_mm', num(st.carrier?.width)); put(p, 'carrier_groove_mm', num(st.carrier?.groove)); put(p, 'axial_clearance_mm', num(st.carrier?.axialClearance)); put(p, 'pin_wall_mm', num(st.pin.wall));
         s.pin = p; }
       // 캐리어 형상: 사이트가 이미 확정한 치수(ctx)를 그대로 넘김 — Rust의 자동 형상 규칙은 V2 기준 커밋(5a56b4e) 시점이라 그 뒤 바뀐

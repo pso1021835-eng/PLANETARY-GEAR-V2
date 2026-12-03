@@ -1186,11 +1186,13 @@
     if (!want || want === 'none') return null;
     const bore = geo.rims?.[0]?.diameter || 0;
     if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
-    // 자동 선정 조건 (사용자 2026-12-01): ① 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm) ② 외경: 핀 홀까지 벽 ≥ 1 mm, 보스 벽 ≥ 1 mm
-    // ③ 폭 ≤ 출력판 + 보스 두께 − 0.5 (받침 턱). 맞는 것 중 68 계열(균형) → 67(얇음) → 69 → 그 밖(60 등) 순, 같은 계열에서는 가장 작은 것
-    const plate = car?.plates?.[car.plates.length - 1], depth = plate ? (plate[1] - plate[0]) + (car.bossT || 0) - 0.5 : Infinity;
-    const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 2) : Infinity;
-    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.D <= maxD + 1e-9 && b.B <= depth + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
+    // 자동 선정 조건 (도면 규칙 2026-12-03 — 캐리어 중심 구멍 = 이 베어링 외경, 입력 쪽에서 조립):
+    //   ① 외경 ≥ 썬 이끝원 + 틈 (= 캐리어 내경): 썬이 허브째 입력 쪽에서 구멍을 지나가야 함  ② 외경 ≤ 핀 구멍까지 살 1 mm · 몸체(출력 베어링 자리) 벽 2 mm 이상 남는 값
+    //   ③ 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm)  ④ 폭 + 어깨 ≤ 캐리어 길이. 맞는 것 중 68 → 67 → 69 → 그 밖, 같은 계열에서는 가장 작은 것
+    const len = car ? car.width + (car.bossT || 0) : Infinity;
+    const minD = car ? car.innerD : 0;
+    const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 4) : Infinity;
+    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.D >= minD - 1e-9 && b.D <= maxD + 1e-9 && b.B + Math.max(2, .5 * b.B) <= len + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
     return fit.find(b => /^68/.test(b.model)) || fit.find(b => /^67/.test(b.model)) || fit.find(b => /^69/.test(b.model)) || fit[0] || null;
   }
   function sunSupportLoads(ctx, D, rated, peak) {

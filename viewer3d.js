@@ -1001,7 +1001,7 @@
         E(`stages.${i}.carrier.bossD`, '보스 외경 (mm)', s.carrier?.bossD, { auto: shape?.bossD });
         E(`stages.${i}.carrier.bossT`, '보스 두께 (mm, 0=없음)', s.carrier?.bossT);
         E(`stages.${i}.pin.d`, '유성 핀 지름 (mm)', s.pin.d);
-        E(`stages.${i}.pin.holeMode`, '핀 홀 가공', s.pin.holeMode || 'through', { options: [['through', '캐리어 두께까지 (보스는 막힘 · 비관통)'], ['blind', '깊이 직접 지정 (더 얕은 막힌 홀)']] });
+        E(`stages.${i}.pin.holeMode`, '핀 홀 가공', s.pin.holeMode || 'through', { options: [['auto', '도면 규칙: 입력 쪽에서 막힌 구멍 (벽 + 슬롯 + 박힘 = 핀 길이)'], ['through', '캐리어 두께까지 (보스는 막힘 · 비관통)'], ['blind', '깊이 직접 지정 (더 얕은 막힌 홀)']] });
         if (s.pin.holeMode === 'blind') E(`stages.${i}.pin.depth`, '핀 홀 원통 깊이 (mm, 118° 끝 제외)', s.pin.depth, { auto: shape?.hole?.autoDepth });
         E('', '핀 길이 (자동, mm)', shape?.pinLength != null ? shape.pinLength.toFixed(2) : '—', { readonly: true });
         if (shape?.double) {
