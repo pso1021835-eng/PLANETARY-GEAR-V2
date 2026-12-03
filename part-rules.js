@@ -1,0 +1,45 @@
+/* 유성감속기 설계실 V2 — 부품별 생성 규칙 · 이유 목록 (화면 표시용, CLD 2026-12-03)
+ * 규칙 값은 각 생성 코드(carrier-geometry · checks.sizePinNeedle · engine)가 정한 것을 읽어 온다 — 여기서 새로 계산하지 않는다.
+ * 근거 표기: 도면 = 사용자 감속기 도면, 사용자 = 직접 지시 · 답변, 규격 = 공개 규격, 가정 = 확인 대기 */
+(function (root) {
+  'use strict';
+  const f1 = v => (+v).toFixed(Math.abs(v - Math.round(v)) < 1e-6 ? 0 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
+  function of(R, D, id) {
+    const m = /^(sun|planet|ring|pin|needle|carrier)(\d)?$/.exec(id || ''); if (!m || !R?.ctx?.stages) return [];
+    const i = +(m[2] || 1) - 1, x = R.ctx.stages[i]; if (!x) return [];
+    const st = x.st, g = x.geo, c = x.carrier, N = D.needle?.[i], out = [], rule = (k, v, why, src) => out.push({ k, v, why, src });
+    if (m[1] === 'carrier') return c?.rules || [];
+    if (m[1] === 'planet') {
+      const bore = g.rims?.[1]?.diameter || 0, rim = (g.parts[1].df - bore) / 2, rimMin = 1.2 * 2.25 * st.m, eR = st.edgeR ?? 0.5 * st.m;
+      rule('구멍', `Ø${f1(bore)} = 핀 Ø${f1(st.pin.d)} + 2 × 니들 Ø${f1(N?.Dw ?? 0)}`, '유성 구멍이 니들의 바깥 궤도면. 핀과 니들이 정해지면 따라 정해진다', '사용자');
+      rule('림 두께', `${f1(rim)} mm (하한 ${f1(rimMin)} = 1.2 × 이높이)`, '구멍을 키우면 이뿌리 아래 살이 얇아져 림이 먼저 깨진다 → 림 확보가 우선', '사용자 (도면 최소 2.8 mm)');
+      rule('측면 끝 R', `R${f1(eR)} = 0.5 × 모듈`, '캐리어 슬롯 안에서 측면이 벽에 닿아 돌 때 이끝 모서리가 벽을 긁어 피팅이 생기지 않게. 너무 크면 물림률이 나빠진다', '사용자 (자동값 = 0.5 × 모듈. 도면은 R0.5)');
+      rule('측면', '슬롯 벽에 직접 접촉 (한쪽 틈 0.1)', '와셔 없음 → 그리스 성능과 마찰면 조도 관리가 필요', '사용자');
+    } else if (m[1] === 'pin') {
+      const sz = (D.sizing?.stages || []).find(s => s.stage === i + 1);
+      rule('지름', `Ø${f1(st.pin.d)} (1 mm 단위 · 최소 Ø4)`, '굽힘 강도를 만족하는 가장 작은 지름. 1 mm 키워 기어 허용 토크가 2 % 넘게 오르면 처짐이 지배 → 키움. Ø4 미만은 연삭 · 압입이 어렵다', '사용자');
+      rule('니들과의 비', `핀 ≥ 2 × 니들 지름 (Ø${f1(st.pin.d)} / Ø${f1(N?.Dw ?? 0)})`, '롤러 수를 9~10개 이상 확보', '사용자');
+      rule('길이', `${f1(c.pinLength)} mm = 구멍 깊이`, c.hole?.flat ? '막힌 구멍 바닥까지 압입 (입구 코킹)' : '판 두께 + 유성 치폭', c.hole?.flat ? '사용자 · 도면' : '사용자');
+      rule('재질', `${st.pin.material || 'SUJ2'} · 경화 HRC 58~62`, '핀이 니들의 안쪽 궤도면', '도면');
+      if (sz && sz.stiffSteps > 0) rule('처짐 보정', `+${sz.stiffSteps} mm`, '핀 처짐에 의한 치폭 방향 하중 쏠림을 줄이려고 키움', '사용자');
+    } else if (m[1] === 'needle') {
+      rule('방식', N?.use ? `풀니들 Ø${f1(N.Dw)} × ${f1(N.Lw ?? st.b)}` : `기성품 ${st.bearing?.name || ''}`, '풀니들이 토크 용량이 가장 크다. 풀니들 용량이 허용 토크보다 넉넉하면 조립이 쉬운 기성품(케이지 니들)을 고려', '사용자');
+      if (N?.use) { rule('지름', `Ø${f1(N.Dw)} (0.5 mm 단위 · Ø1.5~4)`, '수명과 정적 안전율을 만족하는 가장 작은 지름 → 림을 가장 덜 깎는다', '사용자');
+        rule('길이', `${f1(N.Lw ?? st.b)} mm = 치폭 (≥ 2 × 지름)`, '짧고 굵은 롤러는 틀어져 끼인다(스큐)', '사용자');
+        rule('조립', '그리스로 임시 고정', '① 유성을 슬롯에 앉히고 니들을 핀 구멍으로 밀어 넣거나 ② 유성에 니들을 먼저 붙이고 반경 방향으로 넣는다', '사용자'); }
+    } else if (m[1] === 'sun') {
+      rule('치폭', `${f1(g.parts[0].width)} mm`, '유성 치폭 + 양쪽 여유', '도면');
+      if (i > 0) { const j = R.ctx.stages[i - 1].carrier?.joint, ss = c?.sunSeat;
+        if (j) rule('앞 단 캐리어 결합', j.type === 'spline' ? `스플라인 — 이를 캐리어 두께만큼 연장, 이끝을 피치원 Ø${f1(j.fitD)}까지 선삭` : `스피곳 Ø${f1(j.fitD)} + 맞춤핀 Ø3 × 6`, j.type === 'spline' ? '기어 이가 곧 스플라인(어덴덤 0). 선삭 단이 축 방향 멈춤턱. 헬리컬은 불가' : '헬리컬이라 스플라인 불가', j.type === 'spline' ? '사용자' : '도면');
+        if (ss) rule('지지 베어링 저널', `Ø${f1(ss.d)} (${ss.model})`, '출력 쪽 끝을 캐리어 안 베어링으로 받친다. 저널은 이뿌리원보다 작게(스플라인 · 호브가 지나감)', '도면 · 사용자'); }
+      else rule('입력 연결', '미구성', '모터에 따라 매번 다름 — 프레임리스 모터는 회전자와 압입 일체. 나중에 구성', '사용자');
+    } else if (m[1] === 'ring') {
+      const rim = (g.rims[2].diameter - g.parts[2].df) / 2;
+      rule('살두께', `${f1(rim)} mm = max(1.2 × 이높이, 3.0)`, '단품 하우징 겸용 링의 선삭 떨림 · 열처리 변형 한계. 인서트형(알루미늄 하우징에 끼움)은 도면 2.6 mm', '사용자 (인서트형 구분은 미구성)');
+      rule('출력 베어링과의 관계', '링 피치원 ≈ 베어링 롤러 피치원, 링 외경 ≤ 베어링 외경', '외력이 캐리어를 길게 비틀지 않고 베어링 · 하우징으로 곧장 빠지게. 베어링 자리가 가장 큰 구멍 → 한 방향 가공', '사용자 · 도면 (차 2 mm 이내)');
+    }
+    return out;
+  }
+  root.PGDPartRules = { of };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.PGDPartRules;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

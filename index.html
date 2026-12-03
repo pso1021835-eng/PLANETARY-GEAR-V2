@@ -180,7 +180,7 @@ footer b{color:var(--text)}
 <footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
 <script src="vendor/three/three.min.js"></script>
 <script>/* 계산·형상 스크립트는 항상 최신본으로 (브라우저에 남은 옛 파일과 섞이면 형상이 어긋남) */
-['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js', 'rs-engine.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
+['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js', 'rs-engine.js', 'part-rules.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
 <script>
 (() => {
   const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
@@ -284,7 +284,7 @@ footer b{color:var(--text)}
     c.innerHTML = `<div class="hd"><b>${N[sel] || sel}</b><span class="x" id="cx">✕</span></div>
       ${s ? `<div class="vd"><span>치면 / 치근 안전율</span><b style="color:var(--${level(sel) === 'ok' ? 'ok' : level(sel)})">${s.SH.toFixed(2)} / ${s.SF.toFixed(2)}</b></div>` : ''}
       ${sch.map(f => `<label>${f.label.replace(/\s*\(.*\)/, '')}<input data-p="${f.path}" type="number" step="any" value="${f.value ?? ''}" placeholder="${f.auto != null ? (+f.auto).toFixed(2) : '자동'}" ${f.lock ? 'disabled' : ''}></label>`).join('')}
-      ${(() => { const m = /^carrier(\d)$/.exec(sel), rl = m ? R.ctx?.stages?.[+m[1] - 1]?.carrier?.rules : null; if (!rl || !rl.length) return '';
+      ${(() => { const rl = window.PGDPartRules ? PGDPartRules.of(R, D, sel) : []; if (!rl || !rl.length) return '';
         return `<details class="rl"><summary>생성 규칙 · 이유 (${rl.length})</summary>${rl.map(x => `<div><b>${x.k}</b> ${x.v}<small>${x.why} <i>[${x.src}]</i></small></div>`).join('')}</details>`; })()}
       <button class="more">자세히</button>`;
     c.style.display = 'block';
