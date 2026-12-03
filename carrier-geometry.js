@@ -57,7 +57,7 @@
     return out;
   }
 
-  const BOSS_WALL = 2.0;   // 중공 보스 · 썬 자리 링 최소 벽 (가정값, 비상 토크 비틀림 응력은 수 MPa 수준)
+  const BOSS_WALL = 3.0;   // 압입형 중공 보스 최소 벽 (사용자 2026-12-03: 내륜 압입 변형 · 채터 · 열처리 진원도) — 볼트 체결형은 내륜 어깨 폭 기준(미구현)
   function resolve(stage, geo, i, legacyOD) {
     const pin = stage.pin || {}, carrier = stage.carrier || {}, gear = geo.parts[1];
     const errors = [], warnings = [], double = pin.type !== 'single', direction = double && i === 0 ? -1 : 1;  // single support: the plate sits on the output side

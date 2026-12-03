@@ -351,12 +351,12 @@
     return { ...p, cap, sfS, sfP, bendBal: Math.abs(sfS - sfP) / Math.min(sfS, sfP) };
   }
 
-  const RING_HOUSING_MIN = 2.0;
+  const RING_HOUSING_MIN = 3.0;   // 단품 하우징 겸용 링 최소 살두께 (사용자 2026-12-03: 가공 · 열처리 변형 · 체결 자리, 인서트 링이면 2.5)
   function rim(g, bore) {
     // empty (null) = automatic rim; 0 on an external gear = solid body (no bore)
     if (!g.internal && bore === 0) return { YB: 1, diameter: 0, sR: g.df / 2, ratio: Infinity, assumed: false, solid: true };
     const assumed = !pos(bore);
-    // 링 외경 자동 (2026-12-03 사용자 지시): 이뿌리원 + 8m → 림 강도 기준 S_R ≥ max(1.2 × 전체 이높이(≈ 2.7m), 하우징 · 체결 최소 살두께 2.0 mm (가정값))
+    // 링 외경 자동 (2026-12-03 사용자 지시): 이뿌리원 + 8m → 림 강도 기준 S_R ≥ max(1.2 × 전체 이높이(≈ 2.7m), 하우징 · 체결 최소 살두께 3.0 mm (사용자 2026-12-03))
     const value = assumed ? (g.internal ? g.df + 2 * Math.max(1.2 * g.h, RING_HOUSING_MIN) : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
     const sR = g.internal ? (value - g.df) / 2 : (g.df - value) / 2;
     const ratio = sR / (g.internal ? g.m : g.h), solid = g.internal ? 3.5 : 1.2, thr = g.internal ? 1.75 : .5;

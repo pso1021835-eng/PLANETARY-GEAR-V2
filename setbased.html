@@ -33,7 +33,7 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
 .btn{display:inline-block;padding:4px 12px;border-radius:10px;background:#3a2a1a;color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;border:1px solid #6b4f2a}
 #toast{position:fixed;right:16px;bottom:16px;z-index:20;width:380px;background:#1f1813;border:1px solid #6b4f2a;border-radius:10px;padding:10px 12px;font-size:12px;display:none;box-shadow:0 6px 24px #000a}#toast pre{max-height:180px;overflow:auto;background:#16110d;border-radius:6px;padding:6px;font-size:10.5px;color:#d8cfc4;white-space:pre-wrap}
 </style></head><body>
-<header><a href="index.html" style="color:var(--mute);text-decoration:none">← 설계실</a><b>교차범위 탐색</b><span class="tag" id="srcTag">베타 · 미리 계산</span><span class="note" id="hdrNote">단별 DB 21,530행 × 출력 베어링 맞춤 · 실제 엔진으로 미리 계산 (토크 8단계 × 요구 여유 3단계 × 감속비 8~40) · 상위 6개는 2단 전체 해석으로 검증</span></header>
+<header><a href="index.html" style="color:var(--mute);text-decoration:none">← 설계실</a><b>교차범위 탐색</b><span class="tag" id="srcTag">베타 · 미리 계산</span><span class="note" id="hdrNote">단별 DB 20,778행 × 출력 베어링 맞춤 · 분기 한정 탐색 (토크 8단계 × 요구 여유 3단계 × 감속비 8~40) · 구조마다 상위 3개는 2단 전체 해석으로 검증</span></header>
 <div class="wrap">
   <!-- 왼쪽: 스펙 · 걸러지는 과정 · 부품별 분포 -->
   <div class="col">
@@ -67,7 +67,7 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
   <!-- 오른쪽: 후보 · 근거 -->
   <div class="col">
     <h6>⑤ 후보</h6>
-    <div class="mtabs" id="cmode"><span data-c="struct" class="on">구조별 1위 (4종)</span><span data-c="all">전체 가벼운 순</span></div>
+    <div class="mtabs" id="cmode"><span data-c="struct" class="on">구조별 1위 (6종)</span><span data-c="all">전체 가벼운 순</span></div>
     <div class="cands" id="cands"></div>
     <h6>선택한 조합</h6>
     <div id="insp"></div>
@@ -81,9 +81,10 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
 (() => {
   'use strict';
   const $ = id => document.getElementById(id), fin = Number.isFinite, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const TOPO = ['ring_split_p45', 'ring_split_p3', 'ring_shared_p45', 'ring_shared_p3'];
-  const TNAME = { ring_split_p45: '링 분리 · 유성 4~5', ring_split_p3: '링 분리 · 유성 3', ring_shared_p45: '링 공유 · 유성 4~5', ring_shared_p3: '링 공유 · 유성 3' };
-  const TCOL = { ring_split_p45: 0x58a6ff, ring_split_p3: 0x56d4a0, ring_shared_p45: 0xe9a45a, ring_shared_p3: 0xe0607a };
+  // 구조 6가지 = 링 분리/공유 × 출력단 유성 5 · 4 · 3개 (분기 한정 탐색의 버킷과 같음, 2026-12-03)
+  const TOPO = ['ring_split_p5', 'ring_split_p4', 'ring_split_p3', 'ring_shared_p5', 'ring_shared_p4', 'ring_shared_p3'];
+  const TNAME = { ring_split_p5: '링 분리 · 유성 5', ring_split_p4: '링 분리 · 유성 4', ring_split_p3: '링 분리 · 유성 3', ring_shared_p5: '링 공유 · 유성 5', ring_shared_p4: '링 공유 · 유성 4', ring_shared_p3: '링 공유 · 유성 3' };
+  const TCOL = { ring_split_p5: 0x58a6ff, ring_split_p4: 0x9a7cf0, ring_split_p3: 0x56d4a0, ring_shared_p5: 0xe9a45a, ring_shared_p4: 0xd8d05a, ring_shared_p3: 0xe0607a };
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   const COMP = [{ k: 'g2', name: '2단(출력단) 기어 세트' }, { k: 'g1', name: '1단 기어 세트' }, { k: 'pin', name: '핀 + 니들' }, { k: 'ob', name: '출력 베어링' }, { k: 'sb', name: '썬 지지 베어링' }];
 
@@ -107,8 +108,8 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
           workingCenterDistanceMm: +(mod * (zs + zp) / 2 + mod * (xs + xp) * .95).toFixed(3), faceWidthMm: b, ringOuterDiaMm: +(mod * zr + 6 * mod + 4).toFixed(1), ratio: 1 + zr / zs,
           planetBearing: { code: `풀니들 Ø${(mod * 2.5).toFixed(1)}×${b}`, d: +(mod * 5).toFixed(1), D: +(mod * 10).toFixed(1), B: b, rows: 1 } }; };
       for (let id = 1; id <= 16000; id++) {
-        const two = rnd() > .22, topo = two ? TOPO[Math.floor(rnd() * 4)] : (rnd() < .6 ? TOPO[0] : TOPO[1]), n3 = /p3$/.test(topo), shared = /shared/.test(topo);
-        const nP = n3 ? 3 : (rnd() < .5 ? 4 : 5), mods = [0.4, 0.5, 0.6, 0.8, 1.0].map(m => +(m * Math.max(.8, k)).toFixed(2));
+        const two = rnd() > .22, topo = two ? TOPO[Math.floor(rnd() * 6)] : (rnd() < .6 ? TOPO[0] : TOPO[1]), n3 = /p3$/.test(topo), shared = /shared/.test(topo);
+        const nP = n3 ? 3 : /p4$/.test(topo) ? 4 : 5, mods = [0.4, 0.5, 0.6, 0.8, 1.0].map(m => +(m * Math.max(.8, k)).toFixed(2));
         let stages;
         if (!two) { const iS = 3.5 + 6.5 * rnd(); stages = [mkStage(iS, nP, mods[1 + Math.floor(rnd() * 4)], +(4 + 8 * rnd()).toFixed(1))]; }
         else { const r = 8 + 32 * Math.pow(rnd(), 1.1), i2 = Math.sqrt(r) * (.8 + .35 * rnd()), i1 = r / i2;
@@ -116,7 +117,7 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
         const ratio = stages.reduce((p, s) => p * s.ratio, 1);
         const Xg = 1 + .75 * Math.pow(rnd(), 1.5), c = .78 + .6 * rnd();
         const ODnat = k * (44 + (two ? 6 : 0) + .32 * ratio + (n3 ? -2 : 0) + (shared ? -3 : 0)), OD = +(ODnat * c).toFixed(1);
-        const pen = { ring_split_p45: 0, ring_split_p3: .9, ring_shared_p45: .6, ring_shared_p3: 1.5 }[topo];
+        const pen = (/p3$/.test(topo) ? .9 : /p4$/.test(topo) ? .3 : 0) + (shared ? .6 : 0);
         const w = (8.6 + .055 * ratio + (two ? 2.0 : 0) + pen) * (.7 + .28 * c * c + .34 / (c * c * c)) * Math.pow(Xg, .85) * (1 + .06 * g());
         const mass = +(20 * k * k * k * w).toFixed(1), Y = Xg / .92 * (.82 + .6 * rnd());
         const st = two ? ['1단', '2단'] : ['1단'], last = st[st.length - 1];
@@ -164,13 +165,13 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
     }
     return { solveDesignSpace, judge };
   })();
-  // 실제 공급부: tools/setbased-precompute.cjs 가 만든 data/sb/T*.json (실제 엔진 · 베어링 맞춤 · 상위 6개 전체 해석 검증)
+  // 실제 공급부: tools/setbased-precompute.cjs 가 만든 data/sb/T*.json (실제 엔진 · 베어링 맞춤 · 구조마다 상위 3개 전체 해석 검증)
   const RealProvider = (() => {
     const cache = new Map(), file = T => { if (!cache.has(T)) cache.set(T, fetch(`data/sb/T${T}.json`).then(r => { if (!r.ok) throw new Error(`T${T} 데이터 없음`); return r.json(); })); return cache.get(T); };
     const brgOf = code => (window.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === code) || { d: null, D: null, B: null };
     const splitGm = g => { const m = /^(\S+)\s+(.+)$/.exec(g || ''); return m ? [m[1], m[2]] : ['기어', '치면 · 치근']; };
     function toCombo(e, id, key, layerS, T) {
-      const topo = (e.t === 'shared' ? 'ring_shared' : 'ring_split') + (e.n3 ? '_p3' : '_p45'), ver = e.v && e.v.ok ? e.v : null, mass = ver ? ver.m : e.m, OD = ver ? ver.OD : e.OD;
+      const nOut = e.st[1] ? e.st[1][4] : e.st[0][4], topo = (e.t === 'shared' ? 'ring_shared' : 'ring_split') + (nOut <= 3 ? '_p3' : nOut === 4 ? '_p4' : '_p5'), ver = e.v && e.v.ok ? e.v : null, mass = ver ? ver.m : e.m, OD = ver ? ver.OD : e.OD;
       const g1 = splitGm(e.gm[0]), g2 = splitGm(e.gm[1]);
       const defs = [['g1', `1단 ${g1[0]}`, g1[1], 'gear', 'g1'], ['b1', '1단 유성 베어링', '수명 · 정적', 'bearing', 'pin'], ['s1', '1단 핀 · 캐리어', '강도', 'structure', 'pin'],
         ['g2', `2단 ${g2[0]}`, g2[1], 'gear', 'g2'], ['b2', '2단 유성 베어링', '수명 · 정적', 'bearing', 'pin'], ['s2', '2단 핀 · 캐리어', '강도', 'structure', 'pin'], ['ob', '출력 베어링', '수명 · 정적', 'bearing', 'ob']];
@@ -466,7 +467,7 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
         if (!state.allow.has(t)) return `<div style="opacity:.5"><b></b><i style="background:${hex(TCOL[t])}"></i><span>${TNAME[t]}</span><small>제외됨</small><span class="sub">범례에서 다시 켜기</span></div>`;
         if (!c) { const f = nearestFail(t); return `<div><b>–</b><i style="background:${hex(TCOL[t])}"></i><span>${TNAME[t]}</span><small class="none">통과 없음</small><span class="sub">${f ? '가장 가까운 탈락: ' + failWhy(f) : '이 감속비 구간에 조합 없음'}</span></div>`; }
         return `<div data-id="${c.id}" class="${c.id === state.selectedId ? 'on' : ''}"><b>${c === b ? '★' : ''}</b><i style="background:${hex(TCOL[t])}"></i><span>${TNAME[t]}</span><small><b style="color:var(--text)">${c.density.toFixed(1)}</b> N·m/kg · ${c.mass.toFixed(0)} g</small>
-          <span class="sub">${c === b ? '전체 1위' : `${sgn(pct(c.mass, b.mass))} % 무게 · ${sgn(c.OD - b.OD)} mm 외경`} · <span class="gov">${govTag(c)}</span>${vb(c)}</span></div>`; }).join('');
+          <span class="sub">${c === b ? '최경량 (전체 1위)' : `최경량 대비 <b style="color:var(--text)">${sgn(pct(c.mass, b.mass))} %</b> 무게 · ${sgn(c.OD - b.OD)} mm 외경`} · <span class="gov">${govTag(c)}</span>${vb(c)}</span></div>`; }).join('');
     } else {
       el.innerHTML = state.filtered.slice(0, 10).map((c, n) => `<div data-id="${c.id}" class="${c.id === state.selectedId ? 'on' : ''}"><b>${c === b ? '★' : n + 1}</b><i style="background:${hex(TCOL[c.topology])}"></i><span>${TNAME[c.topology]}</span><small><b style="color:var(--text)">${c.density.toFixed(1)}</b> · ${c.mass.toFixed(0)} g</small><span class="sub">${c === b ? '1위' : sgn(pct(c.mass, b.mass)) + ' %'} · Ø${c.OD.toFixed(0)} · <span class="gov">${govTag(c)}</span>${vb(c)}</span></div>`).join('') || '<div class="note">필터 안에 조합 없음</div>';
     }
@@ -498,10 +499,29 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
       <h6>어느 영역에서 왔나 (부품별)</h6><div class="note">${originText(s)}</div>
       <h6>부품별 이용률 (요구 ÷ 허용) <span class="note" style="font-weight:400">흰 눈금 = 선택 · 막대 = 마우스 올린 조합 · 누르면 ③ 분포로</span></h6>
       <div class="ut" id="bars"></div>
+      <h6>부품별 크기 결정 이유 <span class="note" style="font-weight:400">강도 = 이용률 ≥ 0.85 · 하한 = 제조 · 장착 하한에 닿음 · 여유</span></h6>
+      <div class="note" id="why">${s.verify === 'ok' ? '계산 중…' : '전체 해석 검증된 조합에서만 표시'}</div>
       <h6>합격 게이트</h6>
       <div class="note">치면 SH ≥ 1.0 · 치근 SF ≥ 1.4 · 정적 ≥ 1.2 · 베어링 s0 ≥ 1 · 수명 ≥ 20,000 h (각각 × 요구 여유 ${state.req.S.toFixed(2)}) · 기어 우선 k ${state.req.K} · 장착 · 간섭 · 외경 Ø${state.req.D} 이하</div>
       <div style="margin-top:10px"><span class="btn" id="loadBtn">이 조합을 3D 조립으로 불러오기</span></div>`;
     $('loadBtn').onclick = () => loadAssembly(s);
+    if (s.verify === 'ok' && s._e) renderWhy(s);
+  }
+  // ---------------- 부품별 크기 결정 이유 · 1단 무게 비중 (검증 조합을 설계실과 같은 함수로 다시 만들어 계산) ----------------
+  const ENG = ['carrier-geometry.js', 'ball-bearings.js', 'engine.js', 'viewer3d.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js'];
+  let engP = null; const whyCache = new Map();
+  const loadEng = () => engP || (engP = ENG.reduce((p, f) => p.then(() => new Promise((ok, no) => { const el = document.createElement('script'); el.src = f + '?v=' + Date.now(); el.onload = ok; el.onerror = () => no(new Error(f)); document.head.appendChild(el); })), Promise.resolve()));
+  const recOf = c => { const e = c._e; return { T: state.req.T, target: state.req.i, D: state.req.D, type: e.t, st: e.st, b: e.b, brg: e.brg, v: e.v && e.v.ok ? e.v : null, ratio: e.i, label: TNAME[c.topology] }; };
+  async function renderWhy(s) {
+    const key = s.key + '|' + JSON.stringify(s._e.st) + s._e.brg + state.req.T;
+    let r = whyCache.get(key);
+    if (!r) { try { await loadEng(); const E = window.PGD, BAL = window.PGDBalance, N = window.PGDRecommendV2.designFromSb(recOf(s), E), ev = BAL.evaluate(N, { E, C: window.PGDChecks, PG: window.PGD3D });
+        r = BAL.partReasons(ev, N, window.PGDChecks) || { err: ev.why || '해석 실패' }; } catch (err) { r = { err: err.message }; } whyCache.set(key, r); }
+    const el = $('why'); if (!el || state.selectedId !== s.id) return;
+    if (r.err) { el.textContent = '계산 실패: ' + r.err; return; }
+    const col = { 강도: 'var(--acc)', 하한: '#b99554', 여유: 'var(--mute)' }, sh = r.stage1Share * 100, inB = sh >= r.share.lo * 100 && sh <= r.share.hi * 100;
+    el.innerHTML = `<div style="margin-bottom:4px">1단 무게 비중 <b style="color:var(--text)">${sh.toFixed(0)} %</b> <span style="color:var(--mute)">(참고: 경험값 15~25 % ${inB ? '안' : '밖'} · 제약 아님)</span></div>` +
+      '<div class="ut">' + r.parts.slice().sort((a, b) => b.mass - a.mass).map(p => `<div style="cursor:default"><span>${p.name} <small>${p.floors.join(' · ')}</small></span><span style="font-size:11px;color:${col[p.reason]}">${p.reason} ${p.U.toFixed(2)}</span><b>${p.mass.toFixed(1)} g</b></div>`).join('') + '</div>';
   }
   function renderBars() {
     const s = get(state.selectedId), el = $('bars'); if (!s || !el) return; const h = get(state.hoveredId) || s, S = state.req.S, W = u => clamp(u * S / 1.2 * 100, 0, 100);
@@ -528,7 +548,7 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
       <div class="note" style="margin:6px 0">#${c.id} · ${TNAME[c.topology]} · ${c.stageCount}단 · ${c.stages.map((s, n) => `${n + 1}단 m${s.module} ${s.teeth.sun}/${s.teeth.planet}/${s.teeth.ring}×${s.nPlanets} b${s.faceWidthMm}`).join(' + ')} · 출력 ${c.outputBearing.code} · ${c.mass.toFixed(0)} g</div>
       <pre>${json.slice(0, 1600)}${json.length > 1600 ? '\n…' : ''}</pre><span class="btn" id="tCopy">JSON 복사</span> <span class="note" id="tMsg"></span>`;
     t.style.display = 'block'; $('tClose').onclick = () => t.style.display = 'none';
-    if (c._e) { const e = c._e, rec = { T: state.req.T, target: state.req.i, D: state.req.D, type: e.t, st: e.st, b: e.b, brg: e.brg, v: e.v && e.v.ok ? e.v : null, ratio: e.i, label: TNAME[c.topology] };
+    if (c._e) { const rec = recOf(c);
       const go = document.createElement('span'); go.className = 'btn'; go.style.marginLeft = '6px'; go.textContent = c.verify === 'ok' ? '설계실 3D 조립으로 열기' : '설계실 3D로 열기 (검증 전 · 사이트에서 판정)';
       go.onclick = () => { localStorage.setItem('pgd-sb-load-v1', JSON.stringify(rec)); location.href = 'index.html?sb=1'; }; t.appendChild(go); }
     $('tCopy').onclick = async () => { try { await navigator.clipboard.writeText(json); $('tMsg').textContent = '복사됨'; } catch (e) { const ta = document.createElement('textarea'); ta.value = json; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); $('tMsg').textContent = '복사됨 (대체 방식)'; } };

@@ -420,7 +420,25 @@
   // ② 니들: 지름 0.5 mm 단위 2 ~ 4 mm 자동 — 림이 허용하는 지름 중 유성 베어링 수명 ≥ 목표 · 정적 s0 ≥ 요구를 만족하는 가장 작은 것
   //    (없으면 림이 허용하는 가장 큰 지름 + '수명 미달' 표시)
   // ③ 유성 구멍 = 핀 + 2 · 니들 지름, 림 두께(유성 이뿌리원 − 구멍)/2 ≥ 1.2 × 2.25 m 우선 (넘으면 '림 부족' 표시)
-  const NEEDLE_DW = [2, 2.5, 3, 3.5, 4], PIN_MAX = 20, fin = Number.isFinite;
+  // 기하 하한 4규칙 (사용자 2026-12-03 제원 검토): ① 핀 ≥ Ø4 (연삭 · 압입 · 강성) ② 핀 ≥ 2 × 니들 지름 (롤러 수 확보)
+  // ③ 니들 길이(= 치폭) ≥ 2 × 니들 지름 (스큐 방지) ④ 출력 캐리어 판 ≥ 3.5 mm (보스 연결 웹 강성). 니들 후보에 Ø1.5 추가 (사용자 허용)
+  const NEEDLE_DW = [1.5, 2, 2.5, 3, 3.5, 4], PIN_MAX = 20, PIN_MIN = 4, PIN_PER_DW = 2, LW_PER_DW = 2, OUT_PLATE_MIN = 3.5, fin = Number.isFinite;
+  const GEO_RULES = { PIN_MIN, PIN_PER_DW, LW_PER_DW, OUT_PLATE_MIN, NEEDLE_DW };
+  // 기하 하한 위반 목록 (밸런스 · 교차범위에서 성립 불가로 처리). R = analyze/prepare 결과(ctx 필요)
+  function geomRuleFails(D, ctx) {
+    const bad = [], n = D.config?.stages || D.stages.length;
+    for (let i = 0; i < n; i++) {
+      const st = D.stages[i], N = D.needle?.[i]; if (!st?.pin) continue;
+      const d = +st.pin.d, b = +st.b;
+      if (d < PIN_MIN - 1e-9) bad.push(`${i + 1}단 핀 Ø${d} < Ø${PIN_MIN}`);
+      if (N?.use) { const w = +N.Dw, Lw = +(N.Lw || b);
+        if (d < PIN_PER_DW * w - 1e-9) bad.push(`${i + 1}단 핀 Ø${d} < 2 × 니들 Ø${w}`);
+        if (Lw < LW_PER_DW * w - 1e-9) bad.push(`${i + 1}단 니들 길이 ${Lw} < 2 × 니들 Ø${w}`);
+        const g = ctx?.stages?.[i]?.geo; if (g) { const dfP = g.parts[1].df, rimMin = 1.2 * 2.25 * st.m; if ((dfP - d - 2 * w) / 2 < rimMin - 1e-6) bad.push(`${i + 1}단 유성 림 ${((dfP - d - 2 * w) / 2).toFixed(2)} < ${rimMin.toFixed(2)}`); } }
+      if (i === n - 1 && (st.pin.type || 'double') !== 'single') { const wall = ctx?.stages?.[i]?.carrier?.wall; if (fin(wall) && wall < OUT_PLATE_MIN - 1e-6) bad.push(`출력 캐리어 판 ${wall.toFixed(2)} < ${OUT_PLATE_MIN}`); }
+    }
+    return bad;
+  }
   // opt.uMax: 핀 · 니들 이용률 상한 (기본 1). 밸런스 엔진은 기어 우선 순서 max(0.7, 기어 이용률 × 0.92)를 넘김 → 핀 S ≥ 1/u, 니들 수명 ≥ 목표 × u^(−1/0.3), s0 ≥ 요구 / u
   // 니들 피로수명은 ≤ 1.00 (기어 우선 계수 분리, 2026-12-03 지시) · 정적 s0와 핀은 기어 우선 상한 적용
   function sizePinNeedle(D, opt = {}) {
@@ -433,32 +451,39 @@
       const ctx0 = E.prepare(D); if (ctx0.errors?.length) { out.push({ stage: i + 1, error: ctx0.errors[0] }); continue; }
       const m = st.m, dfP = ctx0.stages[i].geo.parts[1].df, rimMin = 1.2 * 2.25 * m, maxBore = dfP - 2 * rimMin;
       const bendS = () => { applyNeedles(D); const ctx = E.prepare(D); if (ctx.errors?.length) return NaN; const cp = E.carrierPin(ctx, D)[i]; return cp ? cp.Sbend : NaN; };
-      setDw(2);                                             // 핀을 고르는 동안은 가장 얇은 니들 (림 여유 최대)
-      let d = Math.max(2, Math.round(st.pin.d || 2)); setPin(d);
+      const wMin = NEEDLE_DW[0]; setDw(wMin);                // 핀을 고르는 동안은 가장 얇은 니들 (림 여유 최대)
+      let d = Math.max(PIN_MIN, Math.round(st.pin.d || PIN_MIN)); setPin(d);
       let S = bendS();
-      if (fin(S) && S > 0) { const dn = Math.max(2, Math.ceil(d * Math.pow(Sreq / S, 1 / 3) - 1e-9)); if (dn !== d) { d = dn; setPin(d); S = bendS(); } }   // σ ∝ 1/d³ 첫 추정
-      while (fin(S) && S < Sreq && d < PIN_MAX) { d++; setPin(d); S = bendS(); }
-      while (d > 2) { setPin(d - 1); const S2 = bendS(); if (fin(S2) && S2 >= Sreq) { d--; S = S2; } else { setPin(d); break; } }
+      if (opt.keepPin) { /* 저장된 검증 설계 다시 만들기: 핀은 그대로, 니들만 같은 규칙으로 */ }
+      else if (fin(S) && S > 0) { const dn = Math.max(PIN_MIN, Math.ceil(d * Math.pow(Sreq / S, 1 / 3) - 1e-9)); if (dn !== d) { d = dn; setPin(d); S = bendS(); } }   // σ ∝ 1/d³ 첫 추정
+      while (!opt.keepPin && fin(S) && S < Sreq && d < PIN_MAX) { d++; setPin(d); S = bendS(); }
+      while (!opt.keepPin && d > PIN_MIN) { setPin(d - 1); const S2 = bendS(); if (fin(S2) && S2 >= Sreq) { d--; S = S2; } else { setPin(d); break; } }
       // 처짐 기준 (사용자 2026-12-03, 엔진 계산): 핀 처짐 · 기울기 → 치폭 방향 하중 쏠림. 핀 1 mm 증가가 그 단 기어 허용 토크를 2 % 이상 올리면 처짐이 지배 → 키움 (2 % = 가정값)
       const gearCap = () => { applyNeedles(D); let R; try { R = E.analyze(D); } catch (e) { return NaN; } if (R.errors?.length) return NaN;
         const rows = (R.rated?.rows || []).filter(r => r.stage === i + 1), SHr = D.req?.SH || 1, SFr = D.req?.SF || 1.4;
         return rows.length ? Math.min(...rows.map(r => Math.min((r.SH / SHr) ** 2, r.SF / SFr))) : NaN; };
-      let cap = gearCap(), stiffSteps = 0;
-      while (fin(cap) && d + 1 + 2 * 2 <= maxBore + 1e-9 && d < PIN_MAX) { setPin(d + 1); const c2 = gearCap(); if (fin(c2) && c2 >= cap * 1.02) { d++; cap = c2; stiffSteps++; S = bendS(); } else { setPin(d); break; } }
-      const fits = NEEDLE_DW.filter(w => d + 2 * w <= maxBore + 1e-9);
-      let pick = null, tried = [];
-      for (const w of fits) { setDw(w); applyNeedles(D); let R; try { R = E.analyze(D); } catch (e) { continue; } if (R.errors?.length) continue;
-        const b = (R.bearings || []).find(x => x.stage === i + 1); if (!b) continue; const s0 = b.governing?.s0 ?? Infinity; tried.push({ Dw: w, L10h: b.L10h, s0 });
-        if (b.L10h >= life && s0 >= s0req) { pick = w; break; } }
-      if (pick == null) setDw(fits.length ? fits[fits.length - 1] : 2); else setDw(pick);
+      let cap = opt.keepPin ? NaN : gearCap(), stiffSteps = 0;
+      while (fin(cap) && d + 1 + 2 * wMin <= maxBore + 1e-9 && d < PIN_MAX) { setPin(d + 1); const c2 = gearCap(); if (fin(c2) && c2 >= cap * 1.02) { d++; cap = c2; stiffSteps++; S = bendS(); } else { setPin(d); break; } }
+      // 니들: 림 · 핀 ≥ 2Dw · 길이 ≥ 2Dw를 만족하는 지름 중 수명 · s0 통과하는 가장 작은 것. 없으면 핀을 1 mm씩 키워 다시 (핀 ≥ 2Dw 때문에 큰 니들은 큰 핀이 필요)
+      const Lw0 = +(N.Lw || st.b), fitsOf = dd => NEEDLE_DW.filter(w => dd + 2 * w <= maxBore + 1e-9 && dd >= PIN_PER_DW * w - 1e-9 && Lw0 >= LW_PER_DW * w - 1e-9);
+      let pick = null, tried = [], fits = fitsOf(d);
+      for (let dd = d; pick == null && dd + 2 * wMin <= maxBore + 1e-9 && dd <= PIN_MAX; dd++) {
+        const fl = fitsOf(dd); if (!fl.length) continue; if (dd !== d) setPin(dd);
+        for (const w of fl) { setDw(w); applyNeedles(D); let R; try { R = E.analyze(D); } catch (e) { continue; } if (R.errors?.length) continue;
+          const b = (R.bearings || []).find(x => x.stage === i + 1); if (!b) continue; const s0 = b.governing?.s0 ?? Infinity; tried.push({ pin: dd, Dw: w, L10h: b.L10h, s0 });
+          if (b.L10h >= life && s0 >= s0req) { pick = w; d = dd; fits = fl; break; } }
+        if (pick == null && dd - d >= 3) break;                          // 핀 3 mm 이상 키워도 안 되면 중단
+      }
+      if (pick == null) { setPin(d); setDw(fits.length ? fits[fits.length - 1] : wMin); } else { setPin(d); setDw(pick); }
+      S = bendS();
       applyNeedles(D);
       const bore = d + 2 * N.Dw;
       out.push({ stage: i + 1, pin: d, Sbend: S, pinOk: fin(S) && S >= Sreq, uMax: u, stiffSteps, Dw: N.Dw, bore, maxBore: +maxBore.toFixed(3), rim: +((dfP - bore) / 2).toFixed(3), rimMin: +rimMin.toFixed(3),
         rimOk: bore <= maxBore + 1e-9, needleOk: pick != null, tried });
     }
-    D.sizing = { rule: 'pin1mm-bend · needle0.5-2to4-life · rim-first (2026-12-03)', stages: out };
+    D.sizing = { rule: 'pin1mm-bend(min4) · needle0.5-1.5to4-life · pin≥2Dw · Lw≥2Dw · rim-first (2026-12-03)', stages: out };
     return out;
   }
 
-  globalThis.PGDChecks = { ensure, compute, outBearingFit, OB_FIT_STD, ringReaction, applyNeedles, sizePinNeedle, migrateNeedles, FORMS, needleCalc, assemblySteps };
+  globalThis.PGDChecks = { ensure, compute, outBearingFit, OB_FIT_STD, ringReaction, applyNeedles, sizePinNeedle, geomRuleFails, GEO_RULES, migrateNeedles, FORMS, needleCalc, assemblySteps };
 })();

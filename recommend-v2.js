@@ -869,9 +869,11 @@
       // 사용자 규칙 2026-12-03: 유성핀 1 mm 단위(굽힘 강도로 선정 → checks.sizePinNeedle), 니들 Dw 0.5 mm 단위 2~4 자동,
       // 유성 구멍 = 핀 + 2·Dw, 림 두께 안전(≥ 1.2 × 2.25 m) 우선. 여기서는 형상 초기값만 (강도 · 수명 맞춤은 sizePinNeedle)
       const rimMin = 1.2 * 2.25 * m, maxBore = dfP - 2 * rimMin, bore0 = f05(0.55 * dfP);
-      let nDw = Math.min(4, Math.max(2, r05(0.21 * bore0))), pin = Math.max(2, Math.floor(bore0 - 2 * nDw + 1e-9));
-      while (pin + 2 * nDw > maxBore + 1e-9 && nDw > 2) nDw -= 0.5;
-      while (pin + 2 * nDw > maxBore + 1e-9 && pin > 2) pin -= 1;
+      // 기하 하한 (2026-12-03): 핀 ≥ Ø4, 핀 ≥ 2·Dw, 니들 길이(치폭) ≥ 2·Dw, Dw 1.5~4
+      let nDw = Math.min(4, b / 2, Math.max(1.5, r05(0.21 * bore0))), pin = Math.max(4, Math.floor(bore0 - 2 * nDw + 1e-9));
+      nDw = Math.max(1.5, Math.floor(Math.min(nDw, pin / 2) * 2 + 1e-9) / 2);
+      while (pin + 2 * nDw > maxBore + 1e-9 && nDw > 1.5) nDw -= 0.5;
+      while (pin + 2 * nDw > maxBore + 1e-9 && pin > 4) pin -= 1;
       const boreP = +(pin + 2 * nDw).toFixed(2);
       const Z = Math.max(6, Math.floor(PI * (pin + nDw) / (nDw * 1.05)));
       D.needle.push({ use: true, apply: true, Dw: nDw, Lw: null, Z, HRCpin: 60, HRCbore: 58 });
@@ -879,7 +881,7 @@
       // T29 사용자 규칙: 캐리어 축방향 두께 = 양단지지 b + 10·m, 편단지지 10·m
       // 캐리어 판 두께 (2026-12-03 사용자 지시): 10m → 핀 지지 길이 기준 — 양단 판 각 0.8 × 핀 지름, 편단 판 1.0 × 핀 지름 (최소 1.5 / 3 mm).
       // 기둥 전단 · 굽힘 · 핀 구멍 면압은 밸런스 엔진이 강도로 키움
-      const plate = +(out ? Math.max(1.5, 0.8 * pin) : Math.max(3, 1.0 * pin)).toFixed(2);
+      const plate = +(out ? Math.max(3.5, 0.8 * pin) : Math.max(3, 1.0 * pin)).toFixed(2);   // 출력 캐리어 판 ≥ 3.5 (2026-12-03)
       const carrierW = +(out ? (b + 0.2 + 2 * plate) : plate).toFixed(2);
 
       // 출력 캐리어 보스: carrier-geometry.js 핀홀 간섭 규칙(rb ≥ orbit+pinR 또는 rb ≤ orbit-pinR) 및 checks.js 2-8 어깨(≥0.5mm) 동시 충족 시 자동 안착
@@ -2207,6 +2209,23 @@
     };
   }
 
+  // 교차범위 탐색 저장 조합 → 설계 (사이트 3D 불러오기 · 탐색 화면 부품 표가 같은 함수 사용)
+  // L = { T, target, D, type, st, b, brg, v: { b, pin, cw } }. 니들 지름은 저장하지 않으므로 같은 규칙(핀 ≥ 2Dw · 길이 ≥ 2Dw · 림 · 수명)으로 다시 고름
+  function designFromSb(L, E) {
+    const T = +L.T, I = +L.target, base = E.defaultDesign();
+    base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
+    base.materials = [...base.materials.slice(0, 3), ...base.materials.slice(0, 3)];
+    Object.assign(base.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, s0: 1, ratio: I, Dmax: +L.D, Lmax: 150, lifeH: 20000, rpm: 2000, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } }); base.loads.kgMode = 'agma'; base.loads.KA = 1.25;
+    const brg = (root.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === L.brg); if (!brg) throw new Error('출력 베어링 ' + L.brg + '을(를) 찾을 수 없습니다');
+    const lim = evaluateBearingLimits(brg, Object.assign(JSON.parse(JSON.stringify(base.req)), { Dmax: 120, Lmax: 150 }));
+    const c2 = { beta: L.st[0][5], type: L.type, bearing: brg, lim, stages: L.st.map(a => ({ m: a[0], s: a[1], p: a[2], R: a[3], n: a[4], beta: a[5], ratio: a[9], profile: { xs: a[6], xp: a[7], xr: a[8] } })) };
+    const N = buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E);
+    N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
+      if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    const C = root.PGDChecks; if (C && C.sizePinNeedle && L.v && L.v.pin) { try { C.sizePinNeedle(N, { keepPin: true }); } catch (e) { } }
+    return N;
+  }
+
   const api = {
     RULE,
     moduleTier,
@@ -2224,6 +2243,7 @@
     selectBearingCandidates,
     stageOptionsV2,
     buildDesign,
+    designFromSb,
     computeStage1Dynamics,
     evaluateDesign,
     gearRootAtLimit,

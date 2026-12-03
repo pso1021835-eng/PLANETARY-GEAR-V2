@@ -644,16 +644,8 @@ footer b{color:var(--text)}
   }
   function sbLoad() {
     let L; try { L = JSON.parse(localStorage.getItem('pgd-sb-load-v1') || 'null'); } catch (_) { L = null; } if (!L || !window.PGDRecommendV2) return;
-    const V2 = window.PGDRecommendV2, T = +L.T, I = +L.target, OD = +L.D, base = E.defaultDesign();
-    base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
-    base.materials = [...base.materials.slice(0, 3), ...base.materials.slice(0, 3)];
-    Object.assign(base.req, { Trated: T, Tpeak: 2 * T, Temerg: 3 * T, s0: 1, ratio: I, Dmax: OD, Lmax: 150, lifeH: 20000, rpm: 2000, ext: { Fr: 4 * T, Fa: 1.5 * T, M: 0.5 * T } }); base.loads.kgMode = 'agma'; base.loads.KA = 1.25;
-    const brg = (window.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === L.brg); if (!brg) { alert('출력 베어링 ' + L.brg + '을(를) 찾을 수 없습니다.'); return; }
-    const lim = V2.evaluateBearingLimits(brg, Object.assign(JSON.parse(JSON.stringify(base.req)), { Dmax: 120, Lmax: 150 }));
-    const c2 = { beta: L.st[0][5], type: L.type, bearing: brg, lim, stages: L.st.map(a => ({ m: a[0], s: a[1], p: a[2], R: a[3], n: a[4], beta: a[5], ratio: a[9], profile: { xs: a[6], xp: a[7], xr: a[8] } })) };
-    let N; try { N = V2.buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E); } catch (e) { alert('설계를 만들 수 없습니다: ' + e.message); return; }
-    N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
-      if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin && s.pin.d !== L.v.pin[i]) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    const V2 = window.PGDRecommendV2;
+    let N; try { N = V2.designFromSb(L, E); } catch (e) { alert('설계를 만들 수 없습니다: ' + e.message); return; }
     N.name = `교차범위 탐색 · ${L.label || ''} (i=${(+L.ratio).toFixed(2)})`;
     const M = load0(N), good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, M); calc();
     if (R.errors && R.errors.length) { const m = R.errors[0]; Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; alert('이 조합은 3D로 만들 수 없습니다: ' + m); return; }
