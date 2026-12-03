@@ -781,6 +781,7 @@
       d: b.d, D: b.D, B: b.B, dp: rg.dp, dpEst: b.dp == null,
       C: b.C, C0: b.C0, mass: b.mass, r: b.r, rIn: b.rIn ?? b.r, rOut: b.rOut ?? b.r, rSrc: b.rSrc,
       status: b.status, source: b.source, holes: !!b.holes,
+      innerShoulderD: b.innerShoulderD ?? null, outerShoulderD: b.outerShoulderD ?? null, mountH: b.mountH ?? null, shoulderSrc: b.shoulderSrc ?? null,   // 카탈로그 장착 어깨 (2026-12-03)
       Dw: rg.Dw, Lw: rg.Lw, DwEst: true, Z: 0,
       auto: '추천 v2: 베어링 기준 선정',
     };
@@ -865,9 +866,13 @@
       else if (hState === 'solid') sunBore = 0;
       else sunBore = Math.max(0, Math.floor((dfS - 2 * RULE.sunRimFactor * 2.25 * m) * 2) / 2);
 
-      const boreP = Math.max(3, f05(0.55 * dfP));
-      const nDw = Math.max(1, r05(0.21 * boreP));
-      const pin = Math.max(2, boreP - 2 * nDw);
+      // 사용자 규칙 2026-12-03: 유성핀 1 mm 단위(굽힘 강도로 선정 → checks.sizePinNeedle), 니들 Dw 0.5 mm 단위 2~4 자동,
+      // 유성 구멍 = 핀 + 2·Dw, 림 두께 안전(≥ 1.2 × 2.25 m) 우선. 여기서는 형상 초기값만 (강도 · 수명 맞춤은 sizePinNeedle)
+      const rimMin = 1.2 * 2.25 * m, maxBore = dfP - 2 * rimMin, bore0 = f05(0.55 * dfP);
+      let nDw = Math.min(4, Math.max(2, r05(0.21 * bore0))), pin = Math.max(2, Math.floor(bore0 - 2 * nDw + 1e-9));
+      while (pin + 2 * nDw > maxBore + 1e-9 && nDw > 2) nDw -= 0.5;
+      while (pin + 2 * nDw > maxBore + 1e-9 && pin > 2) pin -= 1;
+      const boreP = +(pin + 2 * nDw).toFixed(2);
       const Z = Math.max(6, Math.floor(PI * (pin + nDw) / (nDw * 1.05)));
       D.needle.push({ use: true, apply: true, Dw: nDw, Lw: null, Z, HRCpin: 60, HRCbore: 58 });
       const bscale = (Z * nDw * b) / (11 * 1.5 * tpl.b);
@@ -880,18 +885,20 @@
       const pinR = pin / 2;
       const sunDa = mt * c.s + (2 + 2 * prof.xs) * m;
       const ringDa = mt * c.R + (2 * prof.xr - 2) * m;
-      let bossD = null, bossT = Math.max(2, r05(9.6 * kScale)), outerD = null;
+      let bossD = null, bossT = Math.max(2, r05(9.6 * kScale)), outerD = null, minOuterD = null;
       if (out && opts.autoSeat !== false) {
         const bD = +cand.bearing.d.toFixed(2);
         const rb = bD / 2;
-        const bT = +(cand.bearing.B + 0.5).toFixed(1);
+        const bT = +cand.bearing.B.toFixed(2);   // 사용자 2026-12-03: 출력 보스 = 베어링 내경 × 베어링 폭만큼 돌출
         const coversPin = rb >= orbit + pinR + 0.05;
         const avoidsPin = rb <= orbit - pinR - 0.05;
         const clearsSun = bD > sunDa + 1.4;
         if (clearsSun && (coversPin || avoidsPin)) {
           bossD = bD;
           bossT = bT;
-          outerD = +(Math.max(bD + 1.2, 2 * (orbit + pinR) + 1.0, Math.min(ringDa - 1.0, bD + 2.0))).toFixed(2);
+          // 사용자 2026-12-03: 출력 캐리어 외경 = max(유성 구멍(니들 궤도) 덮개, 출력 베어링 카탈로그 어깨 치수). 어깨 치수 없으면 내경 + 2 (가정값)
+          // 판 외경 = 어깨 치수 ds(카탈로그, 없으면 내경 + 2 가정). 니들 궤도 덮개는 carrier-geometry가 최종 유성 구멍으로 보장 → 덮개 > ds 이면 장착 판정(어깨 상한)에서 탈락
+          minOuterD = +(Number.isFinite(cand.bearing.innerShoulderD) ? cand.bearing.innerShoulderD : bD + 2.0).toFixed(2);
         }
       }
 
@@ -909,7 +916,7 @@
           ? { d: pin, type: 'double', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null }
           : { d: pin, type: 'single', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null },
         carrier: out
-          ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, innerD: null, bossD, bossT, material: 'S45C' }
+          ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, minOuterD, innerD: null, bossD, bossT, material: 'S45C' }
           : { width: carrierW, outerD: null, innerD: null, bossT: 0, bossD: null, axialClearance: 0.2, material: 'S45C' },
       });
     });

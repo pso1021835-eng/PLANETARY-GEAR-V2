@@ -129,10 +129,19 @@
     inner.push(shoulder >= CHK ? chk('axial', '축방향 위치', 'ok', shoulder, CHK,
       `캐리어 판 어깨 ${f(shoulder, 2)} mm로 한쪽 위치 결정 · 반대쪽 고정은 고객 체결부 (사이트 범위 밖)`)
       : chk('axial', '축방향 위치', inC.outerD != null ? 'fail' : 'input', shoulder, CHK, `캐리어 판 어깨 ${f(shoulder, 2)} mm < ${CHK} mm — 내륜을 받칠 어깨 부족${inC.outerD != null ? '' : ' (자동 외경 — 캐리어 외경 확대 또는 어깨 링 검토)'}`, { path: `stages.${ci}.carrier.outerD`, value: +(d + 2 * CHK).toFixed(2), locked: inC.outerD != null }));
+    // 사용자 2026-12-03: 출력 베어링은 링기어에 맞아야 함 (구 AD-2 규칙 복원) — 링 외경 ≤ 베어링 외경, 링 피치원이 베어링 단면 안 (|링 피치원 − 롤러 피치원| ≤ (D − d)/2, 가정값 — 기본 설계 통과 기준)
+    { const lg = last.geo, ringOD = lg?.rims?.[2]?.diameter, ringPD = lg?.parts?.[2]?.d, mtR = ringPD && lg?.parts?.[2]?.z ? ringPD / lg.parts[2].z : null, dpB = ob.dp || (d + Do) / 2;
+      if (ringOD && ringPD && mtR) { const okOD = ringOD <= Do + TOL, dev = ringPD - dpB, band = (Do - d) / 2, okP = Math.abs(dev) <= band + TOL;
+        inner.push(okOD && okP ? chk('ringfit', '링기어 맞춤', 'ok', ringOD, Do, `링 외경 Ø${f(ringOD, 1)} ≤ 베어링 외경 Ø${f(Do, 1)} · 링 피치원 Ø${f(ringPD, 1)} ≈ 롤러 피치원 Ø${f(dpB, 1)} (차 ${f(dev, 1)} mm ≤ ±${f(band, 1)})`)
+          : chk('ringfit', '링기어 맞춤', 'fail', ringOD, Do, `${okOD ? '' : `링 외경 Ø${f(ringOD, 1)} > 베어링 외경 Ø${f(Do, 1)} · `}${okP ? '' : `링 피치원 Ø${f(ringPD, 1)}가 롤러 피치원 Ø${f(dpB, 1)}에서 ${f(dev, 1)} mm 벗어남 (허용 ±${f(band, 1)} = 베어링 단면 반폭) · `}출력 베어링이 링기어에 맞지 않는 설계`)); } }
+    // 사용자 2026-12-03: 내륜을 받치는 캐리어 판 외경은 카탈로그 어깨 상한 ds(max) 이하 — 넘으면 외륜(상대 회전)에 닿는 잘못된 설계
+    const dsMax = Number.isFinite(ob.innerShoulderD) ? ob.innerShoulderD : null;
+    if (dsMax != null) inner.push(car.outerD <= dsMax + TOL ? chk('dsmax', '어깨 상한', 'ok', car.outerD, dsMax, `캐리어 판 Ø${f(car.outerD, 2)} ≤ 카탈로그 어깨 상한 ds Ø${f(dsMax, 2)}`)
+      : chk('dsmax', '어깨 상한', 'fail', car.outerD, dsMax, `캐리어 판 Ø${f(car.outerD, 2)} > 카탈로그 어깨 상한 ds Ø${f(dsMax, 2)} — 외륜에 닿음 (니들 궤도를 덮으면서 어깨 상한을 지키려면 더 큰 출력 베어링 필요)`));
     inner.push(fitCheck('inner', d, `내륜–${seatName}`, `${seatName} 외경`));
     const si = worst(inner.map(x => x.status));
     // 회전 관계: 안착·고정 항목(+ 끼워맞춤)에 미달이 있으면 미성립, 입력 필요가 남으면 확인 필요, 모두 충족일 때만 확정
-    const MOUNT = ['seatD', 'seatL', 'axial', 'fit'], mount = inner.filter(x => MOUNT.includes(x.key));
+    const MOUNT = ['seatD', 'seatL', 'axial', 'dsmax', 'ringfit', 'fit'], mount = inner.filter(x => MOUNT.includes(x.key));
     const pend = mount.filter(x => x.status === 'input').map(x => '내륜 ' + x.label);
     const rotationState = mount.some(x => x.status === 'fail' && x.key !== 'fit') ? 'fail' : pend.length ? 'input' : 'ok';
     return { bearing: { name: ob.name || '', d, D: Do, B, src: dimSrc },
@@ -406,5 +415,49 @@
     'D4': { view: 'out', title: '가공 가능 검사 (최소 두께)', f: [] },
   };
 
-  globalThis.PGDChecks = { ensure, compute, outBearingFit, OB_FIT_STD, ringReaction, applyNeedles, migrateNeedles, FORMS, needleCalc, assemblySteps };
+  // ------------------------------------------------------------ 유성핀 · 니들 자동 선정 (사용자 규칙 2026-12-03)
+  // ① 유성핀: 1 mm 단위, 굽힘 강도(엔진 핀 굽힘 안전율 ≥ 1, 듀티 · 피크 · 비상 중 최저)를 만족하는 가장 작은 지름
+  // ② 니들: 지름 0.5 mm 단위 2 ~ 4 mm 자동 — 림이 허용하는 지름 중 유성 베어링 수명 ≥ 목표 · 정적 s0 ≥ 요구를 만족하는 가장 작은 것
+  //    (없으면 림이 허용하는 가장 큰 지름 + '수명 미달' 표시)
+  // ③ 유성 구멍 = 핀 + 2 · 니들 지름, 림 두께(유성 이뿌리원 − 구멍)/2 ≥ 1.2 × 2.25 m 우선 (넘으면 '림 부족' 표시)
+  const NEEDLE_DW = [2, 2.5, 3, 3.5, 4], PIN_MAX = 20, fin = Number.isFinite;
+  // opt.uMax: 핀 · 니들 이용률 상한 (기본 1). 밸런스 엔진은 기어 우선 순서 max(0.7, 기어 이용률 × 0.92)를 넘김 → 핀 S ≥ 1/u, 니들 수명 ≥ 목표 × u^(−1/0.3), s0 ≥ 요구 / u
+  function sizePinNeedle(D, opt = {}) {
+    const E = globalThis.PGD, u = opt.uMax > 0 ? Math.min(1, opt.uMax) : 1, life = (D.req?.lifeH || 20000) * Math.pow(u, -1 / 0.3), s0req = (D.req?.s0 || 1) / u, Sreq = 1 / u, out = [], n = D.config?.stages || D.stages.length;
+    ensure(D);
+    for (let i = 0; i < n; i++) {
+      const st = D.stages[i], N = D.needle?.[i]; if (!st || !N || !N.use || !st.pin) continue;
+      const reset = () => { N.Z = null; N.Lw = null; if (st.bearing) delete st.bearing.calc; };
+      const setPin = d => { st.pin.d = d; reset(); }, setDw = w => { N.Dw = w; reset(); };
+      const ctx0 = E.prepare(D); if (ctx0.errors?.length) { out.push({ stage: i + 1, error: ctx0.errors[0] }); continue; }
+      const m = st.m, dfP = ctx0.stages[i].geo.parts[1].df, rimMin = 1.2 * 2.25 * m, maxBore = dfP - 2 * rimMin;
+      const bendS = () => { applyNeedles(D); const ctx = E.prepare(D); if (ctx.errors?.length) return NaN; const cp = E.carrierPin(ctx, D)[i]; return cp ? cp.Sbend : NaN; };
+      setDw(2);                                             // 핀을 고르는 동안은 가장 얇은 니들 (림 여유 최대)
+      let d = Math.max(2, Math.round(st.pin.d || 2)); setPin(d);
+      let S = bendS();
+      if (fin(S) && S > 0) { const dn = Math.max(2, Math.ceil(d * Math.pow(Sreq / S, 1 / 3) - 1e-9)); if (dn !== d) { d = dn; setPin(d); S = bendS(); } }   // σ ∝ 1/d³ 첫 추정
+      while (fin(S) && S < Sreq && d < PIN_MAX) { d++; setPin(d); S = bendS(); }
+      while (d > 2) { setPin(d - 1); const S2 = bendS(); if (fin(S2) && S2 >= Sreq) { d--; S = S2; } else { setPin(d); break; } }
+      // 처짐 기준 (사용자 2026-12-03, 엔진 계산): 핀 처짐 · 기울기 → 치폭 방향 하중 쏠림. 핀 1 mm 증가가 그 단 기어 허용 토크를 2 % 이상 올리면 처짐이 지배 → 키움 (2 % = 가정값)
+      const gearCap = () => { applyNeedles(D); let R; try { R = E.analyze(D); } catch (e) { return NaN; } if (R.errors?.length) return NaN;
+        const rows = (R.rated?.rows || []).filter(r => r.stage === i + 1), SHr = D.req?.SH || 1, SFr = D.req?.SF || 1.4;
+        return rows.length ? Math.min(...rows.map(r => Math.min((r.SH / SHr) ** 2, r.SF / SFr))) : NaN; };
+      let cap = gearCap(), stiffSteps = 0;
+      while (fin(cap) && d + 1 + 2 * 2 <= maxBore + 1e-9 && d < PIN_MAX) { setPin(d + 1); const c2 = gearCap(); if (fin(c2) && c2 >= cap * 1.02) { d++; cap = c2; stiffSteps++; S = bendS(); } else { setPin(d); break; } }
+      const fits = NEEDLE_DW.filter(w => d + 2 * w <= maxBore + 1e-9);
+      let pick = null, tried = [];
+      for (const w of fits) { setDw(w); applyNeedles(D); let R; try { R = E.analyze(D); } catch (e) { continue; } if (R.errors?.length) continue;
+        const b = (R.bearings || []).find(x => x.stage === i + 1); if (!b) continue; const s0 = b.governing?.s0 ?? Infinity; tried.push({ Dw: w, L10h: b.L10h, s0 });
+        if (b.L10h >= life && s0 >= s0req) { pick = w; break; } }
+      if (pick == null) setDw(fits.length ? fits[fits.length - 1] : 2); else setDw(pick);
+      applyNeedles(D);
+      const bore = d + 2 * N.Dw;
+      out.push({ stage: i + 1, pin: d, Sbend: S, pinOk: fin(S) && S >= Sreq, uMax: u, stiffSteps, Dw: N.Dw, bore, maxBore: +maxBore.toFixed(3), rim: +((dfP - bore) / 2).toFixed(3), rimMin: +rimMin.toFixed(3),
+        rimOk: bore <= maxBore + 1e-9, needleOk: pick != null, tried });
+    }
+    D.sizing = { rule: 'pin1mm-bend · needle0.5-2to4-life · rim-first (2026-12-03)', stages: out };
+    return out;
+  }
+
+  globalThis.PGDChecks = { ensure, compute, outBearingFit, OB_FIT_STD, ringReaction, applyNeedles, sizePinNeedle, migrateNeedles, FORMS, needleCalc, assemblySteps };
 })();

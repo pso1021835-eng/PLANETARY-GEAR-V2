@@ -21,7 +21,7 @@
     bStep: 0.5,               // 치폭 반올림 (mm)
     bMinPerMod: 5, bMinAbs: 2.5,       // 치폭 하한 = max(2.5, 5·m) — 가공 한계(가정값)
     bMaxPerD1: 1.5,                    // 치폭 상한 = 1.5 × 썬 기준원 지름 — 치폭 방향 하중 쏠림 한계(가정값)
-    pinD: [2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 10, 12],
+    pinD: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],   // 1 mm 단위 (사용자 2026-12-03)
     wallMin: { double: 1.5, single: 3 }, wallStep: 0.5,   // 캐리어 판 두께 하한(가공 · 가정값)
     iters: 7,
     ratioTol: 0.01,           // 감속비 오차 ≤ 1 %
@@ -97,7 +97,7 @@
   // 출력 베어링 장착 성립: 보스 외경 = 베어링 내경, 보스 길이 ≥ 내륜 폭, 받침 어깨 ≥ 0.5 mm (사이트 2-8 판정과 같은 기준)
   function mountFails(Rlike, D, L, C) {
     if (!C?.outBearingFit) return [];
-    try { const fit = C.outBearingFit(Rlike, D, L); return (fit?.inner?.checks || []).filter(c => ['seatD', 'seatL', 'axial'].includes(c.key) && c.status !== 'ok').map(c => `출력 베어링 장착 — ${c.label}: ${c.note}`); }
+    try { const fit = C.outBearingFit(Rlike, D, L); return (fit?.inner?.checks || []).filter(c => ['seatD', 'seatL', 'axial', 'dsmax', 'ringfit'].includes(c.key) && c.status !== 'ok').map(c => `출력 베어링 장착 — ${c.label}: ${c.note}`); }
     catch (e) { return ['출력 베어링 장착 계산 실패']; }
   }
   function mountOk(D, env) {        // 해석 없이 빠르게(기하만)
@@ -137,15 +137,11 @@
         const ok = tryStep(() => { st.b = bNew; if (old.wall > 0) setWall(st, old.wall); }, () => { st.b = old.b; st.carrier.width = old.w; }, e2 => true);
         if (ok) { changed = true; log.push(`${i + 1}단 치폭 ${old.b} → ${bNew} (기어 U ${g.U.toFixed(2)})`); }
       }
-      // (b) 핀 지름: 핀 강도 · 유성 베어링이 기어보다 먼저 오지 않는 가장 작은 지름
-      for (let i = 0; i < n; i++) {
-        const st = stageOf(D, i), lim = structLimit(ev.U);
-        const pinU = () => Math.max(stageRows(ev.U, i, 'structure', /핀/), stageRows(ev.U, i, 'bearing', /유성/));
-        const cur = st.pin.d, k = RULE.pinD.indexOf(cur) >= 0 ? RULE.pinD.indexOf(cur) : RULE.pinD.findIndex(d => d >= cur);
-        if (pinU() > lim) { for (let j = k + 1; j < RULE.pinD.length; j++) { const d = RULE.pinD[j]; if (tryStep(() => setPin(D, i, d), () => setPin(D, i, cur), e2 => true)) { changed = true; log.push(`${i + 1}단 핀 Ø${cur} → Ø${d} (핀 · 베어링 U 초과)`); if (pinU() <= structLimit(ev.U)) break; } else break; } }
-        else if (k > 0) { const d = RULE.pinD[k - 1], before = ev;
-          const ok = tryStep(() => setPin(D, i, d), () => setPin(D, i, cur), e2 => { const l2 = structLimit(e2.U); return Math.max(stageRows(e2.U, i, 'structure', /핀/), stageRows(e2.U, i, 'bearing', /유성/)) <= l2 && e2.mass <= before.mass + 1e-9 && e2.U.gearU <= Math.max(1, before.U.gearU) + 1e-9; });
-          if (ok) { changed = true; log.push(`${i + 1}단 핀 Ø${cur} → Ø${d} (과잉 축소)`); } }
+      // (b) 유성핀 · 니들: 사용자 규칙 2026-12-03 — 핀 1 mm 단위 굽힘 강도, 니들 Ø2~4(0.5) 수명, 유성 구멍 = 핀 + 2Dw · 림 두께 우선 (checks.sizePinNeedle)
+      if (env.C && env.C.sizePinNeedle) {
+        const sig = () => JSON.stringify([D.stages.map(s2 => s2.pin && s2.pin.d), (D.needle || []).map(x => x && x.Dw)]), before = sig();
+        try { env.C.sizePinNeedle(D, { uMax: structLimit(ev.U) }); } catch (e) { }   // 기어 우선 순서: 핀 · 니들 이용률 ≤ max(0.7, 기어 × 0.92)
+        if (sig() !== before) { const e2 = evaluate(D, env); evals++; if (e2.ok) { ev = e2; changed = true; log.push(`핀 · 니들 자동 선정 ${D.stages.slice(0, n).map((s2, k) => `${k + 1}단 핀 Ø${s2.pin.d} · 니들 Ø${D.needle[k] && D.needle[k].Dw}`).join(' / ')}`); } }
       }
       // (c) 캐리어 판 두께: 기둥 · 면압이 기어보다 먼저 오지 않는 가장 얇은 판
       for (let i = 0; i < n; i++) {
@@ -234,7 +230,11 @@
     }
     pool.sort((p, q) => p.proj - q.proj);
     // ①-2 치폭 보정: 가벼운 순 상위는 강도 해석 1회로 "한계에 맞는 치폭"을 구해 질량을 다시 계산 (DB 추정 치폭은 오차가 큼)
-    const nFix = Math.min(pool.length, opt.exhaustive ? RULE.fixTopExhaustive : RULE.fixTop), fixed = [];
+    const nFix = Math.min(pool.length, opt.fixTop || (opt.exhaustive ? RULE.fixTopExhaustive : RULE.fixTop)), fixed = [];
+    // 분포 기록(opt.record): 치폭을 맞춘 뒤 한 번 더 계산해 점 하나로 남긴다 — 정답 탐색에는 영향 없음
+    const rec = (D, ev, kind, x) => { if (!opt.record || !ev || !ev.ok) return; const parts = byPart(ev.U), mx = parts.length ? parts[0].U : 0, mean = parts.length ? parts.reduce((a, p) => a + Math.min(p.U, 1.2), 0) / parts.length : 0;
+      opt.record.push({ kind, mass: ev.mass, OD: ev.OD, H: ev.H, cap: ev.R.reducerCap, maxU: mx, bal: mx > 0 ? mean / mx : 0, gearU: ev.U.gearU, brgU: ev.U.brgU, strU: ev.U.strU, gov: ev.U.gov ? ev.U.gov.part + ' ' + ev.U.gov.mode : '', ok: ev.hard.length === 0 && mx <= 1 + 1e-9,
+        type: x.type, n: [x.a.n, x.b.n], m: [x.a.m, x.b.m], z: [[x.a.zs, x.a.zp, x.a.zr], [x.b.zs, x.b.zp, x.b.zr]], i: [x.a.i, x.b.i], b: D.stages.slice(0, 2).map(st => st.b), brg: D.outBearing?.name || '' }); };
     for (let q = 0; q < nFix; q++) {
       if (opt.signal?.aborted) break;
       const p = pool[q]; let D; try { D = build(p.x, p.brg[0]); } catch (e) { continue; }
@@ -246,6 +246,7 @@
       const x2 = { ...p.x, e: { ...p.x.e, b1: bs[0], b2: bs[1] } }; let g2; try { g2 = geo(build(x2, p.brg[0])); } catch (e) { continue; }
       if (g2.err || g2.mount) { bump((g2.err || '출력 베어링 내경에 맞는 캐리어 보스 불가').replace(/^\d단 /, '').replace(/[\d.]+/g, '#').slice(0, 36)); continue; }
       fixed.push({ x: x2, brg: p.brg, proj: g2.mass });
+      if (opt.record) { try { const D2 = build(x2, p.brg[0]), e2 = evaluate(D2, env); evals++; rec(D2, e2, 'scan', x2); } catch (e) { } }
       if (opt.onProgress && q % 8 === 0) { opt.onProgress({ phase: 'scan', pct: 30 + Math.round(q / nFix * 25), found: fixed.length }); await new Promise(r => setTimeout(r, 0)); }
     }
     pool.length = 0; pool.push(...fixed.sort((p, q) => p.proj - q.proj));
@@ -264,7 +265,8 @@
         got = { ...r, type: x.type, ratio, bearing: bE.b, stages: r.D.stages.slice(0, 2).map(s => ({ m: s.m, s: s.s, p: s.p, R: s.r || s.s + 2 * s.p, n: s.n, b: s.b, beta: s.beta || 0, pin: s.pin.d })), cap: r.U.Tlim, vol: r.OD * r.OD * r.H };
         break;
       }
-      if (got) { res.push(got); if (got.mass < bestMass) { bestMass = got.mass; bestProj = Math.min(bestProj, proj); } }
+      if (got) { if (opt.record) rec(got.D, { ok: true, mass: got.mass, OD: got.OD, H: got.H, R: got.R, U: got.U, hard: got.hard }, 'bal', x);
+        res.push(got); if (got.mass < bestMass) { bestMass = got.mass; bestProj = Math.min(bestProj, proj); } }
       if (opt.onProgress) { opt.onProgress({ phase: 'eval', pct: Math.min(99, 55 + Math.round(Math.max(0, evals - nFix) / Math.max(1, budget - nFix) * 45)), found: res.length }); await new Promise(r => setTimeout(r, 0)); }
     }
     const complete = !(evals >= budget);                          // 예산 안에 가지치기 조건까지 도달 = 훑은 범위 안에서는 끝까지 봄
