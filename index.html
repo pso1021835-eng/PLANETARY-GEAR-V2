@@ -11,7 +11,7 @@ h1{font-size:17px;margin:0 18px 0 0;font-weight:800}
 .ib[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#2a2018;border:1px solid var(--line);padding:3px 8px;border-radius:6px;font-size:12px;z-index:20}
 .vwrap{position:relative;margin-right:6px}
 .vchip{display:flex;align-items:center;gap:10px;background:#1c1612;border:1px solid var(--line);border-radius:18px;padding:5px 8px 5px 14px;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.vchip .k{color:var(--mute)}.vchip .sep{width:1px;height:14px;background:var(--line)}
+.rl{margin:6px 0;font-size:11.5px}.rl summary{cursor:pointer;color:var(--acc)}.rl div{padding:5px 0;border-bottom:1px solid var(--line);line-height:1.45}.rl small{display:block;color:var(--mute)}.rl i{font-style:normal;opacity:.8}.vchip .k{color:var(--mute)}.vchip .sep{width:1px;height:14px;background:var(--line)}
 .vchip .vb{border-radius:12px;padding:2px 9px;font-weight:700;font-size:12px}.vchip .vb.ok{background:#1f3a2a;color:var(--ok)}.vchip .vb.bad{background:#3d1f1b;color:var(--bad)}
 .vlist{position:absolute;right:0;top:40px;width:430px;max-height:420px;overflow:auto;background:#1c1612;border:1px solid var(--line);border-radius:10px;padding:8px 10px;z-index:40;display:none;font-size:12.5px}
 .vlist.open{display:block}.vlist .vr{display:flex;justify-content:space-between;gap:10px;padding:4px 2px;border-bottom:1px solid #2a221c}.vlist .vr b{white-space:nowrap}.vlist .vr.bad b{color:var(--bad)}.vlist .vr.ok b{color:var(--ok)}
@@ -284,6 +284,8 @@ footer b{color:var(--text)}
     c.innerHTML = `<div class="hd"><b>${N[sel] || sel}</b><span class="x" id="cx">✕</span></div>
       ${s ? `<div class="vd"><span>치면 / 치근 안전율</span><b style="color:var(--${level(sel) === 'ok' ? 'ok' : level(sel)})">${s.SH.toFixed(2)} / ${s.SF.toFixed(2)}</b></div>` : ''}
       ${sch.map(f => `<label>${f.label.replace(/\s*\(.*\)/, '')}<input data-p="${f.path}" type="number" step="any" value="${f.value ?? ''}" placeholder="${f.auto != null ? (+f.auto).toFixed(2) : '자동'}" ${f.lock ? 'disabled' : ''}></label>`).join('')}
+      ${(() => { const m = /^carrier(\d)$/.exec(sel), rl = m ? R.ctx?.stages?.[+m[1] - 1]?.carrier?.rules : null; if (!rl || !rl.length) return '';
+        return `<details class="rl"><summary>생성 규칙 · 이유 (${rl.length})</summary>${rl.map(x => `<div><b>${x.k}</b> ${x.v}<small>${x.why} <i>[${x.src}]</i></small></div>`).join('')}</details>`; })()}
       <button class="more">자세히</button>`;
     c.style.display = 'block';
     const row = document.querySelector(`.it[data-id="${sel}"]`), nav = document.querySelector('#tree').getBoundingClientRect();
