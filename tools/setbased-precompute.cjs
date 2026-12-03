@@ -7,7 +7,7 @@ const outDir = path.join(__dirname, '_sb', 'pre'); fs.mkdirSync(outDir, { recurs
 const fin = Number.isFinite;
 if (process.argv.includes('--merge')) {
   const by = {};
-  for (const f of fs.readdirSync(outDir)) { const m = f.match(/^T([\d.]+)_S([\d.]+)\.json$/); if (!m) continue; (by[m[1]] = by[m[1]] || {})[m[2]] = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8')); }
+  for (const f of fs.readdirSync(outDir)) { const m = f.match(/^T([\d.]+)_S([\d.]+)(_r\d+-\d+)?\.json$/); if (!m) continue; const L = ((by[m[1]] = by[m[1]] || {})[m[2]] = by[m[1]][m[2]] || {}); Object.assign(L, JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'))); }   // 감속비 구간 조각(_r) 합치기
   const dst = path.join(root, 'data', 'sb'); fs.mkdirSync(dst, { recursive: true }); const index = [];
   for (const [T, layers] of Object.entries(by)) { const body = JSON.stringify({ schema: 'pgd-sb-pre/1', T: +T, k: 0.92, ratioTol: 1, layers }); fs.writeFileSync(path.join(dst, `T${T}.json`), body); index.push({ T: +T, S: Object.keys(layers).map(Number).sort(), kb: Math.round(body.length / 1024) }); }
   index.sort((a, b) => a.T - b.T); fs.writeFileSync(path.join(dst, 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), basis: '6급 · KA 1.25 · 20,000 h · 입력 2000 rpm · 외력 Fr 4T · Fa 1.5T · M 0.5T · 기어 우선 k 0.92 · 감속비 ±1 %', files: index }));
@@ -19,7 +19,7 @@ require(path.join(root, 'viewer3d.js')); require(path.join(root, 'checks.js'));
 const V2 = require(path.join(root, 'recommend-v2.js')), BAL = require(path.join(root, 'balance-engine.js')), SB = require(path.join(root, 'setbased.js'));
 const db = require(path.join(root, 'stage-db.js')), lib = JSON.parse(fs.readFileSync(path.join(root, 'setbased-lib.json'), 'utf8'));
 const T = +process.argv[2], S = +process.argv[3], K = 0.92, DMAX = 120, IS = [];
-{ const only = process.argv.indexOf('--only'); if (only > 0) IS.push(+process.argv[only + 1]); else for (let i = 8; i <= 40; i++) IS.push(i); }
+{ const only = process.argv.indexOf('--only'), rg = process.argv.indexOf('--range'); if (only > 0) IS.push(+process.argv[only + 1]); else if (rg > 0) { for (let i = +process.argv[rg + 1]; i <= +process.argv[rg + 2]; i++) IS.push(i); } else for (let i = 8; i <= 40; i++) IS.push(i); }
 const NV = 6, KEEP = 30, BIN = 5;
 const mk = (n, I) => { const D = E.defaultDesign(); D.config.stages = n; D.config.sharedRing = false; D.stages = Array.from({ length: n }, () => structuredClone(D.stages[0])); D.stages.forEach(s => { s.grade = 6; });
   D.materials = Array.from({ length: n }, () => D.materials.slice(0, 3)).flat();
@@ -61,5 +61,5 @@ for (const I of IS) {
   out[I] = { n: all.length, cand: bb.pool.length, tested: bb.tested, ok2: bb.ok2, bearingsSeen: bb.bearingsSeen, bucketBest: Object.fromEntries(Object.entries(bb.bucketBest).map(([k, x]) => [k, +x.total.toFixed(1)])), entries };
   process.stdout.write(`i${I}:${entries.length}/${all.length} `);
 }
-fs.writeFileSync(path.join(outDir, `T${T}_S${S.toFixed(1)}${IS.length === 1 ? '_only' + IS[0] : ''}.json`), JSON.stringify(out));
+{ const rg = process.argv.indexOf('--range'); fs.writeFileSync(path.join(outDir, `T${T}_S${S.toFixed(1)}${rg > 0 ? `_r${IS[0]}-${IS[IS.length - 1]}` : IS.length === 1 ? '_only' + IS[0] : ''}.json`), JSON.stringify(out)); }
 console.log(`\nT${T} S${S} 완료 ${((Date.now() - t0) / 1000).toFixed(0)} s`);
