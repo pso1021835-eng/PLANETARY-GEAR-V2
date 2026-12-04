@@ -84,6 +84,11 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     const vJ = J2.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)'), vR = R2.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)');
     ok(R2.engine.capacityAdj && vR.value < vJ.value * (1 - 1e-4) && vR.ok === (vR.value >= d2.req.Trated) && Math.abs(R2.capacityLife - vR.value) < 1e-9, `탄성 지지: 허용 토크 판정도 함께 내려감 (${vJ.value.toFixed(2)} → ${vR.value.toFixed(2)} N·m, ${vR.ok ? '충족' : '미달'})`);
     ok(!R.engine.capacityAdj && R.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)').value === J.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)').value, '탄성 지지: 불리해지지 않으면 허용 토크 판정은 그대로'); }
+  // 숨은 낙관 가정 표시: 잇줄 오차 상쇄형 식(판정)과 상쇄 없는 식의 차이를 경고로 보여 준다 — 판정은 바꾸지 않음
+  { const d = JSON.parse(JSON.stringify(designs[designs.length - 1][1])); C.ensure(d); C.applyNeedles(d); const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R = E.analyze(d), b = R.engine.band;
+    ok(b && b.length === 2 && b.every(x => x.SHadd < x.SH && x.KHbAdd > x.KHb && x.fbxAdd > x.fbx), `상쇄 가정: 1단 치면 안전율 ${b && b[0].SH.toFixed(2)} → ${b && b[0].SHadd.toFixed(2)}, 2단 ${b && b[1].SH.toFixed(2)} → ${b && b[1].SHadd.toFixed(2)} (상쇄 없이 더하면)`);
+    ok((R.warns || []).some(w => /상쇄/.test(w)) && R.verdict.map(v => v.ok).join('') === J.verdict.map(v => v.ok).join(''), '상쇄 가정: 경고로 표시 · 판정은 그대로');
+    ok(R.engine.ms < 400, `Rust 계산 시간 ${R.engine.ms.toFixed(0)} ms (추가 계산 포함)`); }
   // 유성 측면 끝 R (RS-JOINT-1 J4): 기본은 표시만(판정 불변), 설정을 켜면 판정 계산에 반영되어 안전율이 내려간다
   { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(d); C.applyNeedles(d);
     const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R0 = E.analyze(d), e0 = R0.edgeR && R0.edgeR[0];

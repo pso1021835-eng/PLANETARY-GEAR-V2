@@ -215,7 +215,7 @@
   const MESH = { sp: 0, pr: 1 }, ROWS = [['sun', 0, 0], ['p_sp', 0, 1], ['p_pr', 1, 1], ['ring', 1, 2]];
   let mode = 'rs'; try { mode = (root.localStorage && root.localStorage.getItem('pgd-engine')) || 'rs'; } catch (e) { }
   function overlay(R, D, E) {
-    const t0 = (root.performance || Date).now(), info = { name: 'rust', ok: false, cover: COVER, diffs: [] };
+    const t0 = (root.performance || Date).now(), info = { name: 'rust', ok: false, cover: COVER, diffs: [], notes: [] };   // notes = 판정 목록 아래에 보이는 '가정 주의' 줄
     try {
       const inp = toCaseInput(D, E), out = evalInput(inp), m = out.metrics, n = R.ctx.stages.length;
       const js0 = R.rated.rows.map(r => ({ SH: r.SH, SF: r.SF }));   // 교체 전 값 (허용 토크 보정용)
@@ -248,8 +248,19 @@
             if (fin(eSH) && eSH < row.SH * (1 - 1e-9)) { eb.worst = Math.min(eb.worst, eSH / row.SH - 1); row.SH = eSH; if (fin(me[`sigma_h_${s}_${tag}_mpa`])) row.H = me[`sigma_h_${s}_${tag}_mpa`]; hit = true; }
             if (fin(eSF) && eSF < row.SF * (1 - 1e-9)) { eb.worst = Math.min(eb.worst, eSF / row.SF - 1); row.SF = eSF; if (fin(me[`sigma_f_${s}_${tag}_mpa`])) row.F = me[`sigma_f_${s}_${tag}_mpa`]; hit = true; }
             if (hit) { eb.rows++; eb.list.push(`${i + 1}단 ${tag}`); if (row.f) { for (const [k, key] of [['KHb', `khb_${s}_${mt}`], ['KFb', `kfb_${s}_${mt}`], ['fshPin', `f_sh_pin_${s}_${mt}_um`], ['fbx', `fbx_${s}_${mt}_um`], ['fby', `fby_${s}_${mt}_um`]]) if (fin(me[key])) row.f[k] = me[key]; } } } }
-        info.embed = eb; if (eb.rows) info.diffs.push({ label: '핀 박힘부 탄성 지지 (불리한 쪽 적용)', js: '완전 고정 가정', rs: `${eb.rows}행 · 최대 ${(eb.worst * 100).toFixed(1)} %` });
+        info.embed = eb; if (eb.rows) info.notes.push({ k: '핀 박힘부 탄성 지지 반영', v: `${eb.rows}곳 안전율 최대 ${(eb.worst * 100).toFixed(1)} %`, why: '핀이 구멍에서 기우는 것을 반영해 불리한 쪽 값을 판정에 사용 (지지 계수는 가정)' });
+        if (eb.rows) info.diffs.push({ label: '핀 박힘부 탄성 지지 (불리한 쪽 적용)', js: '완전 고정 가정', rs: `${eb.rows}행 · 최대 ${(eb.worst * 100).toFixed(1)} %` });
       } catch (e) { info.embedErr = String(e.message || e).slice(0, 120); } }
+      // 숨은 낙관 가정 표시 ① 잇줄 오차 상쇄 (2026-12-04 점검): 지금 판정 기준(ISO 6336-1 방법 C, KISSsoft 기본과 같음)은 치폭 방향 어긋남을
+      //   F_βx = |1.33·f_sh − f_Hβ5| — 변형과 제조 오차가 서로 상쇄되는(접촉 무늬가 유리하게 맞춰진) 경우의 식으로 계산하고, 캐리어 핀 구멍 평행도는 넣지 않는다.
+      //   상쇄 없이 더하는 식(F_βx = f_ma + 1.33·f_sh, f_ma = 등급 공차 + 평행도의 제곱합)으로 한 번 더 계산해 차이를 보여 준다. 판정은 바꾸지 않는다(기준 변경은 사용자 결정)
+      if (D.loads?.basis !== 'ideal' && (inp.load.rating_basis === 'iso')) { try { const ip = JSON.parse(JSON.stringify(inp)); ip.load.rating_basis = 'tolerance'; ip.load.fma_mode = 'rss'; const mt = evalInput(ip).metrics, band = [];
+        for (let i = 0; i < n; i++) { const s = `s${i + 1}`, tags = ROWS.map(r => r[0]), mn = (o, p) => Math.min(...tags.map(t => o[`${p}_${s}_${t}`]).filter(fin));
+          band.push({ stage: i + 1, SH: mn(m, 'sh'), SF: mn(m, 'sf'), SHadd: mn(mt, 'sh'), SFadd: mn(mt, 'sf'), KHb: Math.max(m[`khb_${s}_sp`], m[`khb_${s}_pr`]), KHbAdd: Math.max(mt[`khb_${s}_sp`], mt[`khb_${s}_pr`]), fbx: Math.max(m[`fbx_${s}_sp_um`], m[`fbx_${s}_pr_um`]), fbxAdd: Math.max(mt[`fbx_${s}_sp_um`], mt[`fbx_${s}_pr_um`]) }); }
+        info.band = band; const w = band.reduce((a, b) => b.SHadd / b.SH < a.SHadd / a.SH ? b : a), SHr = D.req.SH || 1;
+        if (w.SHadd < w.SH * 0.95) info.notes.push({ k: '가정 주의 · 잇줄 오차 상쇄', v: `${w.stage}단 치면 안전율 ${w.SH.toFixed(2)} → ${w.SHadd.toFixed(2)}${w.SHadd < SHr ? ' (미달)' : ''}`, why: '지금 판정은 변형과 잇줄 제조 오차가 서로 상쇄된다고 보는 규격식(접촉 무늬가 유리하게 맞춰진 경우, KISSsoft 기본과 같음). 오른쪽 값은 상쇄 없이 등급 공차 · 캐리어 핀 구멍 평행도를 더한 경우' });
+        if (w.SHadd < w.SH * 0.95) (R.warns ||= []).push(`치폭 하중 분포 가정: 지금 판정은 잇줄 오차와 변형이 서로 상쇄된다고 보는 규격식(접촉 무늬가 유리하게 맞춰진 경우)입니다. 상쇄 없이 더하면 ${w.stage}단 치면 안전율 ${w.SH.toFixed(2)} → ${w.SHadd.toFixed(2)}${w.SHadd < SHr ? ' (기준 미달)' : ''}, K_Hβ ${w.KHb.toFixed(2)} → ${w.KHbAdd.toFixed(2)}`);
+      } catch (e) { info.bandErr = String(e.message || e).slice(0, 120); } }
       // 유성 측면 끝 R 영향 (참고 표시): R을 유효 치폭에 반영해 한 번 더 계산 → 단별 최소 안전율 변화. 판정에 이미 반영한 설계(edgeRStrength)는 반대로 '반영 전' 값과 비교
       try { const on = D.config?.edgeRStrength === true, alt = evalInput(toCaseInput(D, E, { edgeR: !on })).metrics, withR = on ? m : alt, noR = on ? alt : m, er = [];
         for (let i = 0; i < n; i++) { const s = `s${i + 1}`, tags = ROWS.map(r => r[0]), mn = (o, p) => Math.min(...tags.map(t => o[`${p}_${s}_${t}`]).filter(fin));

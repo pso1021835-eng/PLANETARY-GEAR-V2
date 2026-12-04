@@ -316,6 +316,7 @@ footer b{color:var(--text)}
       b.onclick = ev => { ev.stopPropagation(); if (!can) return; PGDRS.setMode(rs ? 'js' : 'rs'); calc(); mount(); };
       $('#vchip').appendChild(b); }
     $('#vlist').innerHTML = [...failed, ...na, ...list.filter(x => !miss(x) && x.ok)].map(x => `<div class="vr ${miss(x) ? '' : x.ok ? 'ok' : 'bad'}"><span>${x.k}</span><b>${fv(x.value)}${x.target != null ? ' <span style="color:var(--mute);font-weight:400">/ ' + fv(x.target) + '</span>' : ''} <span style="color:var(--mute);font-weight:400">${x.unit || ''}</span></b></div>`).join('') || '<div class="vr">판정 항목 없음</div>';
+    { const notes = (R.engine && R.engine.notes) || []; if (notes.length) $('#vlist').innerHTML += notes.map(x => '<div class="vr" title="' + String(x.why || '').replace(/"/g, '&quot;') + '" style="opacity:.85"><span>' + x.k + '</span><b style="font-weight:400;color:var(--mute)">' + x.v + '</b></div>').join(''); }
     $('#foot').innerHTML = `<span class="sp" style="flex:1"></span><span>드래그 회전 · 휠 확대 · 부품 클릭 = 선택</span>`;
   }
   document.addEventListener('click', e => { const l = $('#vlist'); if (!l) return; if (e.target.closest('#vchip')) l.classList.toggle('open'); else if (!e.target.closest('#vlist')) l.classList.remove('open'); });
