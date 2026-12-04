@@ -42,7 +42,7 @@ for (const I of IS) {
   const seenBin = new Set(); for (const x of all) { const bk = `${Math.floor(x.OD / BIN)}|${cls(x)}`; if (!seenBin.has(bk)) { seenBin.add(bk); keep.set(key(x), x); } }
   verifySet.forEach(x => keep.set(key(x), x));   // 버킷별 검증 대상은 반드시 보관
   const list = [...keep.values()].sort((p, q) => p.mass - q.mass);
-  // 검증: 상위 NV개를 2단 전체 해석 + 기존 밸런스 재조정 (재조정된 치폭 · 핀 · 캐리어 폭을 그대로 저장 → 사이트에서 같은 설계로 다시 만듦)
+  // 검증: 상위 조합을 2단 전체 해석하고 밸런스에서 정한 치폭 · 핀 · 1단 핀 지지 · 캐리어 폭을 저장
   const entries = list.map((x, n) => {
     const e = { t: x.type, n3: x.n3 ? 1 : 0, i: r4(x.ratio), OD: +x.OD.toFixed(2), m: +x.mass.toFixed(1), b: [x.b1, x.b2], brg: x.brg,
       U: [x.fa.Ug, x.fa.Ub, x.fa.Us, x.fb.Ug, x.fb.Ub, x.fb.Us, x.fb.Uob].map(v => fin(v) ? +v.toFixed(3) : null), gm: [x.fa.gearMode || '', x.fb.gearMode || ''], st: [st(x.a), st(x.b)] };
@@ -53,8 +53,9 @@ for (const I of IS) {
       D.stages.forEach((s2, i) => { s2.carrier = s2.carrier || {}; s2.carrier.groove = null; s2.carrier.axialClearance = null; if (i > 0 && s2.sunBearing == null) s2.sunBearing = 'auto'; });
       const bal = BAL.balance(D, env);
       if (bal.ok && bal.U) { const B = bal.D, parts = BAL.byPart(bal.U).slice(0, 12).map(p => [p.part, p.mode, +p.U.toFixed(3)]);
+        const { type, holeMode, depth, wall } = B.stages[0].pin;
         e.v = { ok: bal.feasible ? 1 : 0, m: +(bal.mass * 1000).toFixed(1), OD: +(+bal.OD).toFixed(2), H: +(+bal.H || 0).toFixed(1), maxU: +bal.U.maxU.toFixed(3), why: bal.why || '',
-          b: B.stages.map(s2 => s2.b), pin: B.stages.map(s2 => s2.pin.d), cw: B.stages.map(s2 => s2.carrier && s2.carrier.width), parts }; }
+          b: B.stages.map(s2 => s2.b), pin: B.stages.map(s2 => s2.pin.d), pinSupport: { type, holeMode, depth, wall }, cw: B.stages.map(s2 => s2.carrier && s2.carrier.width), parts }; }
       else e.v = { ok: 0, why: bal.why || '해석 실패' };
     } catch (err) { e.v = { ok: 0, why: '검증 오류: ' + String(err.message).slice(0, 40) }; } }
     return e; });

@@ -2211,7 +2211,7 @@
   }
 
   // 교차범위 탐색 저장 조합 → 설계 (사이트 3D 불러오기 · 탐색 화면 부품 표가 같은 함수 사용)
-  // L = { T, target, D, type, st, b, brg, v: { b, pin, cw } }. 니들 지름은 저장하지 않으므로 같은 규칙(핀 ≥ 2Dw · 길이 ≥ 2Dw · 림 · 수명)으로 다시 고름
+  // L = { T, target, D, type, st, b, brg, v: { b, pin, pinSupport, cw } }. 니들 지름은 같은 규칙(핀 ≥ 2Dw · 길이 ≥ 2Dw · 림 · 수명)으로 다시 고름
   function designFromSb(L, E) {
     const T = +L.T, I = +L.target, base = E.defaultDesign();
     base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
@@ -2223,6 +2223,13 @@
     const N = buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E);
     N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
       if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    const pinSupport = L.v?.pinSupport;
+    if (pinSupport && N.stages[0].pin) {
+      for (const key of ['type', 'holeMode', 'depth', 'wall']) {
+        if (Object.hasOwn(pinSupport, key)) N.stages[0].pin[key] = pinSupport[key];
+      }
+      N.rules3d = 'v1'; // 현재 형상 규칙으로 생성된 조합. 설계실의 이전 형상 변환에서 핀 설정을 유지
+    }
     const C = root.PGDChecks; if (C && C.sizePinNeedle && L.v && L.v.pin) { try { C.sizePinNeedle(N, { keepPin: true }); } catch (e) { } }
     return N;
   }
