@@ -143,7 +143,7 @@
     const m = evalInput(inp).metrics, rows = [];
     inp.stages.forEach((s, i) => { const k = `s${i + 1}`, c = geo[i]; if (!s.pin?.embed_mm || !fin(m[`pin_embed_${k}_req_mm`])) return;
       const pIn = m[`pin_embed_${k}_edge_p_in_mpa`], pOut = m[`pin_embed_${k}_edge_p_out_mpa`];
-      rows.push({ stage: i + 1, double: !!c.double, flat: !!c.hole?.flat, wall: s.pin.embed_mm[0], embed: s.pin.embed_mm[1], reqStiff: m[`pin_embed_${k}_req_mm`], reqBearing: m[`pin_embed_${k}_req_bearing_mm`] ?? null,
+      rows.push({ stage: i + 1, double: !!c.double, flat: !!c.hole?.flat, wall: s.pin.embed_mm[0], embed: s.pin.embed_mm[1], reqStiff: m[`pin_embed_${k}_req_mm`], reqBearing: m[`pin_embed_${k}_req_bearing_mm`] ?? null, reqSpline: m[`conn_check_spline_s${i + 2}_req_length_mm`] ?? null,
         edgeP: fin(pOut) ? Math.max(pIn, pOut) : pIn, sfBearing: m[`pin_embed_${k}_sf_bearing`] ?? null, fsh: m[`f_sh_pin_${k}_sp_um`], fshRigid: m[`f_sh_pin_rigid_${k}_sp_um`],
         betaLin: m[`pin_embed_${k}_beta_l_in`], betaLout: m[`pin_embed_${k}_beta_l_out`], k: m[`pin_embed_${k}_k_mpa`], applied: null, by: null, base: null }); });
     return rows;
@@ -152,7 +152,7 @@
     if (!inst) return null;
     try {
       const first = embedEval(D, E); if (!first) return null; const plan = {};
-      for (const r of first) { const so = D.stages[r.stage - 1], need = Math.max(r.reqStiff, r.reqBearing ?? 0), by = v => v <= r.reqStiff + 1e-9 && r.reqStiff >= (r.reqBearing ?? 0) ? '강성' : '면압';
+      for (const r of first) { const so = D.stages[r.stage - 1], sp = r.double ? 0 : r.reqSpline ?? 0, need = Math.max(r.reqStiff, r.reqBearing ?? 0, sp), by = () => sp >= need - 1e-9 && sp > 0 ? '스플라인' : r.reqStiff >= (r.reqBearing ?? 0) ? '강성' : '면압';
         if (r.double) { if (!(r.flat && so.pin && so.pin.embedAuto !== false)) continue;
           const v = up05(Math.max(r.wall, need)); so.pin.embed = v; plan[r.stage] = { applied: v, base: r.wall, by: need > r.wall + 1e-9 ? by(need) : '대칭' }; }
         else { const cw = so.carrier || (so.carrier = {}); if (cw.widthAuto === false) continue;
@@ -166,6 +166,30 @@
       return D.embedSizing;
     } catch (e) { return null; }
   }
+  // 인서트 링 돌기 수 자동 계산 (RS-JOINT-1 J3, 사용자 방침 '엔진이 형상을 정해 추천'): 링 반력을 돌기가 하우징에 전하는 면압 · 전단(비상 토크까지)이
+  //   허용 안에 드는 가장 적은 개수. 하한 3개 — 돌기가 하중을 고르게 나누지 못해도 링을 한쪽으로 미는 힘이 남지 않게. 길이는 링 길이의 60 %(도면 비례) 유지.
+  //   결과는 D.config.ringLug = { n: [단별], auto, info } — 엔진(geo.ringInsert)이 읽는다. 직접 지정은 ringLug.auto = false
+  const LUG_MIN = 3;
+  function sizeRingLugs(D, E) {
+    if (!inst || D.config?.ringType !== 'insert') { if (D.config?.ringLug && D.config.ringLug.auto !== false) delete D.config.ringLug; return null; }
+    if (D.config.ringLug && D.config.ringLug.auto === false) return D.config.ringLug;
+    try {
+      let info = null;
+      for (let it = 0; it < 4; it++) {
+        const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return null;
+        const inp = toCaseInput(D, E); if (!inp.connections || !inp.connections.ring_lugs.length) return null;
+        const m = evalInput(inp).metrics, n = (D.config.ringLug?.n || []).slice(); let changed = false; info = [];
+        inp.connections.ring_lugs.forEach((x, k) => { const p = `lug_s${x.stages[0]}_${k + 1}`, sf = m[`conn_check_${p}_sf_min`], cur = x.lug_count, g = ctx.stages[x.stages[0] - 1].geo.ringInsert; if (!(sf > 0)) return;
+          const req = Math.max(1, Math.ceil(cur / sf - 1e-9)), want = Math.max(LUG_MIN, it === 0 ? req : sf < 1 ? cur + 1 : cur);
+          info.push({ stages: x.stages, n: cur, nReq: req, nDrawing: g.lug.nDrawing, sf, length: x.lug_length_mm, by: want > req ? '하한' : '강도' });
+          if (want !== cur) changed = true; n[x.stages[0] - 1] = want; });
+        D.config.ringLug = { n, auto: true, info, rule: 'n = max(3, strength-required count) at 60 % ring length (Rust conn_check_lug, 2026-12-04)' };
+        if (!changed) break;
+      }
+      return D.config.ringLug;
+    } catch (e) { return null; }
+  }
+  function sizeParts(D, E) { return { embed: sizeEmbed(D, E), ringLug: sizeRingLugs(D, E) }; }
   function evaluate(D, E) { const inp = toCaseInput(D, E || root.PGD); return { input: inp, out: evalInput(inp) }; }
 
   // ---------------------------------------------------------------- 사이트 엔진 교체 (1차: Rust가 계산하는 항목을 Rust 값으로 덮어씀)
@@ -229,6 +253,6 @@
     E.analyze = function (D, ...a) { const R = js.call(this, D, ...a); if (mode === 'rs' && inst && R && R.ctx && !(R.errors && R.errors.length)) overlay(R, D, E); else if (R) R.engine = { name: 'js', ok: true, cover: COVER, reason: mode !== 'rs' ? '사용자 선택' : !inst ? 'Rust 엔진 준비 전' : '계산 오류' }; return R; };
   }
   function setMode(v) { mode = v === 'js' ? 'js' : 'rs'; try { root.localStorage && root.localStorage.setItem('pgd-engine', mode); } catch (e) { } }
-  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, sizeEmbed, mode: () => mode, COVER };
+  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, sizeEmbed, sizeRingLugs, sizeParts, mode: () => mode, COVER };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PGDRS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

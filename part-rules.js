@@ -30,7 +30,7 @@
         const press = eb && eb.sfBearing != null ? ` · 구멍 가장자리 면압 ${eb.edgeP.toFixed(0)} MPa(정격), 허용 대비 여유 ${eb.sfBearing.toFixed(2)}배${eb.sfBearing < 1 ? ' — 부족' : ''}` : '';
         if (eb && eb.double) rule('압입 깊이', eb.applied != null ? `출력 쪽 박힘 ${f1(eb.applied)} mm = max(입력 쪽 벽 ${f1(eb.base)} · 강성 ${n1(eb.reqStiff)} · 면압 ${n1(eb.reqBearing)}) → ${eb.by}이 결정${press}` : `입력 쪽 벽 ${f1(eb.wall)} mm · 강성상 필요 ${n1(eb.reqStiff)} · 면압상 필요 ${n1(eb.reqBearing)}${press}`,
           '구멍에 박힌 구간은 완전 고정이 아니라 탄성 지지. ① 두 쪽 지지가 같아야 핀이 기울지 않는다(대칭) ② 핀 어긋남이 더 줄지 않는 깊이(강성) ③ 구멍 가장자리가 눌려 뭉개지지 않는 깊이(면압, 비상 토크까지) 중 가장 깊은 값. 축 방향 이탈은 구멍 바닥과 코킹이 맡는다' + (eb.reqBearing == null ? '. 면압은 깊이로 못 맞춘다 → 핀 지름이나 벽 두께를 키워야 한다' : ''), 'Rust 계산 · 지지 계수 · 허용 면압비는 가정. 죔새(공차) 기준은 미반영');
-        else if (eb) rule('압입 깊이', `판 두께 ${f1(eb.applied ?? eb.wall)} mm = max(규칙 ${f1(eb.base ?? eb.wall)} · 강성 ${n1(eb.reqStiff)} · 면압 ${n1(eb.reqBearing)})${eb.by ? ` → ${eb.by}이 결정` : ''}${press} · 핀 기울기에 의한 치폭 어긋남 ${eb.fsh.toFixed(2)} µm (완전 고정으로 보면 ${eb.fshRigid.toFixed(2)} µm)`,
+        else if (eb) rule('압입 깊이', `판 두께 ${f1(eb.applied ?? eb.wall)} mm = max(규칙 ${f1(eb.base ?? eb.wall)} · 강성 ${n1(eb.reqStiff)} · 면압 ${n1(eb.reqBearing)}${eb.reqSpline != null ? ` · 스플라인 ${eb.reqSpline.toFixed(2)} mm` : ''})${eb.by ? ` → ${eb.by}이 결정` : ''}${press} · 핀 기울기에 의한 치폭 어긋남 ${eb.fsh.toFixed(2)} µm (완전 고정으로 보면 ${eb.fshRigid.toFixed(2)} µm)`,
           '편단 지지는 판에 박힌 길이가 곧 압입 깊이. 판이 핀 뿌리를 완전히 붙잡지 못해 뿌리에서 기울고, 판 면 가장자리에 면압이 몰린다 → 강성 · 면압이 요구하면 판을 두껍게. 그보다 더 두껍게 해도 나아지지 않는다. 강도 판정은 아직 완전 고정으로 계산(낙관) — 반영 여부 결정 대기', 'Rust 계산 · 지지 계수 · 허용 면압비는 가정'); }
       if (sz && sz.stiffSteps > 0) rule('처짐 보정', `+${sz.stiffSteps} mm`, '핀 처짐에 의한 치폭 방향 하중 쏠림을 줄이려고 키움', '사용자');
     } else if (m[1] === 'needle') {
@@ -55,7 +55,10 @@
       const ins = g.ringInsert;
       if (ins) { rule('형태', '인서트형 — 강 링을 알루미늄 하우징에 끼움', '이만 강(질화)으로, 몸체는 알루미늄으로 → 가볍다. 링은 출력 쪽에서 축 방향으로 넣고 출력 베어링 외륜이 끝면을 눌러 고정', '도면 (QDD)');
         rule('외경', `Ø${f1(ins.od)} · 살 ${f1(ins.wall)} mm = 이뿌리원 + 2 × max(1.2 × 이높이, 2.5) → 정수 올림`, '끼워맞춤 지름은 정수. 얇게 해도 하우징이 받친다', '도면 (QDD Ø84 · 살 2.6)');
-        rule('회전 멈춤', `반원 돌기 R${ins.lug.r} × ${ins.lug.n}개 (외경 원 위, 길이 ≈ 링 길이의 ${ins.lug.lengthRatio * 100} %)`, '하우징에는 같은 원 위에 Ø6 엔드밀 반구멍 — 키 · 볼트 없이 토크를 받는다. 링 외형은 와이어컷 가능', '도면 (QDD 16개 · 21 / 34.5 mm) — 개수 · 길이 기준은 가정');
+        { const li = (D.config?.ringLug?.info || []).find(q => q.stages.includes(i + 1)), calc = ins.lug.by === 'calc' && li;
+          rule('회전 멈춤', `반원 돌기 R${ins.lug.r} × ${ins.lug.n}개 (외경 원 위, 길이 ≈ 링 길이의 ${ins.lug.lengthRatio * 100} %)` + (calc ? ` — 강도상 필요 ${li.nReq}개 → ${li.by === '하한' ? '하한 3개' : '강도'}가 결정 (도면 비례로는 ${ins.lug.nDrawing}개)` : ''),
+            '하우징에는 같은 원 위에 Ø6 엔드밀 반구멍 — 키 · 볼트 없이 토크를 받는다. 링 외형은 와이어컷 가능' + (calc ? '. 개수 = 링 반력을 비상 토크까지 받는 가장 적은 수(가공 수 최소). 3개 미만은 쓰지 않는다 — 고르게 나눠 받지 못해도 링을 한쪽으로 밀지 않게' : ''),
+            calc ? 'Rust 계산 · 허용 면압비 · 분담률 75 %는 가정 (도면 QDD는 16개)' : '도면 (QDD 16개 · 21 / 34.5 mm) — 개수 · 길이 기준은 가정'); }
         { const k = (R.connections?.lugs || []).find(q => q.stages.includes(i + 1));
           if (k && k.reqLength > 0) rule('돌기 강도 (참고)', `돌기 길이 ${f1(k.length)} mm · 필요 ${k.reqLength.toFixed(2)} mm (여유 ${k.sf.toFixed(1)}배) · 비상 면압 ${k.bearing.toFixed(0)} MPa`,
             `링 반력(${k.stages.length > 1 ? '두 단 합' : '이 단'}의 출력 − 입력 토크)을 돌기 ${k.n}개가 하우징(${k.housingMaterial}) 반구멍에 전달 — 약한 쪽인 알루미늄 면압이 기준. 돌기의 75 %가 하중을 나눠 받는다고 봄`, 'Rust 계산 · 허용값은 가정'); }

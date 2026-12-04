@@ -60,6 +60,16 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     ok(h1 && h1.applied >= r1.applied && (h1.applied > h1.base ? D3.stages[0].carrier.widthBase === h1.base : true), `압입: 토크 3배 → 1단 판 ${h1 && h1.base} → ${h1 && h1.applied} mm (${h1 && h1.by}), 면압 여유 ${h1 && h1.sfBearing && h1.sfBearing.toFixed(2)}배`);
     D3.req.Trated /= 3; D3.req.Tpeak /= 3; D3.req.Temerg /= 3; const s4 = RS.sizeEmbed(D3, E), b1 = s4.stages.find(s => s.stage === 1); ok(b1.applied === r1.applied && D3.stages[0].carrier.width === D.stages[0].carrier.width, '압입: 하중을 되돌리면 판 두께도 되돌아온다');
     const D2 = JSON.parse(JSON.stringify(D)); D2.stages[1].pin.embedAuto = false; D2.stages[1].pin.embed = 5; D2.stages[0].carrier.widthAuto = false; const w0 = D2.stages[0].carrier.width; RS.sizeEmbed(D2, E); ok(D2.stages[1].pin.embed === 5 && D2.stages[0].carrier.width === w0, '압입: 직접 지정(embedAuto · widthAuto = false)은 건드리지 않음'); }
+  // 인서트 링 돌기 수 자동 계산: 강도상 필요한 가장 적은 수(하한 3) → 엔진 형상 · 3D · 부품 규칙에 반영, 토크를 크게 올리면 개수가 늘어난다
+  { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); d.stages.forEach(s => { s.beta = 0; }); d.config.ringType = 'insert'; C.ensure(d); C.applyNeedles(d);
+    const n0 = E.prepare(d).stages[0].geo.ringInsert.lug.n, sz = RS.sizeParts(d, E), L = sz.ringLug, R = E.analyze(d), g = R.ctx.stages[0].geo.ringInsert, k = R.connections && R.connections.lugs[0];
+    ok(L && L.auto && L.info.length >= 1 && g.lug.by === 'calc' && g.lug.n === Math.max(3, L.info[0].nReq) && g.lug.n <= n0 && g.lug.nDrawing === n0, `돌기: 도면 비례 ${n0}개 → 강도상 필요 ${L && L.info[0].nReq}개 → ${g.lug.n}개 (${L && L.info[0].by})`);
+    ok(k && k.n === g.lug.n && k.sf >= 1, `돌기: 적용 후 여유 ${k && k.sf.toFixed(1)}배 (1 이상)`);
+    ok(PR.of(R, d, 'ring1').some(r => /회전 멈춤/.test(r.k) && /강도상 필요/.test(r.v)), '돌기: 부품 규칙 칸에 표시');
+    const d2 = JSON.parse(JSON.stringify(d)); d2.req.Trated *= 40; d2.req.Tpeak *= 40; d2.req.Temerg *= 40; const L2 = RS.sizeRingLugs(d2, E), i2 = L2 && L2.info[0], k2 = L2 && RS.evaluate(d2, E).out.metrics;
+    ok(i2 && i2.n > g.lug.n && i2.sf >= 1 && i2.by === '강도', `돌기: 토크 40배 → ${i2 && i2.n}개 (강도가 결정, 여유 ${i2 && i2.sf.toFixed(2)}배)`); void k2;
+    const d3 = JSON.parse(JSON.stringify(d)); d3.config.ringLug = { n: [10, 10], auto: false }; RS.sizeRingLugs(d3, E); ok(E.prepare(d3).stages[0].geo.ringInsert.lug.n === 10, '돌기: 직접 지정(auto = false)은 건드리지 않음');
+    const d4 = JSON.parse(JSON.stringify(d)); d4.config.ringType = 'integral'; RS.sizeRingLugs(d4, E); ok(!d4.config.ringLug, '돌기: 일체형 링으로 바꾸면 설정 제거'); }
   // 유성 측면 끝 R (RS-JOINT-1 J4): 기본은 표시만(판정 불변), 설정을 켜면 판정 계산에 반영되어 안전율이 내려간다
   { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(d); C.applyNeedles(d);
     const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R0 = E.analyze(d), e0 = R0.edgeR && R0.edgeR[0];

@@ -197,7 +197,7 @@ footer b{color:var(--text)}
   const level = id => { const s = sfOf(id); if (!s) return 'ok'; const k = Math.min(s.SH / (D.req.SH || 1), s.SF / (D.req.SF || 1.4)); return k < 1 ? 'bad' : k < 1.1 ? 'warn' : 'ok'; };
   const stageLv = i => { const ids = ['sun', 'planet'].map(k => k + (i + 1)).concat(i === 0 || !(D.config.sharedRing) ? ['ring' + (D.config.sharedRing ? '' : i + 1)] : []); const lv = ids.map(level); return lv.includes('bad') ? 'bad' : lv.includes('warn') ? 'warn' : 'ok'; };
   let lastErrMsg = '';
-  function calc() { C.ensure(D); C.applyNeedles(D); if (window.PGDRS && PGDRS.ready()) PGDRS.sizeEmbed(D, E); R = E.analyze(D); if (R.errors && R.errors.length) lastErrMsg = R.errors[0]; }
+  function calc() { C.ensure(D); C.applyNeedles(D); if (window.PGDRS && PGDRS.ready()) PGDRS.sizeParts(D, E); R = E.analyze(D); if (R.errors && R.errors.length) lastErrMsg = R.errors[0]; }
   function mount() {
     const view = V?.getView?.(); V?.dispose?.(); $('#vp').innerHTML = '';
     V = PGD3D.mount($("#vp"), { R, D, mode: "full", onPick: id => pickPart(id), onFrameRate: f => { window.__fps = f; const e = document.getElementById('fps'); if (e) { e.textContent = f + ' fps'; e.style.color = f < 40 ? '#ef6b5b' : f < 55 ? '#e9c05a' : '#6fcf8f'; } } }); window.__V = V; V.state.playing = spinOn;
