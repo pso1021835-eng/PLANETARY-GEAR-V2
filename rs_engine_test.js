@@ -44,6 +44,15 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     const J = E.analyzeJS(JSON.parse(JSON.stringify(d))); ok(R.verdict.length === J.verdict.length, '결합부: 판정 항목 수 불변');
     const h = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(h); C.applyNeedles(h); const hi = RS.toCaseInput(h, E);
     ok(h.stages.some(s => s.beta) ? !hi.connections : true, '결합부: 헬리컬 · 일체형 링은 넘기지 않음'); void inp; }
+  // 핀 박힘 깊이 (RS-JOINT-1 J1): 탐색 정답 설계 → 2단(양단 · 막힌 구멍) 박힘이 계산값으로 바뀌고 핀 길이가 그만큼 줄어든다. 판정은 그대로
+  { const D = designs[designs.length - 1][1], PR = require('./part-rules.js'), before = E.analyze(D), c0 = before.ctx.stages[1].carrier, v0 = before.verdict.map(v => v.ok).join('');
+    const sz = RS.sizeEmbed(D, E), r2 = sz && sz.stages.find(s => s.stage === 2), r1 = sz && sz.stages.find(s => s.stage === 1), after = E.analyze(D), c1 = after.ctx.stages[1].carrier;
+    ok(r2 && r2.double && r2.applied > 0 && Math.abs(r2.applied * 2 - Math.round(r2.applied * 2)) < 1e-9 && r2.applied >= Math.max(r2.req, r2.wall) - 1e-9 && r2.applied < Math.max(r2.req, r2.wall) + 0.5, `박힘: 2단 강성상 필요 ${r2 && r2.req} mm · 입력 쪽 벽 ${r2 && r2.wall.toFixed(1)} mm → ${r2 && r2.applied} mm 적용 (예전 가정 ${c0.hole.embed.toFixed(1)} mm)`);
+    ok(Math.abs(c1.hole.embed - r2.applied) < 1e-9 && Math.abs((c0.pinLength - c1.pinLength) - (c0.hole.embed - c1.hole.embed)) < 1e-9, `박힘: 캐리어 구멍 · 핀 길이에 반영 (핀 ${c0.pinLength.toFixed(1)} → ${c1.pinLength.toFixed(1)} mm)`);
+    ok(r1 && !r1.double && r1.applied == null && r1.fsh > r1.fshRigid, `박힘: 1단(편단)은 참고값만 — 포화 깊이 ${r1 && r1.req} mm, 치폭 어긋남 ${r1 && r1.fsh.toFixed(2)} µm (완전 고정 가정 ${r1 && r1.fshRigid.toFixed(2)} µm)`);
+    ok(after.verdict.map(v => v.ok).join('') === v0 && !(after.engine.diffs || []).some(d => !INTENDED.test(d.label)), '박힘: 판정 결과 불변 · 의도하지 않은 차이 0');
+    ok(PR.of(after, D, 'pin2').some(r => /박힘부 지지/.test(r.k)) && PR.of(after, D, 'pin1').some(r => /박힘부 지지/.test(r.k)) && c1.rules.some(r => /핀 구멍/.test(r.k) && /핀 지지 강성 계산/.test(r.src)), '박힘: 부품 규칙 칸에 표시');
+    const D2 = JSON.parse(JSON.stringify(D)); D2.stages[1].pin.embedAuto = false; D2.stages[1].pin.embed = 5; RS.sizeEmbed(D2, E); ok(D2.stages[1].pin.embed === 5, '박힘: 직접 지정(embedAuto = false)은 건드리지 않음'); }
   RS.setMode('js'); { const D = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(D); C.applyNeedles(D); ok(E.analyze(D).engine.name === 'js', 'JS 엔진으로 전환'); } RS.setMode('rs');
   console.log(fail ? `rs_engine: ${fail} FAILED` : 'rs_engine: all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

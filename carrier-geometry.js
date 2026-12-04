@@ -132,7 +132,8 @@
     const autoBlind = holeMode === 'auto' && double;
     let embed = null;
     if (autoBlind) { const near = wall + seat, body = bossT > 0 && bossCoversPin;
-      const want = body ? Math.max(near + 1, Math.round(near + 8 * (stage.m || 0.6))) - near : wall - 1, cap = body ? wall + bossT - 1 : wall - .5;
+      // 박힘 깊이: 핀 지지 강성 계산값(pin.embed — Rust, rs-engine.sizeEmbed)이 있으면 그 값, 없으면 예전 가정(≈ 8·m)
+      const want = positive(pin.embed) ? pin.embed : body ? Math.max(near + 1, Math.round(near + 8 * (stage.m || 0.6))) - near : wall - 1, cap = body ? wall + bossT - 1 : wall - .5;
       embed = Math.max(Math.min(.3, wall), Math.min(want, cap)); }
     const coneHeight = holeMode === 'blind' ? radius / Math.tan(59 * Math.PI / 180) : 0;
     const depth = autoBlind ? wall + seat + embed : holeMode === 'blind' ? (pin.depth ?? fullDepth - coneHeight - .3) : fullDepth;
@@ -234,7 +235,7 @@
     if (joint) rule('다음 단 썬 결합', joint.type === 'spline' ? `스플라인 · 구멍 Ø${f1(jointD)} (썬 피치원)` : `스피곳 Ø${f1(jointD)} + 맞춤핀 Ø3 × 6 (핀 원 Ø${f1((jointD + joint.df) / 2)})`,
       joint.type === 'spline' ? '썬의 이를 캐리어 두께만큼 연장하고 이끝을 피치원까지 선삭(어덴덤 0) → 기어 이가 곧 스플라인. 허브 · 맞춤핀이 없어진다' : '헬리컬은 스플라인을 쓸 수 없어 스피곳으로 중심을 맞추고 맞춤핀으로 회전 전달', joint.type === 'spline' ? '사용자' : '도면');
     rule('핀 구멍', hole.flat ? `입력 쪽에서 막힌 구멍 · 깊이 ${f1(hole.depth)} mm = 핀 길이 (벽 ${f1(wall)} + 슬롯 ${f1(seat)} + 박힘 ${f1(embed)})` : hole.mode === 'blind' ? `막힌 구멍 깊이 ${f1(hole.depth)} mm` : `관통 ${f1(hole.depth)} mm`,
-      hole.flat ? '드릴 뒤 엔드밀로 사상(평바닥). 핀을 출력 방향으로 압입 → 바닥이 받치고 입구는 코킹으로 이탈 방지' : double ? '예전 방식(캐리어 두께까지)' : '판에 압입. 유성의 축 방향 이동은 옆 부품이 막는다(유격 있음)', hole.flat ? '사용자 · 도면 (박힘 깊이 ≈ 8·m는 가정 — 핀 지지 강성 계산으로 대체 예정)' : '사용자');
+      hole.flat ? '드릴 뒤 엔드밀로 사상(평바닥). 핀을 출력 방향으로 압입 → 바닥이 받치고 입구는 코킹으로 이탈 방지' : double ? '예전 방식(캐리어 두께까지)' : '판에 압입. 유성의 축 방향 이동은 옆 부품이 막는다(유격 있음)', hole.flat ? (positive(pin.embed) ? '사용자 · 도면. 박힘 깊이 = 핀 지지 강성 계산(Rust): 입력 쪽 벽과 같은 깊이(두 쪽 지지 대칭 → 핀이 기울지 않음), 계산이 더 요구하면 그만큼 — 더 깊게 박아도 핀 기울기는 나아지지 않는다 (지지 계수는 가정)' : '사용자 · 도면 (박힘 깊이 ≈ 8·m는 가정 — Rust 엔진이 준비되면 핀 지지 강성 계산값으로 바뀜)') : '사용자');
     return { rules, errors, warnings, double, diameter, outerD, needleCover, innerD, wall, wallShort, width, widthAuto: !positive(carrier.width), seat, gap, groove: double ? b + gap : null, pocket: double ? pocket : null, pocketR, pocketRAuto, fillets,
       bossD, bossT, boss, bossCoversPin, sunSeat, joint: joint ? { ...joint, fitD: jointD, dowel: joint.type === 'dowel' ? { n: 6, d: 3, pcd: (jointD + joint.df) / 2 } : null } : null, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
       hole, stock, pinLength: stock[1] - stock[0], engagement: engage, loadInterval, loadStart: double ? -firstSupport : gap,

@@ -125,6 +125,27 @@
     if (rc !== 0) throw new Error(txt);
     return JSON.parse(txt);
   }
+  // 핀 박힘 깊이 선정 (RS-JOINT-1 J1, 사용자 지시 '박힘 깊이는 핀 지지 강성으로 자동 계산'):
+  //   Rust가 박힘부를 탄성 지지로 보고 '핀 기울기(f_sh,pin)가 가장 좋은 값의 1.05배(또는 +0.5 µm) 안에 드는 가장 얕은 깊이'를 낸다.
+  //   박힘 = max(입력 쪽 벽 두께, 필요 깊이) → 0.5 mm 올림해 설계(pin.embed)에 기록. 평소에는 '두 쪽 지지 대칭'이 정하고, 강성 계산이 더 요구할 때만 깊어진다.
+  //   양단 지지의 막힌 구멍(도면 규칙 auto)에만 적용 — 편단은 판 두께가 곧 박힘이라 참고값만 남긴다. 판정 계산(정격 안전율)에는 아직 쓰지 않는다(IMP-045 · 046, 사용자 결정 대기)
+  function sizeEmbed(D, E) {
+    if (!inst) return null;
+    try {
+      const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return null;
+      const inp = toCaseInput(D, E), geo = ctx.stages.map(x => x.carrier);
+      inp.stages.forEach((s, i) => { const c = geo[i]; if (!s.pin || !c) return; const w = c.double ? c.wall : c.width; if (!(w > 0)) return;
+        s.pin.embed_mm = c.double ? [w, c.hole?.flat && c.hole.embed > 0 ? c.hole.embed : w] : [w, w]; });
+      const m = evalInput(inp).metrics, out = [];
+      inp.stages.forEach((s, i) => { const k = `s${i + 1}`, c = geo[i], req = m[`pin_embed_${k}_req_mm`]; if (!s.pin?.embed_mm || !fin(req)) return;
+        const so = D.stages[i], auto = c.double && c.hole?.flat && so.pin && so.pin.embedAuto !== false;
+        const row = { stage: i + 1, double: !!c.double, req, wall: s.pin.embed_mm[0], fsh: m[`f_sh_pin_${k}_sp_um`], fshRigid: m[`f_sh_pin_rigid_${k}_sp_um`], betaLin: m[`pin_embed_${k}_beta_l_in`], betaLout: m[`pin_embed_${k}_beta_l_out`], k: m[`pin_embed_${k}_k_mpa`], applied: null };
+        if (auto) { row.applied = Math.ceil(Math.max(req, row.wall) * 2 - 1e-9) / 2; so.pin.embed = row.applied; }
+        out.push(row); });
+      D.embedSizing = { rule: 'embed = max(input wall, Rust pin_embed req) → 0.5 mm step (2026-12-04)', stages: out };
+      return D.embedSizing;
+    } catch (e) { return null; }
+  }
   function evaluate(D, E) { const inp = toCaseInput(D, E || root.PGD); return { input: inp, out: evalInput(inp) }; }
 
   // ---------------------------------------------------------------- 사이트 엔진 교체 (1차: Rust가 계산하는 항목을 Rust 값으로 덮어씀)
@@ -182,6 +203,6 @@
     E.analyze = function (D, ...a) { const R = js.call(this, D, ...a); if (mode === 'rs' && inst && R && R.ctx && !(R.errors && R.errors.length)) overlay(R, D, E); else if (R) R.engine = { name: 'js', ok: true, cover: COVER, reason: mode !== 'rs' ? '사용자 선택' : !inst ? 'Rust 엔진 준비 전' : '계산 오류' }; return R; };
   }
   function setMode(v) { mode = v === 'js' ? 'js' : 'rs'; try { root.localStorage && root.localStorage.setItem('pgd-engine', mode); } catch (e) { } }
-  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, mode: () => mode, COVER };
+  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, sizeEmbed, mode: () => mode, COVER };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PGDRS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
