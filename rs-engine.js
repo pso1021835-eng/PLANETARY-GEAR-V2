@@ -125,24 +125,42 @@
     if (rc !== 0) throw new Error(txt);
     return JSON.parse(txt);
   }
-  // 핀 박힘 깊이 선정 (RS-JOINT-1 J1, 사용자 지시 '박힘 깊이는 핀 지지 강성으로 자동 계산'):
-  //   Rust가 박힘부를 탄성 지지로 보고 '핀 기울기(f_sh,pin)가 가장 좋은 값의 1.05배(또는 +0.5 µm) 안에 드는 가장 얕은 깊이'를 낸다.
-  //   박힘 = max(입력 쪽 벽 두께, 필요 깊이) → 0.5 mm 올림해 설계(pin.embed)에 기록. 평소에는 '두 쪽 지지 대칭'이 정하고, 강성 계산이 더 요구할 때만 깊어진다.
-  //   양단 지지의 막힌 구멍(도면 규칙 auto)에만 적용 — 편단은 판 두께가 곧 박힘이라 참고값만 남긴다. 판정 계산(정격 안전율)에는 아직 쓰지 않는다(IMP-045 · 046, 사용자 결정 대기)
+  // 핀 압입(박힘) 깊이 자동 계산 (RS-JOINT-1 J1 · J1b, 사용자 지시 2026-12-04 '압입 깊이가 자동 계산되게'):
+  //   Rust가 박힘부를 탄성 지지로 보고 두 가지 필요 깊이를 낸다 — ① 강성: 핀 기울기(f_sh,pin)가 가장 좋은 값의 1.05배(또는 +0.5 µm) 안
+  //   ② 면압: 구멍 가장자리 면압이 캐리어 허용 면압(정격 · 피크 · 비상) 안. 사이트는 0.5 mm 올림해 설계에 기록한다.
+  //   · 양단 막힌 구멍(도면 규칙 auto): 출력 쪽 박힘 pin.embed = max(입력 쪽 벽 = 대칭, ①, ②)
+  //   · 편단: 박힘 = 판 두께 → carrier.width = max(규칙 두께, ①, ②). 규칙 두께는 carrier.widthBase에 남겨 하중이 줄면 되돌린다
+  //   판정 계산(정격 안전율)에는 탄성 지지 값을 아직 쓰지 않는다(IMP-045 · 046, 사용자 결정 대기). 죔새에 의한 유지력은 공차가 정해진 뒤
+  const up05 = v => Math.ceil(v * 2 - 1e-9) / 2;
+  function embedEval(D, E) {
+    const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return null;
+    const inp = toCaseInput(D, E), geo = ctx.stages.map(x => x.carrier), Tr = +D.req?.Trated, Tp = +D.req?.Tpeak, Te = +D.req?.Temerg;
+    if (Tr > 0 && Tp >= Tr && Te >= Tp) inp.connections = Object.assign({ splines: [], ring_lugs: [] }, inp.connections || {}, { peak_torque_nm: Tp, emerg_torque_nm: Te });
+    inp.stages.forEach((s, i) => { const c = geo[i]; if (!s.pin || !c) return; const w = c.double ? c.wall : c.width; if (!(w > 0)) return;
+      s.pin.embed_mm = c.double ? [w, c.hole?.flat && c.hole.embed > 0 ? c.hole.embed : w] : [w, w]; });
+    const m = evalInput(inp).metrics, rows = [];
+    inp.stages.forEach((s, i) => { const k = `s${i + 1}`, c = geo[i]; if (!s.pin?.embed_mm || !fin(m[`pin_embed_${k}_req_mm`])) return;
+      const pIn = m[`pin_embed_${k}_edge_p_in_mpa`], pOut = m[`pin_embed_${k}_edge_p_out_mpa`];
+      rows.push({ stage: i + 1, double: !!c.double, flat: !!c.hole?.flat, wall: s.pin.embed_mm[0], embed: s.pin.embed_mm[1], reqStiff: m[`pin_embed_${k}_req_mm`], reqBearing: m[`pin_embed_${k}_req_bearing_mm`] ?? null,
+        edgeP: fin(pOut) ? Math.max(pIn, pOut) : pIn, sfBearing: m[`pin_embed_${k}_sf_bearing`] ?? null, fsh: m[`f_sh_pin_${k}_sp_um`], fshRigid: m[`f_sh_pin_rigid_${k}_sp_um`],
+        betaLin: m[`pin_embed_${k}_beta_l_in`], betaLout: m[`pin_embed_${k}_beta_l_out`], k: m[`pin_embed_${k}_k_mpa`], applied: null, by: null, base: null }); });
+    return rows;
+  }
   function sizeEmbed(D, E) {
     if (!inst) return null;
     try {
-      const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return null;
-      const inp = toCaseInput(D, E), geo = ctx.stages.map(x => x.carrier);
-      inp.stages.forEach((s, i) => { const c = geo[i]; if (!s.pin || !c) return; const w = c.double ? c.wall : c.width; if (!(w > 0)) return;
-        s.pin.embed_mm = c.double ? [w, c.hole?.flat && c.hole.embed > 0 ? c.hole.embed : w] : [w, w]; });
-      const m = evalInput(inp).metrics, out = [];
-      inp.stages.forEach((s, i) => { const k = `s${i + 1}`, c = geo[i], req = m[`pin_embed_${k}_req_mm`]; if (!s.pin?.embed_mm || !fin(req)) return;
-        const so = D.stages[i], auto = c.double && c.hole?.flat && so.pin && so.pin.embedAuto !== false;
-        const row = { stage: i + 1, double: !!c.double, req, wall: s.pin.embed_mm[0], fsh: m[`f_sh_pin_${k}_sp_um`], fshRigid: m[`f_sh_pin_rigid_${k}_sp_um`], betaLin: m[`pin_embed_${k}_beta_l_in`], betaLout: m[`pin_embed_${k}_beta_l_out`], k: m[`pin_embed_${k}_k_mpa`], applied: null };
-        if (auto) { row.applied = Math.ceil(Math.max(req, row.wall) * 2 - 1e-9) / 2; so.pin.embed = row.applied; }
-        out.push(row); });
-      D.embedSizing = { rule: 'embed = max(input wall, Rust pin_embed req) → 0.5 mm step (2026-12-04)', stages: out };
+      const first = embedEval(D, E); if (!first) return null; const plan = {};
+      for (const r of first) { const so = D.stages[r.stage - 1], need = Math.max(r.reqStiff, r.reqBearing ?? 0), by = v => v <= r.reqStiff + 1e-9 && r.reqStiff >= (r.reqBearing ?? 0) ? '강성' : '면압';
+        if (r.double) { if (!(r.flat && so.pin && so.pin.embedAuto !== false)) continue;
+          const v = up05(Math.max(r.wall, need)); so.pin.embed = v; plan[r.stage] = { applied: v, base: r.wall, by: need > r.wall + 1e-9 ? by(need) : '대칭' }; }
+        else { const cw = so.carrier || (so.carrier = {}); if (cw.widthAuto === false) continue;
+          const base = cw.widthBase ?? r.wall, v = Math.max(base, up05(need));
+          if (v > base + 1e-9) { cw.widthBase = base; cw.width = v; } else if (cw.widthBase != null) { cw.width = cw.widthBase; delete cw.widthBase; }
+          plan[r.stage] = { applied: v, base, by: v > base + 1e-9 ? by(need) : '규칙' }; } }
+      // 적용한 치수로 다시 계산해 표시값(면압 · 여유)을 맞춘다
+      const rows = (Object.keys(plan).length ? embedEval(D, E) : null) || first;
+      rows.forEach(r => Object.assign(r, plan[r.stage] || {}));
+      D.embedSizing = { rule: 'double: embed = max(input wall, stiffness req, bearing req) · single: plate = max(rule, stiffness req, bearing req) → 0.5 mm step (Rust pin_embed, 2026-12-04)', stages: rows };
       return D.embedSizing;
     } catch (e) { return null; }
   }

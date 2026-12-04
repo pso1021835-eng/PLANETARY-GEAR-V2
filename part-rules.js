@@ -8,7 +8,9 @@
     const m = /^(sun|planet|ring|pin|needle|carrier)(\d)?$/.exec(id || ''); if (!m || !R?.ctx?.stages) return [];
     const i = +(m[2] || 1) - 1, x = R.ctx.stages[i]; if (!x) return [];
     const st = x.st, g = x.geo, c = x.carrier, N = D.needle?.[i], out = [], rule = (k, v, why, src) => out.push({ k, v, why, src });
-    if (m[1] === 'carrier') return c?.rules || [];
+    if (m[1] === 'carrier') { const eb = (D.embedSizing?.stages || []).find(s => s.stage === i + 1), rs = (c?.rules || []).slice();
+      if (eb && !eb.double && eb.applied != null && eb.base != null && eb.applied > eb.base + 1e-9) rs.push({ k: '판 두께 보정', v: `${f1(eb.base)} → ${f1(eb.applied)} mm (핀 압입 깊이 · ${eb.by})`, why: '편단 지지는 판 두께가 핀 압입 깊이 — 핀 지지 계산이 규칙 두께보다 깊게 요구', src: 'Rust 계산 · 가정값 포함' });
+      return rs; }
     if (m[1] === 'planet') {
       const bore = g.rims?.[1]?.diameter || 0, rim = (g.parts[1].df - bore) / 2, rimMin = 1.2 * 2.25 * st.m, eR = st.edgeR ?? 0.5 * st.m;
       rule('구멍', `Ø${f1(bore)} = 핀 Ø${f1(st.pin.d)} + 2 × 니들 Ø${f1(N?.Dw ?? 0)}`, '유성 구멍이 니들의 바깥 궤도면. 핀과 니들이 정해지면 따라 정해진다', '사용자');
@@ -21,11 +23,12 @@
       rule('니들과의 비', `핀 ≥ 2 × 니들 지름 (Ø${f1(st.pin.d)} / Ø${f1(N?.Dw ?? 0)})`, '롤러 수를 9~10개 이상 확보', '사용자');
       rule('길이', `${f1(c.pinLength)} mm = 구멍 깊이`, c.hole?.flat ? '막힌 구멍 바닥까지 압입 (입구 코킹)' : '판 두께 + 유성 치폭', c.hole?.flat ? '사용자 · 도면' : '사용자');
       rule('재질', `${st.pin.material || 'SUJ2'} · 경화 HRC 58~62`, '핀이 니들의 안쪽 궤도면', '도면');
-      { const eb = (D.embedSizing?.stages || []).find(s => s.stage === i + 1);
-        if (eb && eb.double) rule('박힘부 지지 (참고)', `입력 쪽 벽 ${f1(eb.wall)} mm · 강성상 필요 박힘 ${f1(eb.req)} mm${eb.applied != null ? ` → ${f1(eb.applied)} mm 적용 (벽과 대칭)` : ''} · 핀 기울기에 의한 치폭 어긋남 ${eb.fsh.toFixed(2)} µm`,
-          '구멍에 박힌 구간은 완전 고정이 아니라 탄성 지지. 양단 지지는 핀 어긋남이 1 µm 안팎으로 작고 박힘 깊이에 거의 무관 → 두 쪽을 같은 깊이로(대칭) 두면 충분. 압입 유지에 필요한 최소 깊이는 기준 미정', 'Rust 계산 · 지지 계수는 가정');
-        else if (eb) rule('박힘부 지지 (참고)', `판에 박힌 길이 ${f1(eb.wall)} mm · 포화 깊이 ${f1(eb.req)} mm · 핀 기울기에 의한 치폭 어긋남 ${eb.fsh.toFixed(2)} µm (완전 고정으로 보면 ${eb.fshRigid.toFixed(2)} µm)`,
-          '편단 지지는 판이 핀 뿌리를 완전히 붙잡지 못해 뿌리에서 기운다. 판이 포화 깊이보다 얇으면 더 기울고, 그보다 두껍게 해도 나아지지 않는다. 지금 강도 판정은 완전 고정으로 계산(낙관) — 반영 여부 결정 대기', 'Rust 계산 · 지지 계수는 가정'); }
+      { const eb = (D.embedSizing?.stages || []).find(s => s.stage === i + 1), n1 = v => v == null ? '충족 불가' : f1(v) + ' mm';
+        const press = eb && eb.sfBearing != null ? ` · 구멍 가장자리 면압 ${eb.edgeP.toFixed(0)} MPa(정격), 허용 대비 여유 ${eb.sfBearing.toFixed(2)}배${eb.sfBearing < 1 ? ' — 부족' : ''}` : '';
+        if (eb && eb.double) rule('압입 깊이', eb.applied != null ? `출력 쪽 박힘 ${f1(eb.applied)} mm = max(입력 쪽 벽 ${f1(eb.base)} · 강성 ${n1(eb.reqStiff)} · 면압 ${n1(eb.reqBearing)}) → ${eb.by}이 결정${press}` : `입력 쪽 벽 ${f1(eb.wall)} mm · 강성상 필요 ${n1(eb.reqStiff)} · 면압상 필요 ${n1(eb.reqBearing)}${press}`,
+          '구멍에 박힌 구간은 완전 고정이 아니라 탄성 지지. ① 두 쪽 지지가 같아야 핀이 기울지 않는다(대칭) ② 핀 어긋남이 더 줄지 않는 깊이(강성) ③ 구멍 가장자리가 눌려 뭉개지지 않는 깊이(면압, 비상 토크까지) 중 가장 깊은 값. 축 방향 이탈은 구멍 바닥과 코킹이 맡는다' + (eb.reqBearing == null ? '. 면압은 깊이로 못 맞춘다 → 핀 지름이나 벽 두께를 키워야 한다' : ''), 'Rust 계산 · 지지 계수 · 허용 면압비는 가정. 죔새(공차) 기준은 미반영');
+        else if (eb) rule('압입 깊이', `판 두께 ${f1(eb.applied ?? eb.wall)} mm = max(규칙 ${f1(eb.base ?? eb.wall)} · 강성 ${n1(eb.reqStiff)} · 면압 ${n1(eb.reqBearing)})${eb.by ? ` → ${eb.by}이 결정` : ''}${press} · 핀 기울기에 의한 치폭 어긋남 ${eb.fsh.toFixed(2)} µm (완전 고정으로 보면 ${eb.fshRigid.toFixed(2)} µm)`,
+          '편단 지지는 판에 박힌 길이가 곧 압입 깊이. 판이 핀 뿌리를 완전히 붙잡지 못해 뿌리에서 기울고, 판 면 가장자리에 면압이 몰린다 → 강성 · 면압이 요구하면 판을 두껍게. 그보다 더 두껍게 해도 나아지지 않는다. 강도 판정은 아직 완전 고정으로 계산(낙관) — 반영 여부 결정 대기', 'Rust 계산 · 지지 계수 · 허용 면압비는 가정'); }
       if (sz && sz.stiffSteps > 0) rule('처짐 보정', `+${sz.stiffSteps} mm`, '핀 처짐에 의한 치폭 방향 하중 쏠림을 줄이려고 키움', '사용자');
     } else if (m[1] === 'needle') {
       const cg = N?.use && N.cage;

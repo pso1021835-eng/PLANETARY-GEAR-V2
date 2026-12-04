@@ -44,15 +44,22 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     const J = E.analyzeJS(JSON.parse(JSON.stringify(d))); ok(R.verdict.length === J.verdict.length, '결합부: 판정 항목 수 불변');
     const h = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(h); C.applyNeedles(h); const hi = RS.toCaseInput(h, E);
     ok(h.stages.some(s => s.beta) ? !hi.connections : true, '결합부: 헬리컬 · 일체형 링은 넘기지 않음'); void inp; }
-  // 핀 박힘 깊이 (RS-JOINT-1 J1): 탐색 정답 설계 → 2단(양단 · 막힌 구멍) 박힘이 계산값으로 바뀌고 핀 길이가 그만큼 줄어든다. 판정은 그대로
+  // 핀 압입 깊이 자동 계산 (RS-JOINT-1 J1 · J1b): 탐색 정답 설계 → 2단(양단 · 막힌 구멍) 박힘 = max(벽 대칭, 강성, 면압), 1단(편단) 판 두께 = max(규칙, 강성, 면압). 판정은 그대로
   { const D = designs[designs.length - 1][1], PR = require('./part-rules.js'), before = E.analyze(D), c0 = before.ctx.stages[1].carrier, v0 = before.verdict.map(v => v.ok).join('');
     const sz = RS.sizeEmbed(D, E), r2 = sz && sz.stages.find(s => s.stage === 2), r1 = sz && sz.stages.find(s => s.stage === 1), after = E.analyze(D), c1 = after.ctx.stages[1].carrier;
-    ok(r2 && r2.double && r2.applied > 0 && Math.abs(r2.applied * 2 - Math.round(r2.applied * 2)) < 1e-9 && r2.applied >= Math.max(r2.req, r2.wall) - 1e-9 && r2.applied < Math.max(r2.req, r2.wall) + 0.5, `박힘: 2단 강성상 필요 ${r2 && r2.req} mm · 입력 쪽 벽 ${r2 && r2.wall.toFixed(1)} mm → ${r2 && r2.applied} mm 적용 (예전 가정 ${c0.hole.embed.toFixed(1)} mm)`);
-    ok(Math.abs(c1.hole.embed - r2.applied) < 1e-9 && Math.abs((c0.pinLength - c1.pinLength) - (c0.hole.embed - c1.hole.embed)) < 1e-9, `박힘: 캐리어 구멍 · 핀 길이에 반영 (핀 ${c0.pinLength.toFixed(1)} → ${c1.pinLength.toFixed(1)} mm)`);
-    ok(r1 && !r1.double && r1.applied == null && r1.fsh > r1.fshRigid, `박힘: 1단(편단)은 참고값만 — 포화 깊이 ${r1 && r1.req} mm, 치폭 어긋남 ${r1 && r1.fsh.toFixed(2)} µm (완전 고정 가정 ${r1 && r1.fshRigid.toFixed(2)} µm)`);
-    ok(after.verdict.map(v => v.ok).join('') === v0 && !(after.engine.diffs || []).some(d => !INTENDED.test(d.label)), '박힘: 판정 결과 불변 · 의도하지 않은 차이 0');
-    ok(PR.of(after, D, 'pin2').some(r => /박힘부 지지/.test(r.k)) && PR.of(after, D, 'pin1').some(r => /박힘부 지지/.test(r.k)) && c1.rules.some(r => /핀 구멍/.test(r.k) && /핀 지지 강성 계산/.test(r.src)), '박힘: 부품 규칙 칸에 표시');
-    const D2 = JSON.parse(JSON.stringify(D)); D2.stages[1].pin.embedAuto = false; D2.stages[1].pin.embed = 5; RS.sizeEmbed(D2, E); ok(D2.stages[1].pin.embed === 5, '박힘: 직접 지정(embedAuto = false)은 건드리지 않음'); }
+    const need2 = r2 && Math.max(r2.base, r2.reqStiff, r2.reqBearing ?? 0);
+    ok(r2 && r2.double && r2.applied > 0 && Math.abs(r2.applied * 2 - Math.round(r2.applied * 2)) < 1e-9 && r2.applied >= need2 - 1e-9 && r2.applied < need2 + 0.5 && /대칭|강성|면압/.test(r2.by), `압입: 2단 박힘 ${r2 && r2.applied} mm = max(벽 ${r2 && r2.base.toFixed(1)} · 강성 ${r2 && r2.reqStiff} · 면압 ${r2 && r2.reqBearing}) — ${r2 && r2.by} (예전 가정 ${c0.hole.embed.toFixed(1)} mm)`);
+    ok(Math.abs(c1.hole.embed - r2.applied) < 1e-9 && Math.abs((c0.pinLength - c1.pinLength) - (c0.hole.embed - c1.hole.embed)) < 1e-9, `압입: 캐리어 구멍 · 핀 길이에 반영 (핀 ${c0.pinLength.toFixed(1)} → ${c1.pinLength.toFixed(1)} mm)`);
+    ok(r2.sfBearing >= 1 && r2.edgeP > 0, `압입: 2단 구멍 가장자리 면압 ${r2.edgeP.toFixed(0)} MPa · 여유 ${r2.sfBearing.toFixed(2)}배`);
+    ok(r1 && !r1.double && r1.fsh > r1.fshRigid && r1.applied >= Math.max(r1.base, r1.reqStiff, r1.reqBearing ?? 0) - 0.5 && Math.abs(after.ctx.stages[0].carrier.width - r1.applied) < 1e-9, `압입: 1단(편단) 판 ${r1 && r1.applied} mm = max(규칙 ${r1 && r1.base} · 강성 ${r1 && r1.reqStiff} · 면압 ${r1 && r1.reqBearing}) — ${r1 && r1.by}, 면압 여유 ${r1 && r1.sfBearing && r1.sfBearing.toFixed(2)}배`);
+    ok(after.verdict.map(v => v.ok).join('') === v0 && !(after.engine.diffs || []).some(d => !INTENDED.test(d.label)), '압입: 판정 결과 불변 · 의도하지 않은 차이 0');
+    ok(PR.of(after, D, 'pin2').some(r => /압입 깊이/.test(r.k)) && PR.of(after, D, 'pin1').some(r => /압입 깊이/.test(r.k)) && c1.rules.some(r => /핀 구멍/.test(r.k) && /핀 지지 강성 계산/.test(r.src)), '압입: 부품 규칙 칸에 표시');
+    const again = RS.sizeEmbed(D, E), a2 = again.stages.find(s => s.stage === 2), a1 = again.stages.find(s => s.stage === 1); ok(a2.applied === r2.applied && a1.applied === r1.applied, '압입: 다시 계산해도 같은 값(수렴)');
+    // 하중을 3배로 → 편단 판이 면압 · 강성 때문에 두꺼워지고, 하중을 되돌리면 규칙 두께로 돌아온다
+    const D3 = JSON.parse(JSON.stringify(D)); D3.req.Trated *= 3; D3.req.Tpeak *= 3; D3.req.Temerg *= 3; const s3 = RS.sizeEmbed(D3, E), h1 = s3 && s3.stages.find(s => s.stage === 1);
+    ok(h1 && h1.applied >= r1.applied && (h1.applied > h1.base ? D3.stages[0].carrier.widthBase === h1.base : true), `압입: 토크 3배 → 1단 판 ${h1 && h1.base} → ${h1 && h1.applied} mm (${h1 && h1.by}), 면압 여유 ${h1 && h1.sfBearing && h1.sfBearing.toFixed(2)}배`);
+    D3.req.Trated /= 3; D3.req.Tpeak /= 3; D3.req.Temerg /= 3; const s4 = RS.sizeEmbed(D3, E), b1 = s4.stages.find(s => s.stage === 1); ok(b1.applied === r1.applied && D3.stages[0].carrier.width === D.stages[0].carrier.width, '압입: 하중을 되돌리면 판 두께도 되돌아온다');
+    const D2 = JSON.parse(JSON.stringify(D)); D2.stages[1].pin.embedAuto = false; D2.stages[1].pin.embed = 5; D2.stages[0].carrier.widthAuto = false; const w0 = D2.stages[0].carrier.width; RS.sizeEmbed(D2, E); ok(D2.stages[1].pin.embed === 5 && D2.stages[0].carrier.width === w0, '압입: 직접 지정(embedAuto · widthAuto = false)은 건드리지 않음'); }
   RS.setMode('js'); { const D = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(D); C.applyNeedles(D); ok(E.analyze(D).engine.name === 'js', 'JS 엔진으로 전환'); } RS.setMode('rs');
   console.log(fail ? `rs_engine: ${fail} FAILED` : 'rs_engine: all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
