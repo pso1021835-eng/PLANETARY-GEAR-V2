@@ -167,9 +167,9 @@
       }
       // (b) 유성핀 · 니들: 사용자 규칙 2026-12-03 — 핀 1 mm 단위 굽힘 강도, 니들 Ø2~4(0.5) 수명, 유성 구멍 = 핀 + 2Dw · 림 두께 우선 (checks.sizePinNeedle)
       if (env.C && env.C.sizePinNeedle) {
-        const sig = () => JSON.stringify([D.stages.map(s2 => s2.pin && s2.pin.d), (D.needle || []).map(x => x && x.Dw)]), before = sig();
+        const sig = () => JSON.stringify([D.stages.map(s2 => s2.pin && s2.pin.d), (D.needle || []).map(x => x && [x.Dw, x.cage ? `${x.cage.Ew}x${x.cage.Bc}` : 0])]), before = sig();
         try { env.C.sizePinNeedle(D, { uMax: structLimit(ev.U) }); } catch (e) { }   // 기어 우선 순서: 핀 · 니들 이용률 ≤ max(0.7, 기어 × 0.92)
-        if (sig() !== before) { const e2 = evaluate(D, env); evals++; if (e2.ok) { ev = e2; changed = true; log.push(`핀 · 니들 자동 선정 ${D.stages.slice(0, n).map((s2, k) => `${k + 1}단 핀 Ø${s2.pin.d} · 니들 Ø${D.needle[k] && D.needle[k].Dw}`).join(' / ')}`); } }
+        if (sig() !== before) { const e2 = evaluate(D, env); evals++; if (e2.ok) { ev = e2; changed = true; log.push(`핀 · 니들 자동 선정 ${D.stages.slice(0, n).map((s2, k) => `${k + 1}단 핀 Ø${s2.pin.d} · ${D.needle[k] && D.needle[k].cage ? '케이지 니들 ' + D.needle[k].cage.Fw + '×' + D.needle[k].cage.Ew + '×' + D.needle[k].cage.Bc : '니들 Ø' + (D.needle[k] && D.needle[k].Dw)}`).join(' / ')}`); } }
       }
       // (c) 캐리어 판 두께: 기둥 · 면압이 기어보다 먼저 오지 않는 가장 얇은 판
       for (let i = 0; i < n; i++) {
