@@ -60,6 +60,14 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     ok(h1 && h1.applied >= r1.applied && (h1.applied > h1.base ? D3.stages[0].carrier.widthBase === h1.base : true), `압입: 토크 3배 → 1단 판 ${h1 && h1.base} → ${h1 && h1.applied} mm (${h1 && h1.by}), 면압 여유 ${h1 && h1.sfBearing && h1.sfBearing.toFixed(2)}배`);
     D3.req.Trated /= 3; D3.req.Tpeak /= 3; D3.req.Temerg /= 3; const s4 = RS.sizeEmbed(D3, E), b1 = s4.stages.find(s => s.stage === 1); ok(b1.applied === r1.applied && D3.stages[0].carrier.width === D.stages[0].carrier.width, '압입: 하중을 되돌리면 판 두께도 되돌아온다');
     const D2 = JSON.parse(JSON.stringify(D)); D2.stages[1].pin.embedAuto = false; D2.stages[1].pin.embed = 5; D2.stages[0].carrier.widthAuto = false; const w0 = D2.stages[0].carrier.width; RS.sizeEmbed(D2, E); ok(D2.stages[1].pin.embed === 5 && D2.stages[0].carrier.width === w0, '압입: 직접 지정(embedAuto · widthAuto = false)은 건드리지 않음'); }
+  // 유성 측면 끝 R (RS-JOINT-1 J4): 기본은 표시만(판정 불변), 설정을 켜면 판정 계산에 반영되어 안전율이 내려간다
+  { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(d); C.applyNeedles(d);
+    const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R0 = E.analyze(d), e0 = R0.edgeR && R0.edgeR[0];
+    ok(e0 && !e0.applied && e0.dSH < 0 && e0.dSF < 0 && e0.dSH > -0.15 && e0.dSF > -0.2 && Math.abs(e0.bEff - (R0.ctx.stages[0].st.b - 2 * e0.r)) < 1e-9, `끝 R: 1단 R${e0 && e0.r} → 유효 치폭 ${e0 && e0.bEff} mm, 치면 ${e0 && (e0.dSH * 100).toFixed(1)} % · 치근 ${e0 && (e0.dSF * 100).toFixed(1)} % (표시만)`);
+    const rows0 = R0.rated.rows.filter(r => /^\d-(0-0|0-1|1-1|1-2)$/.test(r.id)); ok(rows0.every(r => { const j = J.rated.rows.find(x => x.id === r.id); return Math.abs(r.SH - j.SH) < 1e-6 * j.SH && Math.abs(r.SF - j.SF) < 1e-6 * j.SF; }), '끝 R: 기본 설정에서는 정격 안전율 불변');
+    ok(PR.of(R0, d, 'planet1').some(r => /측면 끝 R의 강도 영향/.test(r.k)), '끝 R: 부품 규칙 칸에 표시');
+    d.config.edgeRStrength = true; const R1 = E.analyze(d), e1 = R1.edgeR && R1.edgeR[0], minSH = R => Math.min(...R.rated.rows.filter(r => /^0-/.test(r.id)).map(r => r.SH));
+    ok(e1 && e1.applied && Math.abs(minSH(R1) / minSH(R0) - 1 - e0.dSH) < 1e-6 && Math.abs(e1.dSH - e0.dSH) < 1e-9, `끝 R: 설정을 켜면 판정에 반영 (1단 최소 치면 안전율 ${minSH(R0).toFixed(3)} → ${minSH(R1).toFixed(3)})`); }
   RS.setMode('js'); { const D = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(D); C.applyNeedles(D); ok(E.analyze(D).engine.name === 'js', 'JS 엔진으로 전환'); } RS.setMode('rs');
   console.log(fail ? `rs_engine: ${fail} FAILED` : 'rs_engine: all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

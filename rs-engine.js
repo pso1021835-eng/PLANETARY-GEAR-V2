@@ -11,7 +11,8 @@
   const put = (o, k, v) => { if (v != null && !(typeof v === 'number' && !fin(v))) o[k] = v; };
 
   // ---------------------------------------------------------------- 설계 → RS 입력
-  function toCaseInput(D, E) {
+  // opt.edgeR: 유성 측면 끝 R(자동 0.5 × 모듈)을 유효 치폭에 반영 (RS-JOINT-1 J4). 기본은 설계 설정 D.config.edgeRStrength — 지금은 꺼 둠(표시만, 사용자 결정 대기)
+  function toCaseInput(D, E, opt) {
     const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) throw new Error(ctx.errors[0]);
     const isRigidNoOb = Boolean(D.loads?.rigidCarrier) && !(D.outBearing?.Z > 0);
     const inp = {
@@ -25,6 +26,7 @@
       put(s, 'face_width_sun_mm', num(so.bSun)); put(s, 'face_width_ring_mm', num(so.bRing));
       s.auto_ring_shift = Boolean(so.autoRingShift); if (so.autoPlanetShift != null) s.auto_planet_shift = Boolean(so.autoPlanetShift);
       s.accuracy_grade = st.grade;
+      if ((opt && opt.edgeR != null ? opt.edgeR : D.config?.edgeRStrength === true)) { const r = st.edgeR ?? 0.5 * st.m; if (r > 0 && r < st.b / 2) s.planet_edge_r_mm = r; }
       if (Array.isArray(so.tipChamfer)) s.tip_chamfer_mm = so.tipChamfer.map(v => +v || 0);
       if (Array.isArray(so.asn)) s.tooth_thickness_allowance_mm = [0, 1, 2].map(k => { const a = so.asn[k] || [0, 0]; return [+a[0] || 0, +a[1] || 0]; });
       if (Array.isArray(so.ballD)) s.ball_d_mm = so.ballD.map(v => +v || 0);
@@ -196,6 +198,12 @@
         (R.stiffness.atLoad || []).forEach(a => set(a, 'NmPerArcmin', m[`joint_k_at_${Math.round(a.frac * 100)}pct_nm_per_arcmin`], `관절 강성 ${Math.round(a.frac * 100)} %`, 1e-4));
         const lm = R.stiffness.lostMotion; if (lm) { set(lm, 'windupArcmin', m.joint_windup_arcmin, '비틀림 변형', 1e-4); if (lm.arcmin) { set(lm.arcmin, 0, m.joint_lost_motion_min_arcmin, 'lost motion 최소', 1e-4); set(lm.arcmin, 1, m.joint_lost_motion_max_arcmin, 'lost motion 최대', 1e-4); } } }
       info.etaMesh = m.eff_eta_mesh_total;
+      // 유성 측면 끝 R 영향 (참고 표시): R을 유효 치폭에 반영해 한 번 더 계산 → 단별 최소 안전율 변화. 판정에 이미 반영한 설계(edgeRStrength)는 반대로 '반영 전' 값과 비교
+      try { const on = D.config?.edgeRStrength === true, alt = evalInput(toCaseInput(D, E, { edgeR: !on })).metrics, withR = on ? m : alt, noR = on ? alt : m, er = [];
+        for (let i = 0; i < n; i++) { const s = `s${i + 1}`, tags = ROWS.map(r => r[0]), mn = (o, p) => Math.min(...tags.map(t => o[`${p}_${s}_${t}`]).filter(fin));
+          if (!fin(withR[`edge_r_${s}_mm`])) continue;
+          er.push({ stage: i + 1, r: withR[`edge_r_${s}_mm`], bEff: withR[`b_eff_${s}_planet_mm`], dSH: mn(withR, 'sh') / mn(noR, 'sh') - 1, dSF: mn(withR, 'sf') / mn(noR, 'sf') - 1, ebNom: withR[`eb_nom_${s}_sp`], ebEff: withR[`eb_eff_${s}_sp`], applied: on }); }
+        if (er.length) R.edgeR = er; } catch (e) { info.edgeErr = String(e.message || e).slice(0, 120); }
       // 결합부 (참고 표시 — 허용값이 가정이라 판정에 쓰지 않는다, Tier C)
       if (inp.connections) { const C = inp.connections, cs = { splines: [], lugs: [] };
         C.splines.forEach(x => { const p = `spline_s${x.stage}`; cs.splines.push({ stage: x.stage, length: x.length_mm, d: x.turned_od_mm, sunMaterial: x.sun_material, carrierMaterial: x.carrier_material,
