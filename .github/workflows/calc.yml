@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['*.js', '*.json', 'data/sb/*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
+    paths: ['*.js', '*.cjs', '*.json', 'index.html', 'setbased.html', 'data/sb/*.json', 'tools/setbased-precompute.cjs', 'compat_baseline.txt', '.github/workflows/calc.yml']
   pull_request:
-    paths: ['*.js', '*.json', 'data/sb/*.json', 'compat_baseline.txt', '.github/workflows/calc.yml']
+    paths: ['*.js', '*.cjs', '*.json', 'index.html', 'setbased.html', 'data/sb/*.json', 'tools/setbased-precompute.cjs', 'compat_baseline.txt', '.github/workflows/calc.yml']
 concurrency:
   group: calc-${{ github.ref }}
   cancel-in-progress: true
@@ -29,5 +29,7 @@ jobs:
         run: node setbased_test.js
       - name: Rust 엔진 연결 (WebAssembly) — 정격 강도 JS 일치 · 의도 차이만
         run: node rs_engine_test.js
+      - name: 추천 워커와 설계실의 경계 설계 100개 일치
+        run: node recommend_parity_test.cjs
       - name: 스크립트 문법
         run: for f in engine.js checks.js recommend-v2.js recommend-v3.js viewer3d-v2.js rec-worker-v2.js balance-engine.js setbased.js app.js rs-engine.js items.js process.js part-rules.js carrier-geometry.js; do node --check "$f"; done

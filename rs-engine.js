@@ -204,6 +204,76 @@
     } catch (e) { return null; }
   }
   function sizeParts(D, E) { return { embed: sizeEmbed(D, E), ringLug: sizeRingLugs(D, E) }; }
+  function fillDesign(dst, src) {
+    for (const [key, value] of Object.entries(src)) {
+      if (dst[key] === undefined || (dst[key] === null && value !== null && typeof value === 'object')) {
+        dst[key] = JSON.parse(JSON.stringify(value));
+      } else if (value && typeof value === 'object' && !Array.isArray(value) && dst[key] && typeof dst[key] === 'object') {
+        fillDesign(dst[key], value);
+      }
+    }
+  }
+  function normalizeDesign(D, E, C) {
+    D.schema = 'pgd/1';
+    fillDesign(D, E.defaultDesign());
+    D.config.floatingSun = false;
+    E.migrateDuty(D);
+    E.syncSharedRing(D);
+    const fresh = D.rules3d !== 'v1';
+    D.stages.forEach((s, i) => {
+      if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
+      if (!fresh) return;
+      if (s.carrier) { s.carrier.groove = null; s.carrier.axialClearance = null; }
+      if (s.pin) { s.pin.holeMode = 'auto'; s.pin.depth = null; }
+    });
+    // Edit-time changes to calculated fields remain intentional after the first load.
+    C.migrateNeedles?.(D);
+    D.rules3d = 'v1';
+    return D;
+  }
+  function prepareDesign(D, E, C) {
+    normalizeDesign(D, E, C);
+    C.ensure(D);
+    C.applyNeedles(D);
+    if (inst) sizeParts(D, E);
+    return D;
+  }
+  function assessDesign(R) {
+    const list = R.verdict || [];
+    const unavailable = list.filter(v => v.na || typeof v.ok !== 'boolean' || Number.isNaN(v.value));
+    const failed = list.filter(v => !unavailable.includes(v) && !v.ok);
+    const ok = list.length > 0 && !failed.length && !unavailable.length && !R.errors?.length && R.engine?.ok !== false;
+    return { failed, unavailable, ok };
+  }
+  function recommendationDesign(source, T) {
+    const D = JSON.parse(JSON.stringify(source));
+    T = Math.max(.5, T);
+    Object.assign(D.req, { Trated: +T.toFixed(3), Tpeak: +(T * 2).toFixed(2), Temerg: +(T * 3).toFixed(2), s0: 1,
+      ext: { Fr: +(4 * T).toFixed(2), Fa: +(1.5 * T).toFixed(2), M: +(.5 * T).toFixed(2) } });
+    return D;
+  }
+  function verifyRecommendation(row, spec, { E, C, PG }) {
+    const T = spec.T ?? spec.Tmin ?? row.verifiedT ?? row.cap ?? row.D.req.Trated;
+    const D = prepareDesign(recommendationDesign(row.D, T), E, C);
+    const R = E.analyze(D);
+    if (R.errors?.length || R.engine?.ok === false) throw new Error(R.errors?.[0] || R.engine.err || '설계실 계산 실패');
+    const status = assessDesign(R);
+    const L = PG.layout(R, D);
+    const mass = PG.partsList(R, D).reduce((sum, part) => sum + (part.mass || 0) * (part.qty || 1), 0);
+    const OD = 2 * Math.max(L.housR, L.flangeR, (L.ringOD || 0) / 2, L.raceOut || 0);
+    const H = (L.zBearShoulder || L.zFlange)[1] - L.zIn;
+    const fit = C.outBearingFit(R, D, L);
+    const verifiedFails = [...status.failed, ...status.unavailable].map(v => ({ key: `verdict:${v.k}`, label: v.k, have: v.value, need: v.target, unit: v.unit }));
+    if (fit?.inner?.status !== 'ok') verifiedFails.push({ key: 'verify:mount', label: '출력 베어링 장착 확인' });
+    if (spec.OD > 0 && OD > spec.OD + 0.05) verifiedFails.push({ key: 'verify:OD', label: '외경 상한', have: OD, need: spec.OD, unit: 'mm' });
+    if (spec.H > 0 && H > spec.H + 0.05) verifiedFails.push({ key: 'verify:H', label: '높이 상한', have: H, need: spec.H, unit: 'mm' });
+    const fails = [...new Map([...(row.fails || []).filter(f => !f.key?.startsWith('verdict:')), ...verifiedFails].map(f => [f.key, f])).values()];
+    const fullyFeasible = status.ok && fails.length === 0;
+    const rating = R.rated.rows.map(r => [r.id, r.SH, r.SF]);
+    const stages = row.stages?.map((s, i) => ({ ...s, b: D.stages[i].b, pin: D.stages[i].pin?.d }));
+    return { ...row, D, R, mass, OD, ringOD: OD, H, stages, cap: R.reducerCap, ratedCap: R.reducerCap, verifiedT: D.req.Trated, rating,
+      solverMode: mode, solverOptions: R.engine?.settings, designPassed: status.ok, fullyFeasible, fails, failCount: fails.length };
+  }
   function evaluate(D, E) { const inp = toCaseInput(D, E || root.PGD); return { input: inp, out: evalInput(inp) }; }
 
   // ---------------------------------------------------------------- 사이트 엔진 교체 (1차: Rust가 계산하는 항목을 Rust 값으로 덮어씀)
@@ -289,7 +359,8 @@
         if (fin(gJ) && fin(gR) && gJ > 0 && gR < gJ * (1 - 1e-6) && fin(R.capacityLife)) { const k = gR / gJ, old = R.capacityLife; R.capacityLife = old * k; if (fin(R.reducerCap)) R.reducerCap = Math.min(R.reducerCap, R.capacityLife);
           const v = (R.verdict || []).find(x => x.id === '정격 토크 · 목표 수명 (기어)'); if (v) { v.value = R.capacityLife; v.ok = R.capacityLife >= D.req.Trated; v.note = (v.note ? v.note + ' · ' : '') + `Rust 추가 효과 반영 ${((k - 1) * 100).toFixed(1)} % (근사)`; }
           info.capacityAdj = { from: old, to: R.capacityLife, k }; } }
-      Object.assign(info, { ok: true, ms: (root.performance || Date).now() - t0, provenance: out.provenance, tiers: out.metric_tiers, warnings: out.warnings || [], assumptions: out.assumptions || [] });
+      const settings = { faceLoadModel: inp.load.face_load_model ?? 'method_c', kgMode: inp.load.kg_mode, ratingBasis: inp.load.rating_basis };
+      Object.assign(info, { ok: true, ms: (root.performance || Date).now() - t0, provenance: out.provenance, tiers: out.metric_tiers, warnings: out.warnings || [], assumptions: out.assumptions || [], settings });
       (out.warnings || []).filter(w => !/^\[Tier C/.test(w)).forEach(w => (R.warns ||= []).push('Rust: ' + w));
     } catch (e) { info.ok = false; info.err = String(e.message || e).slice(0, 300); }
     R.engine = info; return R;
@@ -298,7 +369,7 @@
     if (!E || E.__rsInstalled) return; const js = E.analyze; E.__rsInstalled = true; E.analyzeJS = js;
     E.analyze = function (D, ...a) { const R = js.call(this, D, ...a); if (mode === 'rs' && inst && R && R.ctx && !(R.errors && R.errors.length)) overlay(R, D, E); else if (R) R.engine = { name: 'js', ok: true, cover: COVER, reason: mode !== 'rs' ? '사용자 선택' : !inst ? 'Rust 엔진 준비 전' : '계산 오류' }; return R; };
   }
-  function setMode(v) { mode = v === 'js' ? 'js' : 'rs'; try { root.localStorage && root.localStorage.setItem('pgd-engine', mode); } catch (e) { } }
-  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, setOption: (k, v) => { OPT[k] = v; }, sizeEmbed, sizeRingLugs, sizeParts, mode: () => mode, COVER };
+  function setMode(v, persist = true) { mode = v === 'js' ? 'js' : 'rs'; if (persist) try { root.localStorage && root.localStorage.setItem('pgd-engine', mode); } catch (e) { } }
+  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, setOption: (k, v) => { OPT[k] = v; }, sizeEmbed, sizeRingLugs, sizeParts, normalizeDesign, prepareDesign, assessDesign, verifyRecommendation, mode: () => mode, COVER };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PGDRS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

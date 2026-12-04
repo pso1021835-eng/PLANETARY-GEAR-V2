@@ -82,12 +82,16 @@
   function evaluate(D, env) {
     const { E, C, PG } = env;
     try {
-      if (D.config.sharedRing && D.stages[1]) { E.syncSharedRing(D); const b = D.stages[1], st = E.sharedStage(D.stages[0], b); for (const k of ['p', 'm', 'beta', 'alpha']) b[k] = st[k]; if (st.sharedRing.auto && fin(st.sharedRing.xpFit)) b.xp = +st.sharedRing.xpFit.toFixed(4); }
-      if (C) { C.ensure(D); C.applyNeedles(D); }
+      if (env.prepareDesign) env.prepareDesign(D, E, C);
+      else {
+        if (D.config.sharedRing && D.stages[1]) { E.syncSharedRing(D); const b = D.stages[1], st = E.sharedStage(D.stages[0], b); for (const k of ['p', 'm', 'beta', 'alpha']) b[k] = st[k]; if (st.sharedRing.auto && fin(st.sharedRing.xpFit)) b.xp = +st.sharedRing.xpFit.toFixed(4); }
+        if (C) { C.ensure(D); C.applyNeedles(D); }
+      }
       const pre = E.prepare ? E.prepare(D) : null;
       if (pre && pre.errors && pre.errors.length) return { ok: false, why: pre.errors[0] };
       const R = E.analyze(D);
       if (R.errors && R.errors.length) return { ok: false, why: R.errors[0], R };
+      if (env.prepareDesign && R.engine?.ok === false) return { ok: false, why: R.engine.err || '설계실 계산 실패', R };
       const L = PG.layout(R, D), U = utilization(R, D);
       const bom = PG.partsList(R, D), mass = bom.reduce((s, p) => s + (p.mass || 0) * (p.qty || 1), 0);
       const OD = 2 * Math.max(L.housR, L.flangeR, (L.ringOD || 0) / 2, L.raceOut || 0), H = (L.zBearShoulder ? L.zBearShoulder[1] : L.zFlange[1]) - L.zIn;

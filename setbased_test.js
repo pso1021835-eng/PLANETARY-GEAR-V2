@@ -4,9 +4,11 @@
 const path = require('node:path'), fs = require('node:fs'), assert = require('node:assert'), root = __dirname;
 const E = require('./engine.js'); globalThis.PGD = E;
 globalThis.PGDBearings = require('./bearings.js'); globalThis.PGDCarrier = require('./carrier-geometry.js');
-require('./viewer3d.js'); require('./checks.js');
+require('./viewer3d-v2.js'); require('./checks.js');
 const V2 = require('./recommend-v2.js'), BAL = require('./balance-engine.js');
-const env = { E, C: globalThis.PGDChecks, PG: globalThis.PGD3D };
+const RS = require('./rs-engine.js');
+const env = { E: { ...E }, C: globalThis.PGDChecks, PG: globalThis.PGD3D };
+const finalEnv = { ...env, E, prepareDesign: RS.prepareDesign };
 const dir = path.join(root, 'data', 'sb');
 if (!fs.existsSync(path.join(dir, 'index.json'))) { console.log('setbased_test: data/sb 없음 — 건너뜀'); process.exit(0); }
 // sbLoad(index.html)와 같은 재구성
@@ -15,19 +17,30 @@ function rebuild(T, I, e) {   // 사이트(index.html sbLoad · setbased.html)�
   Object.assign(N.req, { duty: [{ torque: 100, time: 100, rpm: 0, mode: 'rated' }] });
   return N;
 }
-const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
-let n = 0, bad = 0;
-for (const f of idx.files.filter(f => [10, 20, 40].includes(f.T))) {
-  const data = JSON.parse(fs.readFileSync(path.join(dir, `T${f.T}.json`), 'utf8'));
-  for (const [S, L] of Object.entries(data.layers)) for (const I of ['12', '16', '25', '36']) {
-    const blk = L[I]; if (!blk) continue;
-    for (const e of blk.entries.filter(x => x.v && x.v.ok).slice(0, 2)) {
-      const D = rebuild(f.T, +I, e), ev = BAL.evaluate(D, env); n++;
-      const ok = ev.ok && ev.hard.length === 0 && ev.U.maxU <= 1 + 1e-6, dm = ev.ok ? Math.abs(ev.mass * 1000 - e.v.m) / e.v.m : 1;
-      if (!ok || dm > 0.01) { bad++; console.log(`✗ T${f.T} S${S} i${I}: 성립 ${ok} (maxU ${ev.ok ? ev.U.maxU.toFixed(3) : ev.why}) 무게 차 ${(dm * 100).toFixed(2)} %`); }
+async function main() {
+  const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+  let n = 0, bad = 0;
+  for (const f of idx.files.filter(f => [10, 20, 40].includes(f.T))) {
+    const data = JSON.parse(fs.readFileSync(path.join(dir, `T${f.T}.json`), 'utf8'));
+    for (const [S, L] of Object.entries(data.layers)) for (const I of ['12', '16', '25', '36']) {
+      const blk = L[I]; if (!blk) continue;
+      for (const e of blk.entries.filter(x => x.v && x.v.ok).slice(0, 2)) {
+        const verifiedWithRust = e.v.solverMode === 'rs';
+        if (verifiedWithRust && !RS.ready()) {
+          await RS.init(fs.readFileSync(path.join(root, 'vendor', 'rs', 'gear_wasm.wasm')));
+          RS.install(E);
+        }
+        if (RS.ready()) RS.setMode(verifiedWithRust ? 'rs' : 'js', false);
+        const D = rebuild(f.T, +I, e), ev = BAL.evaluate(D, verifiedWithRust ? finalEnv : env); n++;
+        const ok = ev.ok && ev.hard.length === 0 && ev.U.maxU <= 1 + 1e-6;
+        const dm = ev.ok ? Math.abs(ev.mass * 1000 - e.v.m) / e.v.m : 1;
+        const dimensionChanged = verifiedWithRust && (!ev.ok || +ev.OD.toFixed(2) !== e.v.OD);
+        if (!ok || dm > 0.01 || dimensionChanged) { bad++; console.log(`✗ T${f.T} S${S} i${I}: 성립 ${ok} (maxU ${ev.ok ? ev.U.maxU.toFixed(3) : ev.why}) 무게 차 ${(dm * 100).toFixed(2)} %${dimensionChanged ? ' · 외경 불일치' : ''}`); }
+      }
     }
   }
+  console.log(`setbased_test: 검증됨 조합 ${n}개 재입력 · 재판정 — 불일치 ${bad}`);
+  assert.ok(n > 0, '시험할 검증 조합이 없음');
+  assert.strictEqual(bad, 0, '재입력 재판정 불일치');
 }
-console.log(`setbased_test: 검증됨 조합 ${n}개 재입력 · 재판정 — 불일치 ${bad}`);
-assert.ok(n > 0, '시험할 검증 조합이 없음');
-assert.strictEqual(bad, 0, '재입력 재판정 불일치');
+main().catch(error => { console.error(error); process.exitCode = 1; });

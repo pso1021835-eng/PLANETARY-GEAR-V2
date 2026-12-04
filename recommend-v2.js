@@ -942,6 +942,7 @@
     const tag = cand.stages.map(s => `m${s.m} ${s.s}/${s.p}/${s.R}×${s.n}`).join(' + ');
     D.name = `추천v2 · ${bearingName(cand.bearing)} · i ${q4(cand.stages.reduce((v, s) => v * s.ratio, 1))} · ${tag}`;
     D.meta = Object.assign({}, D.meta, { auto: true, method: 'recommend-v2' });
+    D.rules3d = 'v1';
     return E.defaultDesign ? fillMissing(D, E.defaultDesign()) : D;
   }
 
