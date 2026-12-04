@@ -34,6 +34,9 @@
       rule('치폭', `${f1(g.parts[0].width)} mm`, '유성 치폭 + 양쪽 여유', '도면');
       if (i > 0) { const j = R.ctx.stages[i - 1].carrier?.joint, ss = c?.sunSeat;
         if (j) rule('앞 단 캐리어 결합', j.type === 'spline' ? `스플라인 — 이를 캐리어 두께만큼 연장, 이끝을 피치원 Ø${f1(j.fitD)}까지 선삭` : `스피곳 Ø${f1(j.fitD)} + 맞춤핀 Ø3 × 6`, j.type === 'spline' ? '기어 이가 곧 스플라인(어덴덤 0). 선삭 단이 축 방향 멈춤턱. 헬리컬은 불가' : '헬리컬이라 스플라인 불가', j.type === 'spline' ? '사용자' : '도면');
+        { const k = (R.connections?.splines || []).find(q => q.stage === i + 1);
+          if (k && k.reqLength > 0) rule('스플라인 강도 (참고)', `결합 길이 ${f1(k.length)} mm · 필요 ${k.reqLength.toFixed(2)} mm (여유 ${k.sf.toFixed(1)}배) · 비상 면압 ${k.flank.toFixed(0)} MPa`,
+            `비상 토크에서 이 옆면 면압과 이뿌리 전단을 계산 (썬 ${k.sunMaterial} · 캐리어 ${k.carrierMaterial}, 이의 75 %가 하중을 나눠 받는다고 봄). 필요 길이가 캐리어 벽보다 길면 벽을 키워야 한다`, 'Rust 계산 · 허용값은 가정'); }
         if (ss) rule('지지 베어링 저널', `Ø${f1(ss.d)} (${ss.model})`, '출력 쪽 끝을 캐리어 안 베어링으로 받친다. 저널은 이뿌리원보다 작게(스플라인 · 호브가 지나감)', '도면 · 사용자'); }
       else rule('입력 연결', '미구성', '모터에 따라 매번 다름 — 프레임리스 모터는 회전자와 압입 일체. 나중에 구성', '사용자');
     } else if (m[1] === 'ring') {
@@ -42,6 +45,9 @@
       if (ins) { rule('형태', '인서트형 — 강 링을 알루미늄 하우징에 끼움', '이만 강(질화)으로, 몸체는 알루미늄으로 → 가볍다. 링은 출력 쪽에서 축 방향으로 넣고 출력 베어링 외륜이 끝면을 눌러 고정', '도면 (QDD)');
         rule('외경', `Ø${f1(ins.od)} · 살 ${f1(ins.wall)} mm = 이뿌리원 + 2 × max(1.2 × 이높이, 2.5) → 정수 올림`, '끼워맞춤 지름은 정수. 얇게 해도 하우징이 받친다', '도면 (QDD Ø84 · 살 2.6)');
         rule('회전 멈춤', `반원 돌기 R${ins.lug.r} × ${ins.lug.n}개 (외경 원 위, 길이 ≈ 링 길이의 ${ins.lug.lengthRatio * 100} %)`, '하우징에는 같은 원 위에 Ø6 엔드밀 반구멍 — 키 · 볼트 없이 토크를 받는다. 링 외형은 와이어컷 가능', '도면 (QDD 16개 · 21 / 34.5 mm) — 개수 · 길이 기준은 가정');
+        { const k = (R.connections?.lugs || []).find(q => q.stages.includes(i + 1));
+          if (k && k.reqLength > 0) rule('돌기 강도 (참고)', `돌기 길이 ${f1(k.length)} mm · 필요 ${k.reqLength.toFixed(2)} mm (여유 ${k.sf.toFixed(1)}배) · 비상 면압 ${k.bearing.toFixed(0)} MPa`,
+            `링 반력(${k.stages.length > 1 ? '두 단 합' : '이 단'}의 출력 − 입력 토크)을 돌기 ${k.n}개가 하우징(${k.housingMaterial}) 반구멍에 전달 — 약한 쪽인 알루미늄 면압이 기준. 돌기의 75 %가 하중을 나눠 받는다고 봄`, 'Rust 계산 · 허용값은 가정'); }
       } else rule('살두께', `${f1(rim)} mm = max(1.2 × 이높이, 3.0) (일체형)`, '단품 하우징 겸용 링의 선삭 떨림 · 열처리 변형 한계', '사용자');
       rule('출력 베어링과의 관계', '링 피치원 ≈ 베어링 롤러 피치원, 링 외경 ≤ 베어링 외경', '외력이 캐리어를 길게 비틀지 않고 베어링 · 하우징으로 곧장 빠지게. 베어링 자리가 가장 큰 구멍 → 한 방향 가공', '사용자 · 도면 (차 2 mm 이내)');
     }

@@ -31,6 +31,19 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     ok(rows.every(r => { const j = J.rated.rows.find(x => x.id === r.id); return j && Math.abs(r.SH - j.SH) < 1e-6 * j.SH && Math.abs(r.SF - j.SF) < 1e-6 * j.SF; }), `${name}: 정격 SH · SF ${rows.length}행 JS와 일치`);
     ok(R.verdict.length === J.verdict.length && R.verdict.some(v => /적분 온도법/.test(v.k)), `${name}: 판정 ${R.verdict.length}항목 유지 · 스커핑 = 적분 온도법`);
   }
+  // 결합부 (RS-JOINT-1): 스퍼 2단 + 인서트 링 → 스플라인 · 돌기 계산이 넘어가고 결과가 부품 규칙에 보인다. 헬리컬(맞춤핀) · 일체형 링이면 넘기지 않는다
+  { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); d.stages.forEach(s => { s.beta = 0; }); d.config.ringType = 'insert';
+    C.ensure(d); C.applyNeedles(d); const R = E.analyze(d), I = R.engine || {}, cs = R.connections, inp = RS.toCaseInput(d, E);
+    ok(I.ok, `결합부: Rust 계산 성립 ${I.err || ''}`);
+    const sp = cs && cs.splines[0], lg = cs && cs.lugs[0];
+    ok(sp && sp.stage === 2 && sp.reqLength > 0 && sp.sf > 0 && Math.abs(sp.sf - sp.length / sp.reqLength) < 1e-6 * sp.sf, `결합부: 2단 썬 스플라인 길이 ${sp && sp.length} mm · 필요 ${sp && sp.reqLength.toFixed(2)} mm · 여유 ${sp && sp.sf.toFixed(1)}배`);
+    ok(sp && Math.abs(sp.length - (R.ctx.stages[0].carrier.double ? R.ctx.stages[0].carrier.wall : R.ctx.stages[0].carrier.width)) < 1e-9 && Math.abs(sp.d - R.ctx.stages[0].carrier.joint.fitD) < 1e-9, '결합부: 스플라인 길이 · 지름 = 사이트가 정한 캐리어 벽 · 결합 구멍');
+    ok(lg && lg.reqLength > 0 && lg.n === R.ctx.stages[lg.stages[0] - 1].geo.ringInsert.lug.n && cs.lugs.length === (d.config.sharedRing ? 1 : 2), `결합부: 링 돌기 ${lg && lg.n}개 · 길이 ${lg && lg.length.toFixed(1)} mm · 필요 ${lg && lg.reqLength.toFixed(2)} mm · 여유 ${lg && lg.sf.toFixed(1)}배`);
+    ok(Object.keys(I.tiers || {}).filter(k => /^conn_check_/.test(k)).every(k => I.tiers[k] === 'C') && Object.keys(I.tiers || {}).some(k => /^conn_check_/.test(k)), '결합부: 안전율 · 필요 길이는 참고 등급(C) — 판정에 쓰지 않음');
+    ok(PR.of(R, d, 'sun2').some(r => /스플라인 강도/.test(r.k)) && PR.of(R, d, 'ring1').some(r => /돌기 강도/.test(r.k)), '결합부: 부품 규칙 칸에 표시');
+    const J = E.analyzeJS(JSON.parse(JSON.stringify(d))); ok(R.verdict.length === J.verdict.length, '결합부: 판정 항목 수 불변');
+    const h = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(h); C.applyNeedles(h); const hi = RS.toCaseInput(h, E);
+    ok(h.stages.some(s => s.beta) ? !hi.connections : true, '결합부: 헬리컬 · 일체형 링은 넘기지 않음'); void inp; }
   RS.setMode('js'); { const D = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(D); C.applyNeedles(D); ok(E.analyze(D).engine.name === 'js', 'JS 엔진으로 전환'); } RS.setMode('rs');
   console.log(fail ? `rs_engine: ${fail} FAILED` : 'rs_engine: all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

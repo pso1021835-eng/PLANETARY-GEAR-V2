@@ -84,7 +84,23 @@
       inp.out_bearing = o; }
     const ext = D.req?.ext, extOk = ext && (!E.validateExt || E.validateExt(ext).ok);
     if (extOk && (ob?.Z > 0 || ext.Fr > 0 || ext.Fa > 0 || ext.M > 0)) inp.external_loads = { fr_n: +ext.Fr, fa_n: +ext.Fa, m_nm: +ext.M };
+    const conn = connections(D, ctx); if (conn) inp.connections = conn;
     return inp;
+  }
+  // 결합부 판정 입력 (스플라인 · 인서트 링 돌기): 형상은 사이트가 확정한 값(캐리어 벽 두께 · 돌기 수)을 그대로 넘긴다 — Rust는 면압 · 전단과 필요 길이만 계산
+  // 재질 이름은 Rust 프리셋(항복강도)과 1:1. 모르는 재질이면 그 결합은 넘기지 않는다(추측 금지)
+  const SUN_MAT = { NV: 'SCM440', Eh: 'SCM415' }, MAT = v => { const t = String(v || '').toUpperCase().replace(/\s/g, ''); return /^SCM440/.test(t) ? 'SCM440' : /^SCM415/.test(t) ? 'SCM415' : /^S45C/.test(t) ? 'S45C' : /7075/.test(t) ? 'AL7075-T6' : /6061/.test(t) ? 'AL6061-T6' : null; };
+  function connections(D, ctx) {
+    const Tr = +D.req?.Trated, Tp = +D.req?.Tpeak, Te = +D.req?.Temerg; if (!(Tr > 0 && Tp >= Tr && Te >= Tp)) return null;
+    const splines = [], lugs = [], n = ctx.stages.length;
+    for (let i = 0; i + 1 < n; i++) { const cr = ctx.stages[i].carrier, j = cr?.joint, nx = ctx.stages[i + 1].st; if (!j || j.type !== 'spline' || (nx.beta || 0) !== 0) continue;
+      const len = cr.double ? cr.wall : cr.width, sm = SUN_MAT[D.materials[(i + 1) * 3]?.family ?? D.materials[0]?.family], cm = MAT(ctx.stages[i].st.carrier?.material || 'S45C');
+      if (len > 0 && sm && cm) splines.push({ stage: i + 2, length_mm: +len, turned_od_mm: +j.fitD, sun_material: sm, carrier_material: cm }); }
+    const ins = ctx.stages.map(x => x.geo?.ringInsert), hm = MAT(D.config?.housingMaterial || 'AL7075-T6');
+    if (hm && ins[0]) { const groups = D.config.sharedRing && n > 1 ? [ctx.stages.map((_, i) => i)] : ctx.stages.map((_, i) => [i]);
+      for (const g of groups) { const r = ins[g[0]]; if (!r) continue; const L = g.reduce((a, i) => a + (ctx.stages[i].geo.parts[2].width || 0), 0) * r.lug.lengthRatio;
+        if (L > 0) lugs.push({ stages: g.map(i => i + 1), ring_od_mm: +r.od, lug_radius_mm: +r.lug.r, lug_count: Math.round(r.lug.n), lug_length_mm: +L, ring_material: 'SCM440', housing_material: hm }); } }
+    return splines.length || lugs.length ? { peak_torque_nm: Tp, emerg_torque_nm: Te, splines, ring_lugs: lugs } : null;
   }
 
   // ---------------------------------------------------------------- WebAssembly 적재 · 호출
@@ -115,7 +131,7 @@
   // Rust 담당(검증 기준표 통과 범위): 정격 치면 · 치근 안전율과 응력, Kγ, 유성 베어링 L10, 유막 · 마찰 · 섬광온도(IMP-033/034 수정),
   //   스커핑 판정 = 적분 온도법 S_Sint(D-017, 피크 토크로 한 번 더 계산), 치합 효율, 관절 비틀림 강성 · lost motion(IMP-041)
   // JS 유지(Rust 미구현): 피크 · 비상 정적 강도, 출력 · 썬 지지 베어링, 캐리어 · 핀, 전체 효율 · 열평형, 허용 토크 탐색, 형상 · 3D · 설계 생성
-  const COVER = { rust: ['정격 치면·치근 안전율·응력', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion'],
+  const COVER = { rust: ['정격 치면·치근 안전율·응력', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion', '결합부(스플라인·링 돌기) 면압·전단'],
     js: ['피크·비상 정적 강도', '출력·썬 지지 베어링', '캐리어·핀 강도', '전체 효율·열평형', '허용 토크', '형상·3D·설계 생성'] };
   const MESH = { sp: 0, pr: 1 }, ROWS = [['sun', 0, 0], ['p_sp', 0, 1], ['p_pr', 1, 1], ['ring', 1, 2]];
   let mode = 'rs'; try { mode = (root.localStorage && root.localStorage.getItem('pgd-engine')) || 'rs'; } catch (e) { }
@@ -141,6 +157,13 @@
         (R.stiffness.atLoad || []).forEach(a => set(a, 'NmPerArcmin', m[`joint_k_at_${Math.round(a.frac * 100)}pct_nm_per_arcmin`], `관절 강성 ${Math.round(a.frac * 100)} %`, 1e-4));
         const lm = R.stiffness.lostMotion; if (lm) { set(lm, 'windupArcmin', m.joint_windup_arcmin, '비틀림 변형', 1e-4); if (lm.arcmin) { set(lm.arcmin, 0, m.joint_lost_motion_min_arcmin, 'lost motion 최소', 1e-4); set(lm.arcmin, 1, m.joint_lost_motion_max_arcmin, 'lost motion 최대', 1e-4); } } }
       info.etaMesh = m.eff_eta_mesh_total;
+      // 결합부 (참고 표시 — 허용값이 가정이라 판정에 쓰지 않는다, Tier C)
+      if (inp.connections) { const C = inp.connections, cs = { splines: [], lugs: [] };
+        C.splines.forEach(x => { const p = `spline_s${x.stage}`; cs.splines.push({ stage: x.stage, length: x.length_mm, d: x.turned_od_mm, sunMaterial: x.sun_material, carrierMaterial: x.carrier_material,
+          flank: m[`conn_stress_${p}_flank_emerg_mpa`], sunShear: m[`conn_stress_${p}_sun_shear_emerg_mpa`], carrierShear: m[`conn_stress_${p}_carrier_shear_emerg_mpa`], sf: m[`conn_check_${p}_sf_min`], reqLength: m[`conn_check_${p}_req_length_mm`] }); });
+        C.ring_lugs.forEach((x, k) => { const p = `lug_s${x.stages[0]}_${k + 1}`; cs.lugs.push({ stages: x.stages, n: x.lug_count, r: x.lug_radius_mm, length: x.lug_length_mm, od: x.ring_od_mm, housingMaterial: x.housing_material,
+          bearing: m[`conn_stress_${p}_bearing_emerg_mpa`], shear: m[`conn_stress_${p}_shear_emerg_mpa`], sf: m[`conn_check_${p}_sf_min`], reqLength: m[`conn_check_${p}_req_length_mm`] }); });
+        R.connections = cs; }
       // 스커핑 판정: 피크 토크로 Rust 한 번 더 → 적분 온도법 S_Sint 최소 (D-017). 섬광온도 S_B는 참고(Tier C)
       let sMin = NaN; if (inp.lubricant && D.req.Tpeak > 0) { try { const ip = JSON.parse(JSON.stringify(inp)); ip.load.output_torque_nm = +D.req.Tpeak; const op = evalInput(ip);
         const sc = (op.scuffing || []).map(x => x.s_s_int).filter(fin); if (sc.length) sMin = Math.min(...sc);
