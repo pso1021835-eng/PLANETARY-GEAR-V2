@@ -11,6 +11,7 @@
   const put = (o, k, v) => { if (v != null && !(typeof v === 'number' && !fin(v))) o[k] = v; };
 
   // ---------------------------------------------------------------- 설계 → RS 입력
+  const OPT = { embed: false, embedConservative: true };   // embed: 기본 계산에 박힘부 탄성 지지를 쓸지 · embedConservative: 탄성 지지 계산을 한 번 더 해 불리한 쪽을 판정에 쓸지
   // opt.edgeR: 유성 측면 끝 R(자동 0.5 × 모듈)을 유효 치폭에 반영 (RS-JOINT-1 J4). 기본은 설계 설정 D.config.edgeRStrength — 지금은 꺼 둠(표시만, 사용자 결정 대기)
   function toCaseInput(D, E, opt) {
     const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) throw new Error(ctx.errors[0]);
@@ -38,6 +39,8 @@
       const extraFsh = D.loads?.extraFsh?.[i] || 0; if (extraFsh) s.f_sh_extra_um = extraFsh;
       if (st.cutter && (st.cutter.z0 != null || st.cutter.x0)) { s.cutter = { x0: st.cutter.x0 || 0 }; if (st.cutter.z0 != null) s.cutter.z0 = st.cutter.z0; }
       if (st.pin && st.pin.d > 0) { const p = { diameter_mm: st.pin.d }; if (st.pin.type) p.support_type = String(st.pin.type);
+        // 박힘부 탄성 지지: 사이트가 확정한 박힘 길이를 넘기면 Rust가 f_sh,pin → K_Hβ에 반영 (opt.embed). 판정에는 overlay가 '완전 고정'과 견줘 불리한 쪽을 쓴다
+        if (opt && opt.embed != null ? opt.embed : OPT.embed) { const c = stg.carrier, w = c ? (c.double ? c.wall : c.width) : 0; if (w > 0) p.embed_mm = c.double ? [w, c.hole?.flat && c.hole.embed > 0 ? c.hole.embed : w] : [w, w]; }
         // 핀 구멍은 사이트가 확정한 형상(도면 규칙 auto → 막힌 구멍 깊이)을 그대로 넘김
         { const h = stg.carrier?.hole; if (h?.rule) { p.hole_mode = h.mode; if (h.mode === 'blind') p.depth_mm = h.depth; } else { if (st.pin.holeMode) p.hole_mode = String(st.pin.holeMode); put(p, 'depth_mm', num(st.pin.depth)); } } if (st.pin.material) p.material = String(st.pin.material);
         put(p, 'carrier_width_mm', num(st.carrier?.width)); put(p, 'carrier_groove_mm', num(st.carrier?.groove)); put(p, 'axial_clearance_mm', num(st.carrier?.axialClearance)); put(p, 'pin_wall_mm', num(st.pin.wall));
@@ -100,7 +103,7 @@
       if (len > 0 && sm && cm) splines.push({ stage: i + 2, length_mm: +len, turned_od_mm: +j.fitD, sun_material: sm, carrier_material: cm }); }
     const ins = ctx.stages.map(x => x.geo?.ringInsert), hm = MAT(D.config?.housingMaterial || 'AL7075-T6');
     if (hm && ins[0]) { const groups = D.config.sharedRing && n > 1 ? [ctx.stages.map((_, i) => i)] : ctx.stages.map((_, i) => [i]);
-      for (const g of groups) { const r = ins[g[0]]; if (!r) continue; const L = g.reduce((a, i) => a + (ctx.stages[i].geo.parts[2].width || 0), 0) * r.lug.lengthRatio;
+      for (const g of groups) { const r = ins[g[0]]; if (!r) continue; const L = r.lug.length > 0 ? r.lug.length : g.reduce((a, i) => a + (ctx.stages[i].geo.parts[2].width || 0), 0) * r.lug.lengthRatio;
         if (L > 0) lugs.push({ stages: g.map(i => i + 1), ring_od_mm: +r.od, lug_radius_mm: +r.lug.r, lug_count: Math.round(r.lug.n), lug_length_mm: +L, ring_material: 'SCM440', housing_material: hm }); } }
     return splines.length || lugs.length ? { peak_torque_nm: Tp, emerg_torque_nm: Te, splines, ring_lugs: lugs } : null;
   }
@@ -133,7 +136,7 @@
   //   · 양단 막힌 구멍(도면 규칙 auto): 출력 쪽 박힘 pin.embed = max(입력 쪽 벽 = 대칭, ①, ②)
   //   · 편단: 박힘 = 판 두께 → carrier.width = max(규칙 두께, ①, ②). 규칙 두께는 carrier.widthBase에 남겨 하중이 줄면 되돌린다
   //   판정 계산(정격 안전율)에는 탄성 지지 값을 아직 쓰지 않는다(IMP-045 · 046, 사용자 결정 대기). 죔새에 의한 유지력은 공차가 정해진 뒤
-  const up05 = v => Math.ceil(v * 2 - 1e-9) / 2;
+  const up05 = v => Math.ceil(v * 2 - 1e-9) / 2, HOLE_REACH = 5;
   function embedEval(D, E) {
     const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return null;
     const inp = toCaseInput(D, E), geo = ctx.stages.map(x => x.carrier), Tr = +D.req?.Trated, Tp = +D.req?.Tpeak, Te = +D.req?.Temerg;
@@ -154,7 +157,9 @@
       const first = embedEval(D, E); if (!first) return null; const plan = {};
       for (const r of first) { const so = D.stages[r.stage - 1], sp = r.double ? 0 : r.reqSpline ?? 0, need = Math.max(r.reqStiff, r.reqBearing ?? 0, sp), by = () => sp >= need - 1e-9 && sp > 0 ? '스플라인' : r.reqStiff >= (r.reqBearing ?? 0) ? '강성' : '면압';
         if (r.double) { if (!(r.flat && so.pin && so.pin.embedAuto !== false)) continue;
-          const v = up05(Math.max(r.wall, need)); so.pin.embed = v; plan[r.stage] = { applied: v, base: r.wall, by: need > r.wall + 1e-9 ? by(need) : '대칭' }; }
+          // 가공 한계: 막힌 구멍 깊이(벽 + 슬롯 + 박힘) ≤ 핀 지름의 5배 (드릴 뒤 엔드밀 평바닥 사상이 닿는 깊이 — 가정)
+          const cg = E.prepare(D).stages[r.stage - 1], near = cg.carrier.wall + cg.carrier.seat, cap = Math.floor((HOLE_REACH * cg.st.pin.d - near) * 2 + 1e-9) / 2, want = up05(Math.max(r.wall, need)), v = Math.max(0.5, Math.min(want, cap));
+          so.pin.embed = v; plan[r.stage] = { applied: v, base: r.wall, by: v < want - 1e-9 ? '가공 한계(구멍 깊이 ≤ 5 × 핀 지름)' : need > r.wall + 1e-9 ? by(need) : '대칭', capped: v < want - 1e-9 }; }
         else { const cw = so.carrier || (so.carrier = {}); if (cw.widthAuto === false) continue;
           const base = cw.widthBase ?? r.wall, v = Math.max(base, up05(need));
           if (v > base + 1e-9) { cw.widthBase = base; cw.width = v; } else if (cw.widthBase != null) { cw.width = cw.widthBase; delete cw.widthBase; }
@@ -166,24 +171,33 @@
       return D.embedSizing;
     } catch (e) { return null; }
   }
-  // 인서트 링 돌기 수 자동 계산 (RS-JOINT-1 J3, 사용자 방침 '엔진이 형상을 정해 추천'): 링 반력을 돌기가 하우징에 전하는 면압 · 전단(비상 토크까지)이
-  //   허용 안에 드는 가장 적은 개수. 하한 3개 — 돌기가 하중을 고르게 나누지 못해도 링을 한쪽으로 미는 힘이 남지 않게. 길이는 링 길이의 60 %(도면 비례) 유지.
-  //   결과는 D.config.ringLug = { n: [단별], auto, info } — 엔진(geo.ringInsert)이 읽는다. 직접 지정은 ringLug.auto = false
-  const LUG_MIN = 3;
+  // 인서트 링 돌기 수 · 길이 자동 계산 (RS-JOINT-1 J3, 사용자 지시 2026-12-04 '전부 자동으로 하되 가공과 조립 가능한 형상으로'):
+  //   강도: 링 반력을 돌기가 하우징에 전하는 면압 · 전단(비상 토크까지)이 허용 안 — Rust 결합부 계산
+  //   가공: 돌기 R3 = 하우징 반구멍 Ø6 엔드밀. 길이 ≤ 엔드밀 날 길이(지름의 3배 = 18 mm), 길이 ≥ 돌기 폭(6 mm), 0.5 mm 단위. 개수는 분할 각도가 정수(도)로 떨어지는 수(인덱스 가공)
+  //   조립: 돌기는 링의 출력 쪽 끝에서부터 — 하우징 반구멍이 조립 쪽 면으로 열려 링을 축 방향으로 넣을 수 있고 반구멍 바닥이 멈춤턱. 링 길이의 40 % 이상은 중심을 맞추는 끼워맞춤 원통으로 남긴다
+  //   선택: 가공 수가 가장 적은 것 — 개수 최소(3 이상: 고르게 나눠 받지 못해도 링을 한쪽으로 밀지 않게) → 그 개수에서 필요한 길이
+  //   결과는 D.config.ringLug = { n: [단별], length: [단별], auto, info } — 엔진(geo.ringInsert)이 읽는다. 직접 지정은 ringLug.auto = false. 가공 한계 값(3배 · 폭 이상 · 40 %)은 가정
+  const LUG_COUNTS = [3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72], LUG_REACH = 3, LUG_FIT_SHARE = 0.4;
   function sizeRingLugs(D, E) {
     if (!inst || D.config?.ringType !== 'insert') { if (D.config?.ringLug && D.config.ringLug.auto !== false) delete D.config.ringLug; return null; }
     if (D.config.ringLug && D.config.ringLug.auto === false) return D.config.ringLug;
     try {
       let info = null;
-      for (let it = 0; it < 4; it++) {
+      for (let it = 0; it < 6; it++) {
         const ctx = E.prepare(D); if (ctx.errors && ctx.errors.length) return null;
         const inp = toCaseInput(D, E); if (!inp.connections || !inp.connections.ring_lugs.length) return null;
-        const m = evalInput(inp).metrics, n = (D.config.ringLug?.n || []).slice(); let changed = false; info = [];
-        inp.connections.ring_lugs.forEach((x, k) => { const p = `lug_s${x.stages[0]}_${k + 1}`, sf = m[`conn_check_${p}_sf_min`], cur = x.lug_count, g = ctx.stages[x.stages[0] - 1].geo.ringInsert; if (!(sf > 0)) return;
-          const req = Math.max(1, Math.ceil(cur / sf - 1e-9)), want = Math.max(LUG_MIN, it === 0 ? req : sf < 1 ? cur + 1 : cur);
-          info.push({ stages: x.stages, n: cur, nReq: req, nDrawing: g.lug.nDrawing, sf, length: x.lug_length_mm, by: want > req ? '하한' : '강도' });
-          if (want !== cur) changed = true; n[x.stages[0] - 1] = want; });
-        D.config.ringLug = { n, auto: true, info, rule: 'n = max(3, strength-required count) at 60 % ring length (Rust conn_check_lug, 2026-12-04)' };
+        const m = evalInput(inp).metrics, cfg = D.config.ringLug || {}, n = (cfg.n || []).slice(), len = (cfg.length || []).slice(); let changed = false; info = [];
+        inp.connections.ring_lugs.forEach((x, k) => { const p = `lug_s${x.stages[0]}_${k + 1}`, sf = m[`conn_check_${p}_sf_min`], g = ctx.stages[x.stages[0] - 1].geo.ringInsert, si = x.stages[0] - 1; if (!(sf > 0)) return;
+          const ringLen = x.stages.reduce((a, q) => a + (ctx.stages[q - 1].geo.parts[2].width || 0), 0), dTool = 2 * x.lug_radius_mm;
+          const Lmax = Math.floor(Math.min((1 - LUG_FIT_SHARE) * ringLen, LUG_REACH * dTool) * 2 + 1e-9) / 2, Lmin = Math.min(dTool, Lmax), area = x.lug_count * x.lug_length_mm / sf;   // 필요한 '개수 × 길이'
+          let wn, wl;
+          if (it === 0) { wn = LUG_COUNTS.find(c => c * Lmax >= area - 1e-9) ?? LUG_COUNTS[LUG_COUNTS.length - 1]; wl = Math.min(Lmax, Math.max(Lmin, up05(area / wn))); }
+          else if (sf < 1 - 1e-9) { if (x.lug_length_mm < Lmax - 1e-9) { wn = x.lug_count; wl = Math.min(Lmax, x.lug_length_mm + 0.5); } else { wn = LUG_COUNTS.find(c => c > x.lug_count) ?? x.lug_count; wl = Lmax; } }
+          else { wn = x.lug_count; wl = x.lug_length_mm; }
+          info.push({ stages: x.stages, n: x.lug_count, length: x.lug_length_mm, sf, nDrawing: g.lug.nDrawing, lengthDrawing: g.lug.lengthRatio * ringLen, Lmin, Lmax, ringLen, need: area,
+            by: x.lug_count * Lmin >= area - 1e-9 ? '가공 하한(3개 · 폭 이상)' : '강도' });
+          if (wn !== x.lug_count || Math.abs(wl - x.lug_length_mm) > 1e-9) changed = true; x.stages.forEach(q => { n[q - 1] = wn; len[q - 1] = wl; }); void si; });
+        D.config.ringLug = { n, length: len, auto: true, info, rule: 'fewest lugs (index-friendly count ≥ 3) then required length, 6 mm ≤ L ≤ min(18 mm, 60 % ring length), 0.5 mm step (Rust conn_check_lug, 2026-12-04)' };
         if (!changed) break;
       }
       return D.config.ringLug;
@@ -196,7 +210,7 @@
   // Rust 담당(검증 기준표 통과 범위): 정격 치면 · 치근 안전율과 응력, Kγ, 유성 베어링 L10, 유막 · 마찰 · 섬광온도(IMP-033/034 수정),
   //   스커핑 판정 = 적분 온도법 S_Sint(D-017, 피크 토크로 한 번 더 계산), 치합 효율, 관절 비틀림 강성 · lost motion(IMP-041)
   // JS 유지(Rust 미구현): 피크 · 비상 정적 강도, 출력 · 썬 지지 베어링, 캐리어 · 핀, 전체 효율 · 열평형, 허용 토크 탐색, 형상 · 3D · 설계 생성
-  const COVER = { rust: ['정격 치면·치근 안전율·응력', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion', '결합부(스플라인·링 돌기) 면압·전단'],
+  const COVER = { rust: ['정격 치면·치근 안전율·응력', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion', '결합부(스플라인·링 돌기) 면압·전단', '핀 박힘부 탄성 지지(불리한 쪽을 판정에)'],
     js: ['피크·비상 정적 강도', '출력·썬 지지 베어링', '캐리어·핀 강도', '전체 효율·열평형', '허용 토크', '형상·3D·설계 생성'] };
   const MESH = { sp: 0, pr: 1 }, ROWS = [['sun', 0, 0], ['p_sp', 0, 1], ['p_pr', 1, 1], ['ring', 1, 2]];
   let mode = 'rs'; try { mode = (root.localStorage && root.localStorage.getItem('pgd-engine')) || 'rs'; } catch (e) { }
@@ -204,12 +218,15 @@
     const t0 = (root.performance || Date).now(), info = { name: 'rust', ok: false, cover: COVER, diffs: [] };
     try {
       const inp = toCaseInput(D, E), out = evalInput(inp), m = out.metrics, n = R.ctx.stages.length;
+      const js0 = R.rated.rows.map(r => ({ SH: r.SH, SF: r.SF }));   // 교체 전 값 (허용 토크 보정용)
       const set = (o, k, v, label, tol = 1e-6) => { if (!o || !fin(v)) return; const old = o[k]; if (fin(old) && Math.abs(v - old) > tol * Math.max(1, Math.abs(old))) info.diffs.push({ label, js: old, rs: v }); o[k] = v; };
       for (let i = 0; i < n; i++) {
         const s = `s${i + 1}`;
         for (const [tag, mesh, part] of ROWS) { const row = R.rated.rows.find(r => r.id === `${i}-${mesh}-${part}`); if (!row) continue;
           set(row, 'SH', m[`sh_${s}_${tag}`], `${i + 1}단 ${tag} SH`); set(row, 'SF', m[`sf_${s}_${tag}`], `${i + 1}단 ${tag} SF`);
-          set(row, 'H', m[`sigma_h_${s}_${tag}_mpa`], `${i + 1}단 ${tag} σH`); set(row, 'F', m[`sigma_f_${s}_${tag}_mpa`], `${i + 1}단 ${tag} σF`); }
+          set(row, 'H', m[`sigma_h_${s}_${tag}_mpa`], `${i + 1}단 ${tag} σH`); set(row, 'F', m[`sigma_f_${s}_${tag}_mpa`], `${i + 1}단 ${tag} σF`);
+          if (row.f) { const mt = mesh ? 'pr' : 'sp', put2 = (k, v) => { if (fin(v)) row.f[k] = v; };   // 표시용 계수도 Rust 값으로 (박힘부 탄성 지지 반영)
+            put2('KHb', m[`khb_${s}_${mt}`]); put2('KFb', m[`kfb_${s}_${mt}`]); put2('fshPin', m[`f_sh_pin_${s}_${mt}_um`]); put2('fbx', m[`fbx_${s}_${mt}_um`]); put2('fby', m[`fby_${s}_${mt}_um`]); } }
         if (R.rated.stages?.[i]) set(R.rated.stages[i], 'Kg', m[`load_kg_${s}`], `${i + 1}단 Kγ`);
         const b = (R.bearings || []).find(x => x.stage === i + 1); if (b) { set(b, 'L10h', m[`brg_planet_${s}_l10_h`], `${i + 1}단 유성 베어링 L10`, 1e-4); set(b, 'Peq', m[`brg_planet_${s}_p_n`], `${i + 1}단 유성 베어링 P`); }
         for (const [mt, mj] of Object.entries(MESH)) { const lm = R.lube?.meshes?.[i * 2 + mj], p = `lube_${s}_${mt}_`; if (!lm) continue;
@@ -222,6 +239,17 @@
         (R.stiffness.atLoad || []).forEach(a => set(a, 'NmPerArcmin', m[`joint_k_at_${Math.round(a.frac * 100)}pct_nm_per_arcmin`], `관절 강성 ${Math.round(a.frac * 100)} %`, 1e-4));
         const lm = R.stiffness.lostMotion; if (lm) { set(lm, 'windupArcmin', m.joint_windup_arcmin, '비틀림 변형', 1e-4); if (lm.arcmin) { set(lm.arcmin, 0, m.joint_lost_motion_min_arcmin, 'lost motion 최소', 1e-4); set(lm.arcmin, 1, m.joint_lost_motion_max_arcmin, 'lost motion 최대', 1e-4); } } }
       info.etaMesh = m.eff_eta_mesh_total;
+      // 핀 박힘부 탄성 지지를 판정에 자동 반영 (사용자 지시 2026-12-04 '전부 자동으로'): 탄성 지지로 한 번 더 계산해 행마다 불리한(낮은) 안전율을 쓴다.
+      //   지지 계수가 가정값이라(Tier C) 판정을 느슨하게 만드는 쪽으로는 쓰지 않는다 — ISO 기준식은 핀 기울기가 잇줄 오차를 상쇄한다고 봐서 탄성 지지 쪽 안전율이 더 높게 나오는 경우가 많다(IMP-046)
+      if (OPT.embedConservative && !OPT.embed) { try { const me = evalInput(toCaseInput(D, E, { embed: true })).metrics, eb = { rows: 0, worst: 0, list: [] };
+        for (let i = 0; i < n; i++) { const s = `s${i + 1}`; if (!fin(me[`pin_embed_${s}_k_mpa`])) continue;
+          for (const [tag, mesh, part] of ROWS) { const row = R.rated.rows.find(r => r.id === `${i}-${mesh}-${part}`); if (!row) continue; const mt = mesh ? 'pr' : 'sp';
+            const eSH = me[`sh_${s}_${tag}`], eSF = me[`sf_${s}_${tag}`]; let hit = false;
+            if (fin(eSH) && eSH < row.SH * (1 - 1e-9)) { eb.worst = Math.min(eb.worst, eSH / row.SH - 1); row.SH = eSH; if (fin(me[`sigma_h_${s}_${tag}_mpa`])) row.H = me[`sigma_h_${s}_${tag}_mpa`]; hit = true; }
+            if (fin(eSF) && eSF < row.SF * (1 - 1e-9)) { eb.worst = Math.min(eb.worst, eSF / row.SF - 1); row.SF = eSF; if (fin(me[`sigma_f_${s}_${tag}_mpa`])) row.F = me[`sigma_f_${s}_${tag}_mpa`]; hit = true; }
+            if (hit) { eb.rows++; eb.list.push(`${i + 1}단 ${tag}`); if (row.f) { for (const [k, key] of [['KHb', `khb_${s}_${mt}`], ['KFb', `kfb_${s}_${mt}`], ['fshPin', `f_sh_pin_${s}_${mt}_um`], ['fbx', `fbx_${s}_${mt}_um`], ['fby', `fby_${s}_${mt}_um`]]) if (fin(me[key])) row.f[k] = me[key]; } } } }
+        info.embed = eb; if (eb.rows) info.diffs.push({ label: '핀 박힘부 탄성 지지 (불리한 쪽 적용)', js: '완전 고정 가정', rs: `${eb.rows}행 · 최대 ${(eb.worst * 100).toFixed(1)} %` });
+      } catch (e) { info.embedErr = String(e.message || e).slice(0, 120); } }
       // 유성 측면 끝 R 영향 (참고 표시): R을 유효 치폭에 반영해 한 번 더 계산 → 단별 최소 안전율 변화. 판정에 이미 반영한 설계(edgeRStrength)는 반대로 '반영 전' 값과 비교
       try { const on = D.config?.edgeRStrength === true, alt = evalInput(toCaseInput(D, E, { edgeR: !on })).metrics, withR = on ? m : alt, noR = on ? alt : m, er = [];
         for (let i = 0; i < n; i++) { const s = `s${i + 1}`, tags = ROWS.map(r => r[0]), mn = (o, p) => Math.min(...tags.map(t => o[`${p}_${s}_${t}`]).filter(fin));
@@ -243,6 +271,13 @@
       if (vi >= 0 && fin(sMin)) { const req = D.req.SSmin || 2.0, v = R.verdict[vi];
         info.diffs.push({ label: '스커핑 판정 기준', js: `섬광온도 S_B ${(+v.value).toFixed(2)}`, rs: `적분 온도 S_Sint ${sMin.toFixed(2)}` });
         R.verdict[vi] = Object.assign({}, v, { k: '스커핑 안전율 (피크, 적분 온도법)', value: sMin, target: req, ok: sMin >= req, note: 'ISO/TS 6336-21 · KISSsoft ±4 % (Rust)' }); }
+      // 정격 행 안전율이 교체 전(JS)보다 낮아졌으면 '정격 토크 · 목표 수명' 판정도 같은 비율로 낮춘다 (근사: 치면은 토크 ∝ SH², 치근은 토크 ∝ SF)
+      //   평소에는 Rust = JS라 바뀌지 않는다. 박힘부 탄성 지지(불리한 쪽) · 측면 끝 R처럼 Rust만 아는 효과가 들어올 때만 작동
+      { const SHr = D.req.SH || 1, SFr = D.req.SF || 1, g = a => Math.min(...a.filter(r => fin(r.SH) && fin(r.SF) && r.SH > 0 && r.SF > 0).map(r => Math.min((r.SH / SHr) ** 2, r.SF / SFr)));
+        const gJ = g(js0), gR = g(R.rated.rows);
+        if (fin(gJ) && fin(gR) && gJ > 0 && gR < gJ * (1 - 1e-6) && fin(R.capacityLife)) { const k = gR / gJ, old = R.capacityLife; R.capacityLife = old * k; if (fin(R.reducerCap)) R.reducerCap = Math.min(R.reducerCap, R.capacityLife);
+          const v = (R.verdict || []).find(x => x.id === '정격 토크 · 목표 수명 (기어)'); if (v) { v.value = R.capacityLife; v.ok = R.capacityLife >= D.req.Trated; v.note = (v.note ? v.note + ' · ' : '') + `Rust 추가 효과 반영 ${((k - 1) * 100).toFixed(1)} % (근사)`; }
+          info.capacityAdj = { from: old, to: R.capacityLife, k }; } }
       Object.assign(info, { ok: true, ms: (root.performance || Date).now() - t0, provenance: out.provenance, tiers: out.metric_tiers, warnings: out.warnings || [], assumptions: out.assumptions || [] });
       (out.warnings || []).filter(w => !/^\[Tier C/.test(w)).forEach(w => (R.warns ||= []).push('Rust: ' + w));
     } catch (e) { info.ok = false; info.err = String(e.message || e).slice(0, 300); }
@@ -253,6 +288,6 @@
     E.analyze = function (D, ...a) { const R = js.call(this, D, ...a); if (mode === 'rs' && inst && R && R.ctx && !(R.errors && R.errors.length)) overlay(R, D, E); else if (R) R.engine = { name: 'js', ok: true, cover: COVER, reason: mode !== 'rs' ? '사용자 선택' : !inst ? 'Rust 엔진 준비 전' : '계산 오류' }; return R; };
   }
   function setMode(v) { mode = v === 'js' ? 'js' : 'rs'; try { root.localStorage && root.localStorage.setItem('pgd-engine', mode); } catch (e) { } }
-  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, sizeEmbed, sizeRingLugs, sizeParts, mode: () => mode, COVER };
+  root.PGDRS = { init, ready: () => !!inst, toCaseInput, evalInput, evaluate, overlay, install, setMode, setOption: (k, v) => { OPT[k] = v; }, sizeEmbed, sizeRingLugs, sizeParts, mode: () => mode, COVER };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PGDRS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

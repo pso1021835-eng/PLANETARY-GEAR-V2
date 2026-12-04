@@ -552,8 +552,8 @@
         geo.rims = [rim(geo.parts[0], st.sunBore), rim(geo.parts[1], st.planetBore), rim(geo.parts[2], st.ringOD, { insert })];
         // 인서트형 링의 회전 멈춤 (도면 QDD): 외경 원 위에 반원 돌기(R3 = Ø6 엔드밀) — 하우징 쪽은 같은 원 위에 Ø6 엔드밀 반구멍. 돌기 수 · 길이는 QDD 비례(가정값)
         //   돌기 수: 강도 계산값(D.config.ringLug.n[단] — Rust 결합부 계산, rs-engine.sizeRingLugs)이 있으면 그 값, 없으면 도면 비례(둘레 16.5 mm마다 1개)
-        if (insert && !geo.rims[2].error) { const od = geo.rims[2].diameter, nDrawing = Math.max(8, 4 * Math.round(Math.PI * od / 16.5 / 4)), nc = D.config?.ringLug?.n?.[i === 1 && D.config.sharedRing ? 0 : i], n = nc > 0 ? Math.round(nc) : nDrawing;
-          geo.ringInsert = { od, wall: geo.rims[2].sR, lug: { n, nDrawing, by: nc > 0 ? 'calc' : 'drawing', r: 3, pcd: od, lengthRatio: 0.6 } }; }
+        if (insert && !geo.rims[2].error) { const od = geo.rims[2].diameter, nDrawing = Math.max(8, 4 * Math.round(Math.PI * od / 16.5 / 4)), li = i === 1 && D.config.sharedRing ? 0 : i, nc = D.config?.ringLug?.n?.[li], lc = D.config?.ringLug?.length?.[li], n = nc > 0 ? Math.round(nc) : nDrawing;
+          geo.ringInsert = { od, wall: geo.rims[2].sR, lug: { n, nDrawing, by: nc > 0 ? 'calc' : 'drawing', r: 3, pcd: od, lengthRatio: 0.6, length: lc > 0 ? +lc : null } }; }
         geo.rims.forEach((r, k) => { if (r.error) errors.push(`${i + 1}단 ${NAMES[k]}: ${r.error}`); });
         // root strength uses the generating profile shift with the tooth-thickness allowance (thinnest tooth, Asn.i):
         // xE = x + Asn.i / (2·mn·tan αn); internal gear in our sign: xE = x − Asn.i / (2·mn·tan αn)

@@ -6,7 +6,7 @@ const E = require('./engine.js'); globalThis.PGD = E; globalThis.PGDBearings = r
 require('./viewer3d.js'); require('./checks.js'); globalThis.window = globalThis; require('./design-v2.js');
 const RS = require('./rs-engine.js'), C = globalThis.PGDChecks;
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok  ' : 'FAIL') + ' ' + m); if (!c) fail++; };
-const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lost motion|스커핑 판정 기준/;   // IMP-033 · 034 · 041 · D-017
+const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lost motion|스커핑 판정 기준|핀 박힘부 탄성 지지/;   // IMP-033 · 034 · 041 · D-017
 (async () => {
   await RS.init(fs.readFileSync(path.join(__dirname, 'vendor', 'rs', 'gear_wasm.wasm')));
   ok(RS.ready(), 'Rust 엔진 적재');
@@ -60,16 +60,30 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     ok(h1 && h1.applied >= r1.applied && (h1.applied > h1.base ? D3.stages[0].carrier.widthBase === h1.base : true), `압입: 토크 3배 → 1단 판 ${h1 && h1.base} → ${h1 && h1.applied} mm (${h1 && h1.by}), 면압 여유 ${h1 && h1.sfBearing && h1.sfBearing.toFixed(2)}배`);
     D3.req.Trated /= 3; D3.req.Tpeak /= 3; D3.req.Temerg /= 3; const s4 = RS.sizeEmbed(D3, E), b1 = s4.stages.find(s => s.stage === 1); ok(b1.applied === r1.applied && D3.stages[0].carrier.width === D.stages[0].carrier.width, '압입: 하중을 되돌리면 판 두께도 되돌아온다');
     const D2 = JSON.parse(JSON.stringify(D)); D2.stages[1].pin.embedAuto = false; D2.stages[1].pin.embed = 5; D2.stages[0].carrier.widthAuto = false; const w0 = D2.stages[0].carrier.width; RS.sizeEmbed(D2, E); ok(D2.stages[1].pin.embed === 5 && D2.stages[0].carrier.width === w0, '압입: 직접 지정(embedAuto · widthAuto = false)은 건드리지 않음'); }
-  // 인서트 링 돌기 수 자동 계산: 강도상 필요한 가장 적은 수(하한 3) → 엔진 형상 · 3D · 부품 규칙에 반영, 토크를 크게 올리면 개수가 늘어난다
+  // 인서트 링 돌기 수 · 길이 자동 계산: 가공 수 최소(분할이 정수 각도인 개수 ≥ 3, 길이 6 ~ min(18, 링 길이 60 %) mm · 0.5 단위) 안에서 강도를 만족 → 엔진 형상 · 3D 질량 · 부품 규칙에 반영
   { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); d.stages.forEach(s => { s.beta = 0; }); d.config.ringType = 'insert'; C.ensure(d); C.applyNeedles(d);
-    const n0 = E.prepare(d).stages[0].geo.ringInsert.lug.n, sz = RS.sizeParts(d, E), L = sz.ringLug, R = E.analyze(d), g = R.ctx.stages[0].geo.ringInsert, k = R.connections && R.connections.lugs[0];
-    ok(L && L.auto && L.info.length >= 1 && g.lug.by === 'calc' && g.lug.n === Math.max(3, L.info[0].nReq) && g.lug.n <= n0 && g.lug.nDrawing === n0, `돌기: 도면 비례 ${n0}개 → 강도상 필요 ${L && L.info[0].nReq}개 → ${g.lug.n}개 (${L && L.info[0].by})`);
-    ok(k && k.n === g.lug.n && k.sf >= 1, `돌기: 적용 후 여유 ${k && k.sf.toFixed(1)}배 (1 이상)`);
-    ok(PR.of(R, d, 'ring1').some(r => /회전 멈춤/.test(r.k) && /강도상 필요/.test(r.v)), '돌기: 부품 규칙 칸에 표시');
-    const d2 = JSON.parse(JSON.stringify(d)); d2.req.Trated *= 40; d2.req.Tpeak *= 40; d2.req.Temerg *= 40; const L2 = RS.sizeRingLugs(d2, E), i2 = L2 && L2.info[0], k2 = L2 && RS.evaluate(d2, E).out.metrics;
-    ok(i2 && i2.n > g.lug.n && i2.sf >= 1 && i2.by === '강도', `돌기: 토크 40배 → ${i2 && i2.n}개 (강도가 결정, 여유 ${i2 && i2.sf.toFixed(2)}배)`); void k2;
+    const g0 = E.prepare(d).stages[0].geo.ringInsert, sz = RS.sizeParts(d, E), L = sz.ringLug, I = L && L.info[0], R = E.analyze(d), g = R.ctx.stages[0].geo.ringInsert, k = R.connections && R.connections.lugs[0];
+    ok(L && L.auto && I && g.lug.by === 'calc' && g.lug.n === I.n && g.lug.length === I.length && 360 % g.lug.n === 0 && g.lug.n >= 3 && g.lug.n <= g0.lug.n, `돌기: 도면 비례 ${g0.lug.n}개 · ${I && I.lengthDrawing.toFixed(1)} mm → ${g.lug.n}개 · ${g.lug.length} mm (${I && I.by})`);
+    ok(I.length >= I.Lmin - 1e-9 && I.length <= I.Lmax + 1e-9 && Math.abs(I.length * 2 - Math.round(I.length * 2)) < 1e-9 && I.Lmax <= 18 && I.Lmax <= 0.6 * I.ringLen + 1e-9, `돌기: 길이가 가공 한계 안 (${I.Lmin} ~ ${I.Lmax} mm, 링 길이 ${I.ringLen.toFixed(1)} mm)`);
+    ok(k && k.n === g.lug.n && Math.abs(k.length - g.lug.length) < 1e-9 && k.sf >= 1, `돌기: 적용 후 강도 여유 ${k && k.sf.toFixed(1)}배 (1 이상)`);
+    ok(PR.of(R, d, 'ring1').some(r => /회전 멈춤/.test(r.k) && /분할/.test(r.v) && /가공 한계/.test(r.why)), '돌기: 부품 규칙 칸에 표시');
+    const again = RS.sizeRingLugs(d, E); ok(again.info[0].n === I.n && again.info[0].length === I.length, '돌기: 다시 계산해도 같은 값(수렴)');
+    const d2 = JSON.parse(JSON.stringify(d)); d2.req.Trated *= 40; d2.req.Tpeak *= 40; d2.req.Temerg *= 40; const L2 = RS.sizeRingLugs(d2, E), i2 = L2 && L2.info[0];
+    ok(i2 && (i2.n > I.n || i2.length > I.length) && i2.sf >= 1 && i2.by === '강도' && 360 % i2.n === 0 && i2.length <= i2.Lmax + 1e-9, `돌기: 토크 40배 → ${i2 && i2.n}개 · ${i2 && i2.length} mm (강도가 결정, 여유 ${i2 && i2.sf.toFixed(2)}배)`);
     const d3 = JSON.parse(JSON.stringify(d)); d3.config.ringLug = { n: [10, 10], auto: false }; RS.sizeRingLugs(d3, E); ok(E.prepare(d3).stages[0].geo.ringInsert.lug.n === 10, '돌기: 직접 지정(auto = false)은 건드리지 않음');
     const d4 = JSON.parse(JSON.stringify(d)); d4.config.ringType = 'integral'; RS.sizeRingLugs(d4, E); ok(!d4.config.ringLug, '돌기: 일체형 링으로 바꾸면 설정 제거'); }
+  // 핀 박힘부 탄성 지지의 판정 반영: 완전 고정 가정과 견줘 불리한 쪽만 쓴다 — 느슨해지는 방향으로는 바뀌지 않고, 박힘이 얕아 불리해지면 안전율이 내려간다
+  { const d = JSON.parse(JSON.stringify(designs[designs.length - 1][1])); C.ensure(d); C.applyNeedles(d);
+    const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R = E.analyze(d), rows = R.rated.rows.filter(r => /^\d-(0-0|0-1|1-1|1-2)$/.test(r.id));
+    ok(R.engine.embed && rows.every(r => { const j = J.rated.rows.find(x => x.id === r.id); return r.SH <= j.SH * (1 + 1e-6) && r.SF <= j.SF * (1 + 1e-6); }), `탄성 지지: 어느 행도 완전 고정 가정보다 느슨해지지 않음 (불리해진 행 ${R.engine.embed && R.engine.embed.rows}개)`);
+    const me = RS.evalInput(RS.toCaseInput(d, E, { embed: true })).metrics, mr = RS.evalInput(RS.toCaseInput(d, E, { embed: false })).metrics, tags = ['sun', 'p_sp', 'p_pr', 'ring'];
+    ok([1, 2].every(s => tags.every((t, q) => { const row = R.rated.rows.find(r => r.id === `${s - 1}-${q < 2 ? 0 : 1}-${[0, 1, 1, 2][q]}`); return Math.abs(row.SH - Math.min(me[`sh_s${s}_${t}`], mr[`sh_s${s}_${t}`])) < 1e-9 && Math.abs(row.SF - Math.min(me[`sf_s${s}_${t}`], mr[`sf_s${s}_${t}`])) < 1e-9; })), '탄성 지지: 판정 값 = min(완전 고정, 탄성 지지)');
+    // 1단(편단) 판을 1.5 mm로 얇게 → 핀이 크게 기울어 탄성 지지 쪽이 불리 → 안전율 하락
+    const d2 = JSON.parse(JSON.stringify(d)); d2.stages[0].carrier.width = 1.5; d2.stages[0].carrier.widthAuto = false; const J2 = E.analyzeJS(JSON.parse(JSON.stringify(d2))), R2 = E.analyze(d2), s1 = R => Math.min(...R.rated.rows.filter(r => /^0-/.test(r.id)).map(r => r.SH));
+    ok(R2.engine.embed && R2.engine.embed.rows > 0 && s1(R2) < s1(J2) * (1 - 1e-4), `탄성 지지: 판 1.5 mm면 1단 치면 안전율 ${s1(J2).toFixed(3)} → ${s1(R2).toFixed(3)} (불리한 쪽 적용 ${R2.engine.embed && R2.engine.embed.rows}행)`);
+    const vJ = J2.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)'), vR = R2.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)');
+    ok(R2.engine.capacityAdj && vR.value < vJ.value * (1 - 1e-4) && vR.ok === (vR.value >= d2.req.Trated) && Math.abs(R2.capacityLife - vR.value) < 1e-9, `탄성 지지: 허용 토크 판정도 함께 내려감 (${vJ.value.toFixed(2)} → ${vR.value.toFixed(2)} N·m, ${vR.ok ? '충족' : '미달'})`);
+    ok(!R.engine.capacityAdj && R.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)').value === J.verdict.find(v => v.id === '정격 토크 · 목표 수명 (기어)').value, '탄성 지지: 불리해지지 않으면 허용 토크 판정은 그대로'); }
   // 유성 측면 끝 R (RS-JOINT-1 J4): 기본은 표시만(판정 불변), 설정을 켜면 판정 계산에 반영되어 안전율이 내려간다
   { const PR = require('./part-rules.js'), d = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(d); C.applyNeedles(d);
     const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R0 = E.analyze(d), e0 = R0.edgeR && R0.edgeR[0];
