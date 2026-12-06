@@ -97,6 +97,18 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     ok(PR.of(R0, d, 'planet1').some(r => /측면 끝 R의 강도 영향/.test(r.k)), '끝 R: 부품 규칙 칸에 표시');
     d.config.edgeRStrength = true; const R1 = E.analyze(d), e1 = R1.edgeR && R1.edgeR[0], minSH = R => Math.min(...R.rated.rows.filter(r => /^0-/.test(r.id)).map(r => r.SH));
     ok(e1 && e1.applied && Math.abs(minSH(R1) / minSH(R0) - 1 - e0.dSH) < 1e-6 && Math.abs(e1.dSH - e0.dSH) < 1e-9, `끝 R: 설정을 켜면 판정에 반영 (1단 최소 치면 안전율 ${minSH(R0).toFixed(3)} → ${minSH(R1).toFixed(3)})`); }
+  // 소재 물성 표 (Rust 원본): 6종 적재 → 알루미늄 캐리어는 질량 ↓ · 강성 ↓ · 허용값 항복비 · 열팽창 값 표시. 강재 설계는 값 그대로
+  { const M = globalThis.PGDMaterials, PG = globalThis.PGD3D, PR = require('./part-rules.js');
+    ok(M && M.list.length === 6 && M.get('AL7075-T6').density_g_cm3 < 3 && M.get('S45C').e_mpa === 206000, `소재: 표 ${M && M.list.length}종 적재 (S45C E ${M && M.get('S45C').e_mpa} · AL7075 밀도 ${M && M.get('AL7075-T6').density_g_cm3})`);
+    const d = JSON.parse(JSON.stringify(designs[designs.length - 1][1])); C.ensure(d); C.applyNeedles(d); const Rs = E.analyze(d), Ms = PG.partsList(Rs, d).find(p => p.id === 'carrier2');
+    const a = JSON.parse(JSON.stringify(d)); a.stages.forEach(s => { s.carrier.material = 'AL7075-T6'; }); RS.sizeParts(a, E); const Ra = E.analyze(a), Ma = PG.partsList(Ra, a).find(p => p.id === 'carrier2');
+    ok(Ra.engine.ok && Ma.mass < 0.45 * Ms.mass && Ma.mass > 0.3 * Ms.mass, `소재: 출력 캐리어 S45C ${(Ms.mass * 1000).toFixed(0)} g → AL7075 ${(Ma.mass * 1000).toFixed(0)} g`);
+    const ks = Rs.carrierPin[1].carrierYieldScale, ka = Ra.carrierPin[1].carrierYieldScale; ok(ks === 1 && Math.abs(ka - 503 / 490) < 1e-9, `소재: 캐리어 허용값 항복비 S45C ${ks} · AL7075 ${ka.toFixed(3)}`);
+    const th = Ra.thermalFit; ok(th && th.stages.some(q => q.pinFit > 0) && Math.abs(th.dT - ((a.lube?.temp ?? 0) - 20)) < 1e-9, `소재: 열팽창 ΔT ${th && th.dT} K · 2단 핀 구멍 +${th && th.stages[1].pinFit.toFixed(2)} µm`);
+    ok(PR.of(Ra, a, 'carrier2').some(r => r.k === '재질' && /알루미늄/.test(r.why)) && PR.of(Ra, a, 'carrier2').some(r => /열팽창/.test(r.k)), '소재: 캐리어 규칙 칸에 재질 · 열팽창 표시');
+    ok(!Rs.thermalFit, '소재: 강재 캐리어 · 일체형 링이면 열팽창 계산 안 함(같은 팽창)');
+    const ri = JSON.parse(JSON.stringify(d)); ri.stages.forEach(s => { s.beta = 0; }); ri.config.ringType = 'insert'; C.ensure(ri); C.applyNeedles(ri); RS.sizeParts(ri, E); const Rr = E.analyze(ri), rf = Rr.thermalFit && Rr.thermalFit.stages.find(q => q.ringFit != null);
+    ok(rf && rf.ringFit > 0 && PR.of(Rr, ri, 'ring1').some(r => /열팽창/.test(r.k)), `소재: 인서트 링 ↔ AL 하우징 +${rf && rf.ringFit.toFixed(1)} µm (헐거워짐) 표시`); }
   RS.setMode('js'); { const D = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(D); C.applyNeedles(D); ok(E.analyze(D).engine.name === 'js', 'JS 엔진으로 전환'); } RS.setMode('rs');
   console.log(fail ? `rs_engine: ${fail} FAILED` : 'rs_engine: all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -392,7 +392,7 @@
       out.push({ id: `needle${st}`, name: `${st}단 유성베어링 (${x.st.bearing.name})`, qty: n * (x.st.bearing.count || 1), material: '베어링강', heat: '—', mass: annulusMass(x.st.pin.d / 2, (x.planetBore || x.st.pin.d + 3) / 2, x.b, STEEL) * .45, step: 's9',
         verdict: br ? { ok: br.L10h >= D.req.lifeH && br.governing.s0 >= D.req.s0, text: `L10 ${br.L10h >= 1e6 ? fmt(br.L10h / 1e6, 1) + 'M' : fmt(br.L10h / 1e3, 1) + 'k'} h · s0 ${fmt(br.governing.s0, 2)}` } : null });
       out.push({ id: `carrier${st}`, name: compName(R, D, `carrier${st}`), qty: 1, material: x.st.carrier?.material || 'S45C', heat: '조질', step: 'scar',
-        mass: x.carrier.materialVolume * STEEL,
+        mass: x.carrier.materialVolume * (globalThis.PGDMaterials?.get(x.st.carrier?.material || 'S45C')?.density_kg_per_mm3 ?? STEEL),   // 캐리어 재질 밀도(소재 표), 없으면 강재
         verdict: cp ? { ok: cp.Sweb >= 1, text: Number.isFinite(cp.Sweb) ? `기둥 S ${fmt(cp.Sweb, 2)} · ${cp.modes.web.kind} ${fmt(cp.modes.web.T, 1)} N·m` : '편단 지지' } : null });
       // 2단 썬 지지 베어링도 부품표 · 무게에 포함 (설계실 화면과 같게, 2026-12-03)
       const ss = x.carrier.sunSeat;

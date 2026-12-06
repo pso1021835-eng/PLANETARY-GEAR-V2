@@ -9,6 +9,9 @@
     const i = +(m[2] || 1) - 1, x = R.ctx.stages[i]; if (!x) return [];
     const st = x.st, g = x.geo, c = x.carrier, N = D.needle?.[i], out = [], rule = (k, v, why, src) => out.push({ k, v, why, src });
     if (m[1] === 'carrier') { const eb = (D.embedSizing?.stages || []).find(s => s.stage === i + 1), rs = (c?.rules || []).slice();
+      { const mat = st.carrier?.material || 'S45C', mp = globalThis.PGDMaterials?.get(mat), th = R.thermalFit?.stages?.find(q => q.stage === i + 1);
+        if (mp) rs.push({ k: '재질', v: `${mat} · 밀도 ${mp.density_g_cm3} g/cm³ · E ${(mp.e_mpa / 1000).toFixed(1)} GPa · 항복 ${mp.yield_strength_mpa} MPa · 선팽창 ${(mp.cte_per_k * 1e6).toFixed(1)}×10⁻⁶/K`, why: /^AL/.test(mat) ? '알루미늄은 가볍지만(강의 약 1/3) 강성이 1/3, 구멍 면압 한계가 낮다 → 핀 박힘 · 판 두께가 깊어진다. 강 핀보다 2배 더 팽창해 운전 중 핀 끼워맞춤이 헐거워진다' : '강재 — 핀 · 기어와 팽창이 같아 온도에 따른 끼워맞춤 변화가 거의 없다', src: '소재 표 (Rust · 공개 문헌, 일부 가정값)' });
+        if (th && th.pinFit != null && Math.abs(th.pinFit) > 0.05) rs.push({ k: '열팽창 · 핀 구멍', v: `20 → ${th.top ?? ''} °C에서 구멍이 핀보다 ${th.pinFit.toFixed(1)} µm 더 커짐`, why: '핀 압입 죔새가 이 값보다 커야 운전 중에도 핀이 헐거워지지 않는다(공차 작업 때 반영)', src: 'Rust 계산 (자유 팽창 · 부품 온도 균일 가정)' }); }
       if (eb && !eb.double && eb.applied != null && eb.base != null && eb.applied > eb.base + 1e-9) rs.push({ k: '판 두께 보정', v: `${f1(eb.base)} → ${f1(eb.applied)} mm (핀 압입 깊이 · ${eb.by})`, why: '편단 지지는 판 두께가 핀 압입 깊이 — 핀 지지 계산이 규칙 두께보다 깊게 요구', src: 'Rust 계산 · 가정값 포함' });
       return rs; }
     if (m[1] === 'planet') {
@@ -62,6 +65,8 @@
         { const k = (R.connections?.lugs || []).find(q => q.stages.includes(i + 1));
           if (k && k.reqLength > 0) rule('돌기 강도 (참고)', `돌기 길이 ${f1(k.length)} mm · 필요 ${k.reqLength.toFixed(2)} mm (여유 ${k.sf.toFixed(1)}배) · 비상 면압 ${k.bearing.toFixed(0)} MPa`,
             `링 반력(${k.stages.length > 1 ? '두 단 합' : '이 단'}의 출력 − 입력 토크)을 돌기 ${k.n}개가 하우징(${k.housingMaterial}) 반구멍에 전달 — 약한 쪽인 알루미늄 면압이 기준. 돌기의 75 %가 하중을 나눠 받는다고 봄`, 'Rust 계산 · 허용값은 가정'); }
+        { const th = (R.thermalFit?.stages || []).find(q => q.stage === i + 1 && q.ringFit != null) || (R.thermalFit?.stages || []).find(q => q.ringFit != null);
+          if (th) rule('열팽창 · 하우징 끼워맞춤', `20 → ${R.thermalFit.top} °C에서 하우징 구멍이 링보다 ${th.ringFit.toFixed(1)} µm 더 커짐`, '알루미늄 하우징이 강 링보다 2배 팽창 → 운전 중 링 외경 끼워맞춤이 헐거워진다. 회전은 돌기가 막지만 중심이 흔들리지 않으려면 조립 죔새가 이 값보다 커야 한다(공차 작업 때 반영)', 'Rust 계산 (자유 팽창 · 부품 온도 균일 가정)'); }
       } else rule('살두께', `${f1(rim)} mm = max(1.2 × 이높이, 3.0) (일체형)`, '단품 하우징 겸용 링의 선삭 떨림 · 열처리 변형 한계', '사용자');
       rule('출력 베어링과의 관계', '링 피치원 ≈ 베어링 롤러 피치원, 링 외경 ≤ 베어링 외경', '외력이 캐리어를 길게 비틀지 않고 베어링 · 하우징으로 곧장 빠지게. 베어링 자리가 가장 큰 구멍 → 한 방향 가공', '사용자 · 도면 (차 2 mm 이내)');
     }

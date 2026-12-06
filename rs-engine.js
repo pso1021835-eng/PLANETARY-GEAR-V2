@@ -90,6 +90,9 @@
     const ext = D.req?.ext, extOk = ext && (!E.validateExt || E.validateExt(ext).ok);
     if (extOk && (ob?.Z > 0 || ext.Fr > 0 || ext.Fa > 0 || ext.M > 0)) inp.external_loads = { fr_n: +ext.Fr, fa_n: +ext.Fa, m_nm: +ext.M };
     const conn = connections(D, ctx); if (conn) inp.connections = conn;
+    // 열팽창 (값만, 판정 없음): 조립 기준 20 °C(ISO 1 기준 온도) → 운전 온도 = 윤활 온도(입력값, 부품 온도와 같다고 가정). 이종 소재(알루미늄 캐리어 · 인서트 링)일 때만
+    { const alCar = ctx.stages.some(x => /^AL/.test(MAT(x.st.carrier?.material) || '')), ins = D.config?.ringType === 'insert', Top = +(D.req?.tempOp ?? D.lube?.temp);
+      if ((alCar || ins) && Number.isFinite(Top)) inp.thermal = { assembly_temp_c: 20, operating_temp_c: Top, housing_material: MAT(D.config?.housingMaterial || 'AL7075-T6') || 'AL7075-T6', gear_material: 'SCM440' }; }
     return inp;
   }
   // 결합부 판정 입력 (스플라인 · 인서트 링 돌기): 형상은 사이트가 확정한 값(캐리어 벽 두께 · 돌기 수)을 그대로 넘긴다 — Rust는 면압 · 전단과 필요 길이만 계산
@@ -118,8 +121,16 @@
       let bytes;
       if (src instanceof ArrayBuffer || ArrayBuffer.isView(src)) bytes = src;
       else { const r = await fetch(src || 'vendor/rs/gear_wasm.wasm'); if (!r.ok) throw new Error('Rust 엔진 파일을 받지 못했습니다 (' + r.status + ')'); bytes = await r.arrayBuffer(); }
-      const mod = await WebAssembly.compile(bytes); inst = await WebAssembly.instantiate(mod, stubImports(mod)); cache = inst.exports.wasm_cache_new(); return true; })();
+      const mod = await WebAssembly.compile(bytes); inst = await WebAssembly.instantiate(mod, stubImports(mod)); cache = inst.exports.wasm_cache_new(); loadMaterials(); return true; })();
     return loading;
+  }
+  // 소재 물성 표 (Rust 원본, 초기화 때 1회): E · ν · 밀도 · 항복강도 · 선팽창계수. 사이트 질량 · 캐리어 강성(JS 담당 부분)이 같은 표를 쓴다 → root.PGDMaterials
+  function loadMaterials() {
+    try { const x = inst.exports; if (!x.structural_materials_json_raw) return; if (x.structural_materials_json_raw() !== 0) return;
+      const list = JSON.parse(dec.decode(new Uint8Array(x.memory.buffer, x.wasm_result_ptr(), x.wasm_result_len()).slice())), map = {};
+      list.forEach(m => { map[m.code] = m; });
+      root.PGDMaterials = { list, get: code => map[String(code || '').toUpperCase().replace(/\s/g, '')] || null, src: 'Rust gear-material (공개 문헌 · 가정값 표기 포함)' };
+    } catch (e) { /* 물성 표가 없으면 기존 강재 값 유지 */ }
   }
   function evalInput(inp) {
     if (!inst) throw new Error('Rust 엔진이 아직 준비되지 않았습니다');
@@ -337,6 +348,11 @@
           if (!fin(withR[`edge_r_${s}_mm`])) continue;
           er.push({ stage: i + 1, r: withR[`edge_r_${s}_mm`], bEff: withR[`b_eff_${s}_planet_mm`], dSH: mn(withR, 'sh') / mn(noR, 'sh') - 1, dSF: mn(withR, 'sf') / mn(noR, 'sf') - 1, ebNom: withR[`eb_nom_${s}_sp`], ebEff: withR[`eb_eff_${s}_sp`], applied: on }); }
         if (er.length) R.edgeR = er; } catch (e) { info.edgeErr = String(e.message || e).slice(0, 120); }
+      // 열팽창 (값만): 링 ↔ 하우징 · 핀 ↔ 캐리어 구멍 끼워맞춤 변화, 백래시 변화
+      if (inp.thermal) { const th = { dT: m.thermal_dt_k, top: inp.thermal.operating_temp_c, stages: [] };
+        for (let i = 0; i < n; i++) { const s = `s${i + 1}`, ring = Object.keys(m).filter(k => k.startsWith(`thermal_ring_fit_${s}`)).map(k => m[k]);
+          th.stages.push({ stage: i + 1, ringFit: ring.length ? ring[0] : null, pinFit: m[`thermal_pin_fit_${s}_um`] ?? null, center: m[`thermal_center_${s}_um`] ?? null, djtSp: m[`thermal_djt_${s}_sp_um`] ?? null, djtPr: m[`thermal_djt_${s}_pr_um`] ?? null }); }
+        R.thermalFit = th; }
       // 결합부 (참고 표시 — 허용값이 가정이라 판정에 쓰지 않는다, Tier C)
       if (inp.connections) { const C = inp.connections, cs = { splines: [], lugs: [] };
         C.splines.forEach(x => { const p = `spline_s${x.stage}`; cs.splines.push({ stage: x.stage, length: x.length_mm, d: x.turned_od_mm, sunMaterial: x.sun_material, carrierMaterial: x.carrier_material,

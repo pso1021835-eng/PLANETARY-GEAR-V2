@@ -504,8 +504,10 @@
   }
   const carrierGeometry = typeof module !== 'undefined' && module.exports ? require('./carrier-geometry.js') : root.PGDCarrier;
   const PIN_E = { SUJ2: 210000, SCM440: 206000, S45C: 206000 };
+  // 소재 물성 표(Rust 원본, rs-engine이 초기화 때 root.PGDMaterials로 실음) — 표에 없거나 엔진 준비 전이면 null
+  const matProp = code => { try { return (typeof globalThis !== 'undefined' && globalThis.PGDMaterials) ? globalThis.PGDMaterials.get(code) : null; } catch (e) { return null; } };
   function pinModel(sup, shape, force, moment) {
-    const d = shape.diameter, E = PIN_E[sup.material] || 206000, I = Math.PI * d ** 4 / 64;
+    const d = shape.diameter, E = PIN_E[sup.material] || matProp(sup.material)?.e_mpa || 206000, I = Math.PI * d ** 4 / 64;
     const single = !shape.double, [lo, hi] = shape.loadInterval, b = hi - lo;
     const L = shape.span, a = shape.loadStart, n = 24;
     const green = (x, t) => { if (single) { const lo = Math.min(x, t), hi = Math.max(x, t); return lo ** 2 * (3 * hi - lo) / (6 * E * I); } return x <= t ? (L - t) * x * (L * L - (L - t) ** 2 - x * x) / (6 * L * E * I) : t * (L - x) * (L * L - t * t - (L - x) ** 2) / (6 * L * E * I); };
@@ -1096,7 +1098,7 @@
     const st = stg.st, cg = st.carrier || {}, n = st.n, a = stg.carrier.orbit;
     const { double, span, groove } = stg.carrier;
     if (!double || D.loads.rigidCarrier) return { double, kweb: NaN, windup: 0, slope: 0, ktor: Infinity, sigma: 0, span };
-    const E = PIN_E[cg.material] || 206000, G = E / 2.6;
+    const mp = PIN_E[cg.material] ? null : matProp(cg.material), E = PIN_E[cg.material] || mp?.e_mpa || 206000, G = mp ? E / (2 * (1 + mp.nu)) : E / 2.6;   // 강재는 기존 값(0-ULP), 그 밖(알루미늄)은 소재 표
     // web section from the carrier shape (slot pockets cut by a radial end mill); the old equivalent rectangle is only a fallback
     const wb = stg.carrier.web, fromShape = wb?.I > 0 && wb?.A > 0;
     const w = cg.webW || 4, h = cg.webH || 3, Lw = groove, rw = a;     // web between planets on the pin PCD
@@ -1288,6 +1290,8 @@
     return ctx.stages.map(stg => {
       const st = stg.st, pin = st.pin, b = stg.geo.parts[1].width;
       const A = Math.PI * pin.d ** 2 / 4;
+      // 캐리어 허용값(구멍 면압 · 기둥 굽힘)은 강재(S45C) 기준 입력 → 강재가 아닌 재질(알루미늄)은 항복강도 비로 낮춘다(소재 표). 강재는 그대로(기존 값 유지)
+      const kCar = (() => { const mt = stg.st.carrier?.material; if (!mt || PIN_E[mt]) return 1; const a = matProp(mt), b = matProp('S45C'); return a && b ? a.yield_strength_mpa / b.yield_strength_mpa : 1; })();
       const shearIsInput = pos(pin.allowShear);
       const allowShear = shearIsInput ? pin.allowShear : pin.allow / Math.sqrt(3);
       const engagement = stg.carrier.engagement, fit = Math.min(...engagement);
@@ -1299,11 +1303,11 @@
       const out = { stage: stg.i + 1, d: pin.d, type: pin.type, span: R0.pin.span, fit, geometry: stg.carrier,
         rated: { ...one(R0), defl: R0.pin.meanDefl * 1000, tilt: R0.pin.tilt * b * 1000 },
         peak: one(at('peak')), emerg: one(at('emerg')),
-        allow: pin.allow, allowShear, shearIsInput, carrierAllowP: D.carrier.allowP };
+        allow: pin.allow, allowShear, shearIsInput, carrierAllowP: D.carrier.allowP * kCar, carrierYieldScale: kCar };
       const modes = { bend: { name: '핀 굽힘', S: Infinity }, shear: { name: '핀 전단', S: Infinity }, press: { name: '핀 구멍 면압', S: Infinity }, web: { name: '캐리어 기둥 굽힘', S: Infinity } };
       out.cases = cases.map((c, k) => {
         const so = res[k].stages[stg.i], v = one(so), car = so.car;
-        const S = { bend: pin.allow / v.sigma, shear: allowShear / v.tau, press: D.carrier.allowP / v.p, web: car.double ? D.carrier.allowB / Math.abs(car.sigma) : Infinity };
+        const S = { bend: pin.allow / v.sigma, shear: allowShear / v.tau, press: D.carrier.allowP * kCar / v.p, web: car.double ? D.carrier.allowB * kCar / Math.abs(car.sigma) : Infinity };
         const stress = { bend: v.sigma, shear: v.tau, press: v.p, web: Math.abs(car.sigma) };
         for (const m in S) if (S[m] < modes[m].S) Object.assign(modes[m], { S: S[m], stage: stg.i + 1, part: m === 'web' ? `C${stg.i + 1} 기둥` : `${stg.i + 1}단 유성 핀`, case: c.label, kind: c.kind, duty: c.duty, T: c.T, F: v.F, sigma: stress[m] });
         const { op, ...info } = c;
