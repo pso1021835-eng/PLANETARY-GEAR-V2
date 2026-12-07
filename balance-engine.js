@@ -82,12 +82,16 @@
   function evaluate(D, env) {
     const { E, C, PG } = env;
     try {
-      if (D.config.sharedRing && D.stages[1]) { E.syncSharedRing(D); const b = D.stages[1], st = E.sharedStage(D.stages[0], b); for (const k of ['p', 'm', 'beta', 'alpha']) b[k] = st[k]; if (st.sharedRing.auto && fin(st.sharedRing.xpFit)) b.xp = +st.sharedRing.xpFit.toFixed(4); }
-      if (C) { C.ensure(D); C.applyNeedles(D); }
+      if (env.prepareDesign) env.prepareDesign(D, E, C);
+      else {
+        if (D.config.sharedRing && D.stages[1]) { E.syncSharedRing(D); const b = D.stages[1], st = E.sharedStage(D.stages[0], b); for (const k of ['p', 'm', 'beta', 'alpha']) b[k] = st[k]; if (st.sharedRing.auto && fin(st.sharedRing.xpFit)) b.xp = +st.sharedRing.xpFit.toFixed(4); }
+        if (C) { C.ensure(D); C.applyNeedles(D); }
+      }
       const pre = E.prepare ? E.prepare(D) : null;
       if (pre && pre.errors && pre.errors.length) return { ok: false, why: pre.errors[0] };
       const R = E.analyze(D);
       if (R.errors && R.errors.length) return { ok: false, why: R.errors[0], R };
+      if (env.prepareDesign && R.engine?.ok === false) return { ok: false, why: R.engine.err || '설계실 계산 실패', R };
       const L = PG.layout(R, D), U = utilization(R, D);
       const bom = PG.partsList(R, D), mass = bom.reduce((s, p) => s + (p.mass || 0) * (p.qty || 1), 0);
       const OD = 2 * Math.max(L.housR, L.flangeR, (L.ringOD || 0) / 2, L.raceOut || 0), H = (L.zBearShoulder ? L.zBearShoulder[1] : L.zFlange[1]) - L.zIn;
@@ -114,7 +118,32 @@
   function setPin(D, i, d) { const st = D.stages[i]; st.pin.d = d; if (D.needle?.[i]) { D.needle[i].Z = null; D.needle[i].Lw = null; } if (st.bearing) delete st.bearing.calc; }
 
   // ------------------------------------------------------------------ ② 균형 맞추기: 치폭 → 핀 → 캐리어 판, 수렴할 때까지
+  // 1단 지지 방식 자동 선택 (사용자 2026-12-03): 정해진 답 없음 — 가볍게 하려면 편단, 핀 지지 강성이 부족하면 양단.
+  //   → 편단 · 양단 두 안을 모두 균형 계산해 성립하는 것 중 가벼운 쪽. 핀 강성이 부족하면 치폭 방향 하중 쏠림(KHβ)이 커져 치폭이 늘고 편단 안이 무거워지므로
+  //     경계값 없이 양단이 선택됨. 참고 표시: 1단 감속비 > 6이면 양단이 더 안정적(사용자 경험칙, 판정에는 쓰지 않음). opt.support = 'keep'이면 입력 그대로
   function balance(D0, env, opt = {}) {
+    const r1 = balanceCore(D0, env, opt), n = D0.config.stages;
+    if (opt.support === 'keep' || !(n >= 2) || !D0.stages[0]?.pin) return r1;
+    const alt = clone(D0), s0 = alt.stages[0], wasDouble = isDouble(s0);
+    s0.pin.type = wasDouble ? 'single' : 'double'; s0.pin.holeMode = wasDouble ? 'through' : 'auto'; s0.pin.depth = null; s0.pin.wall = null;
+    s0.carrier = Object.assign({}, s0.carrier, { width: +(wasDouble ? 10 * s0.m : s0.b + 10 * s0.m).toFixed(2), groove: null, axialClearance: null, pocket: null });
+    let r2 = null; try { r2 = balanceCore(alt, env, opt); } catch (e) { r2 = null; }
+    const okOf = r => !!(r && r.ok && r.feasible), name = d => d ? '양단' : '편단';
+    // 무게 차 2 % 이내는 같은 급 → 편단(부품 · 가공이 단순한 쪽) 우선
+    const rS = wasDouble ? r2 : r1, rD = wasDouble ? r1 : r2, useD = okOf(rD) && (!okOf(rS) || rD.mass < rS.mass * (1 - RULE.sameMass));
+    const pick2 = (useD ? rD : rS) === r2 && r2 != null, win = pick2 ? r2 : r1;
+    const i1 = win.R?.ctx?.stages?.[0] ? 1 + Math.abs(E_ring(win.R.ctx.stages[0])) : NaN;
+    win.support = { chosen: name(pick2 ? !wasDouble : wasDouble), input: name(wasDouble),
+      mass: { [name(wasDouble)]: okOf(r1) ? r1.mass : null, [name(!wasDouble)]: okOf(r2) ? r2.mass : null },
+      why: { [name(wasDouble)]: okOf(r1) ? '' : (r1.why || '불성립'), [name(!wasDouble)]: okOf(r2) ? '' : (r2 ? r2.why || '불성립' : '계산 실패') },
+      hint: fin(i1) && i1 > 6 ? `1단 감속비 ${i1.toFixed(2)} > 6 — 양단이 더 안정적 (경험칙)` : '' };
+    const m = k => win.support.mass[k] != null ? (win.support.mass[k] * 1000).toFixed(0) + ' g' : '불성립';
+    (win.log = win.log || []).push(`1단 지지 방식: ${win.support.chosen} (편단 ${m('편단')} · 양단 ${m('양단')})`);
+    win.evals = (r1.evals || 0) + (r2?.evals || 0);
+    return win;
+  }
+  const E_ring = stg => stg.st.r != null ? stg.st.r / stg.st.s : (stg.st.s + 2 * stg.st.p) / stg.st.s;
+  function balanceCore(D0, env, opt = {}) {
     const D = clone(D0), log = [], n = D.config.stages, T = +D.req.Trated;
     D.stages.slice(0, n).forEach((st, i) => { st.carrier = st.carrier || {}; st.carrier.groove = null; st.carrier.axialClearance = null; if (i > 0 && st.sunBearing == null) st.sunBearing = 'auto'; });
     let ev = evaluate(D, env), evals = 1;
@@ -142,15 +171,15 @@
       }
       // (b) 유성핀 · 니들: 사용자 규칙 2026-12-03 — 핀 1 mm 단위 굽힘 강도, 니들 Ø2~4(0.5) 수명, 유성 구멍 = 핀 + 2Dw · 림 두께 우선 (checks.sizePinNeedle)
       if (env.C && env.C.sizePinNeedle) {
-        const sig = () => JSON.stringify([D.stages.map(s2 => s2.pin && s2.pin.d), (D.needle || []).map(x => x && x.Dw)]), before = sig();
+        const sig = () => JSON.stringify([D.stages.map(s2 => s2.pin && s2.pin.d), (D.needle || []).map(x => x && [x.Dw, x.cage ? `${x.cage.Ew}x${x.cage.Bc}` : 0])]), before = sig();
         try { env.C.sizePinNeedle(D, { uMax: structLimit(ev.U) }); } catch (e) { }   // 기어 우선 순서: 핀 · 니들 이용률 ≤ max(0.7, 기어 × 0.92)
-        if (sig() !== before) { const e2 = evaluate(D, env); evals++; if (e2.ok) { ev = e2; changed = true; log.push(`핀 · 니들 자동 선정 ${D.stages.slice(0, n).map((s2, k) => `${k + 1}단 핀 Ø${s2.pin.d} · 니들 Ø${D.needle[k] && D.needle[k].Dw}`).join(' / ')}`); } }
+        if (sig() !== before) { const e2 = evaluate(D, env); evals++; if (e2.ok) { ev = e2; changed = true; log.push(`핀 · 니들 자동 선정 ${D.stages.slice(0, n).map((s2, k) => `${k + 1}단 핀 Ø${s2.pin.d} · ${D.needle[k] && D.needle[k].cage ? '케이지 니들 ' + D.needle[k].cage.Fw + '×' + D.needle[k].cage.Ew + '×' + D.needle[k].cage.Bc : '니들 Ø' + (D.needle[k] && D.needle[k].Dw)}`).join(' / ')}`); } }
       }
       // (c) 캐리어 판 두께: 기둥 · 면압이 기어보다 먼저 오지 않는 가장 얇은 판
       for (let i = 0; i < n; i++) {
         const st = stageOf(D, i), dbl = isDouble(st), wall = wallOf(st, ev, i); if (!(wall > 0)) continue;
         const carU = e => Math.max(stageRows(e.U, i, 'structure', /캐리어/), stageRows(e.U, i, 'structure', /핀/));
-        const oldW = st.carrier.width, min = Math.max(RULE.wallMin[dbl ? 'double' : 'single'], dbl && i === n - 1 ? RULE.wallMin.output : 0, (dbl ? .8 : 1.0) * st.pin.d);   // 판 ≥ 핀 지지 길이 (2026-12-03)
+        const oldW = st.carrier.width, min = dbl ? 5 * st.m - 0.1 : 10 * st.m;   // 벽 규칙: 두께 = 치폭 + 10·m → 벽 5·m − 0.1 (양단) / 10·m (편단) — 사용자 규칙 · 도면 확인 2026-12-03. 강도가 모자랄 때만 두껍게
         if (wall < min - 1e-6) { const wt = Math.ceil(min / RULE.wallStep - 1e-9) * RULE.wallStep; if (tryStep(() => setWall(st, wt), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${wt.toFixed(1)} (하한)`); } continue; }
         if (carU(ev) > structLimit(ev.U)) { if (tryStep(() => setWall(st, wall + RULE.wallStep), () => { st.carrier.width = oldW; }, e2 => true)) { changed = true; log.push(`${i + 1}단 캐리어 판 ${wall.toFixed(1)} → ${(wall + RULE.wallStep).toFixed(1)}`); } }
         else { let w = wall, from = wall;
@@ -323,10 +352,10 @@
         if (st.pin.d <= G.PIN_MIN + eps) floors.push(`핀 최소 Ø${G.PIN_MIN}`); if (fin(Dw) && near(st.pin.d, G.PIN_PER_DW * Dw)) floors.push('핀 = 2 × 니들'); }
       else if (/^needle/.test(q.id)) { U = Umax(r => r.cls === 'bearing' && r.part === `${k}단 유성 베어링`); if (fin(Dw) && Dw <= 1.5 + eps) floors.push('니들 최소 Ø1.5'); }
       else if (/^carrier/.test(q.id) && c && st) { U = Umax(r => r.cls === 'structure' && (r.part === `${k}단 캐리어` || r.part === `${k}단 유성 핀`));
-        const dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? (k === n ? Math.max(G.OUT_PLATE_MIN, .8 * st.pin.d) : Math.max(RULE.wallMin.double, .8 * st.pin.d)) : Math.max(RULE.wallMin.single, st.pin.d);
-        if (c.wall <= wMin + eps) floors.push(`판 하한 ${(+wMin).toFixed(1)}`);
+        const dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? 5 * st.m - 0.1 : 10 * st.m;
+        if (c.wall <= wMin + eps) floors.push(dbl ? `벽 = 5m − 0.1 (${(+wMin).toFixed(1)})` : `판 = 10m (${(+wMin).toFixed(1)})`);
         const ds = D.outBearing && D.outBearing.innerShoulderD; if (k === n && near(c.outerD, ds)) floors.push('외경 = 베어링 어깨'); else if (near(c.outerD, c.needleCover)) floors.push('외경 = 니들 덮개');
-        if (c.boss) floors.push('보스 = 베어링 내경 × 폭 · 벽 3'); }
+        if (c.boss) floors.push('몸체 = 출력 베어링 내경 × 폭'); }
       else if (/xroller/.test(q.id)) { U = Umax(r => r.part === '출력 베어링'); floors.push('외력 · 링 맞춤 선정'); }
       else U = Umax(r => r.part && name.indexOf(r.part) >= 0);
       const reason = U >= 0.85 ? '강도' : floors.length ? '하한' : '여유';

@@ -320,6 +320,9 @@
   // full-complement needle bearing on the pin (ISO 281 roller formula; hardness factor assumed)
   function needleCalc(s, N, R) {
     if (!N?.use) return null;
+    // 기성품 케이지 니들 (N.cage = needle-cages.js의 한 행): 정격은 카탈로그 값 그대로, 유성 구멍 = Ew
+    if (N.cage && N.cage.Fw === s.st.pin.d) { const c = N.cage, m = s.st.m, dfP = m * s.st.p / Math.cos(s.st.beta * PI / 180) - 2.5 * m, rim = (dfP - c.Ew) / 2;
+      return { cage: true, Dw: (c.Ew - c.Fw) / 2, Lw: c.Bc, Z: '케이지', Zmax: '—', C: c.C, C0: c.C0, fH: 1, bore: c.Ew, rim, rimOk: rim >= 1.2 * 2.25 * m, rpm: c.rpm }; }
     const pinD = s.st.pin.d, Dw = N.Dw, Lw = N.Lw || Math.max(1, s.st.b),   // 사용자 규칙 2026-12-01: 니들 길이 = 그 단의 기어 두께
       Dpw = pinD + Dw;
     const Zmax = Math.floor(PI * Dpw / Dw - .5), Z = Math.min(N.Z || Zmax, Zmax);   // full complement: total circumferential clearance ≥ 0.5·Dw
@@ -341,7 +344,7 @@
       if (on) {
         const r = needleCalc({ st: s }, N); if (!r) return;
         if (br.src !== 'needle') { br.manual = { name: br.name ?? null, C: br.C ?? null, C0: br.C0 ?? null, planetBore: s.planetBore ?? null }; delete br.manualLost; }
-        br.calc = { name: `풀니들 Ø${r.Dw}×${f(r.Lw, 1)} × ${r.Z} (계산)`, C: Math.round(r.C), C0: Math.round(r.C0), planetBore: +r.bore.toFixed(3) };
+        br.calc = { name: r.cage ? `케이지 니들 ${N.cage.Fw}×${N.cage.Ew}×${N.cage.Bc} (기성품)` : `풀니들 Ø${r.Dw}×${f(r.Lw, 1)} × ${r.Z} (계산)`, C: Math.round(r.C), C0: Math.round(r.C0), planetBore: +r.bore.toFixed(3) };
         Object.assign(br, { name: br.calc.name, C: br.calc.C, C0: br.calc.C0, src: 'needle' }); s.planetBore = br.calc.planetBore;
       } else if (br.src === 'needle') {
         if (br.manual && !br.manualMissing) { Object.assign(br, { name: br.manual.name, C: br.manual.C, C0: br.manual.C0 }); s.planetBore = br.manual.planetBore; }
@@ -435,7 +438,8 @@
         if (d < PIN_PER_DW * w - 1e-9) bad.push(`${i + 1}단 핀 Ø${d} < 2 × 니들 Ø${w}`);
         if (Lw < LW_PER_DW * w - 1e-9) bad.push(`${i + 1}단 니들 길이 ${Lw} < 2 × 니들 Ø${w}`);
         const g = ctx?.stages?.[i]?.geo; if (g) { const dfP = g.parts[1].df, rimMin = 1.2 * 2.25 * st.m; if ((dfP - d - 2 * w) / 2 < rimMin - 1e-6) bad.push(`${i + 1}단 유성 림 ${((dfP - d - 2 * w) / 2).toFixed(2)} < ${rimMin.toFixed(2)}`); } }
-      if (i === n - 1 && (st.pin.type || 'double') !== 'single') { const wall = ctx?.stages?.[i]?.carrier?.wall; if (fin(wall) && wall < OUT_PLATE_MIN - 1e-6) bad.push(`출력 캐리어 판 ${wall.toFixed(2)} < ${OUT_PLATE_MIN}`); }
+      { const wall = ctx?.stages?.[i]?.carrier?.wall, dbl = (st.pin.type || 'double') !== 'single', wMin = dbl ? 5 * st.m - 0.1 : 10 * st.m;   // 캐리어 두께 = 치폭 + 10·m (양단) / 10·m (편단)
+        if (fin(wall) && wall < wMin - 1e-6) bad.push(`${i + 1}단 캐리어 ${dbl ? '벽' : '판'} ${wall.toFixed(2)} < ${wMin.toFixed(2)} (${dbl ? '5·m − 0.1' : '10·m'})`); }
     }
     return bad;
   }
@@ -446,7 +450,7 @@
     ensure(D);
     for (let i = 0; i < n; i++) {
       const st = D.stages[i], N = D.needle?.[i]; if (!st || !N || !N.use || !st.pin) continue;
-      const reset = () => { N.Z = null; N.Lw = null; if (st.bearing) delete st.bearing.calc; };
+      const reset = () => { N.Z = null; N.Lw = null; N.cage = null; if (st.bearing) delete st.bearing.calc; };
       const setPin = d => { st.pin.d = d; reset(); }, setDw = w => { N.Dw = w; reset(); };
       const ctx0 = E.prepare(D); if (ctx0.errors?.length) { out.push({ stage: i + 1, error: ctx0.errors[0] }); continue; }
       const m = st.m, dfP = ctx0.stages[i].geo.parts[1].df, rimMin = 1.2 * 2.25 * m, maxBore = dfP - 2 * rimMin;
@@ -476,10 +480,24 @@
       }
       if (pick == null) { setPin(d); setDw(fits.length ? fits[fits.length - 1] : wMin); } else { setPin(d); setDw(pick); }
       S = bendS();
+      // 기성품 케이지 니들 (사용자 2026-12-03): 풀니들이 용량은 더 크지만, 기성품이 조립 가능하고(핀 = 내접원, 유성 구멍 = 외접원이 림 안, 폭 ≤ 치폭)
+      // 수명 · 정적 안전율을 만족하면 기성품을 쓴다 — 풀니들 용량이 허용 토크보다 넉넉한 경우. 폭은 치폭에 가장 가까운 것, 그중 구멍이 가장 작은 것
+      let cage = null; const cageTried = [];
+      if (pick != null && opt.cage !== false) {
+        const all = (globalThis.PGDNeedleCages || (typeof require === 'function' ? (() => { try { return require('./needle-cages.js'); } catch (e) { return []; } })() : []));
+        const cand = all.filter(c => c.Fw === d && c.Ew <= maxBore + 1e-9 && c.Bc <= st.b + 1e-9 && c.Bc >= 0.75 * st.b && (c.Ew - c.Fw) / 2 * PIN_PER_DW <= d + 1e-9 && c.Bc >= LW_PER_DW * (c.Ew - c.Fw) / 2 - 1e-9)
+          .sort((a, b) => b.Bc - a.Bc || a.Ew - b.Ew);
+        const fullState = { Dw: N.Dw };
+        for (const c of cand.slice(0, 4)) { N.cage = c; N.Dw = (c.Ew - c.Fw) / 2; N.Z = null; N.Lw = c.Bc; if (st.bearing) delete st.bearing.calc; applyNeedles(D);
+          let R; try { R = E.analyze(D); } catch (e) { continue; } if (R.errors?.length) continue;
+          const bb = (R.bearings || []).find(x => x.stage === i + 1); if (!bb) continue; const s0 = bb.governing?.s0 ?? Infinity; cageTried.push({ size: `${c.Fw}×${c.Ew}×${c.Bc}`, L10h: bb.L10h, s0 });
+          if (bb.L10h >= life && s0 >= s0req) { cage = c; break; } }
+        if (!cage) { setDw(fullState.Dw); applyNeedles(D); }
+      }
       applyNeedles(D);
       const bore = d + 2 * N.Dw;
       out.push({ stage: i + 1, pin: d, Sbend: S, pinOk: fin(S) && S >= Sreq, uMax: u, stiffSteps, Dw: N.Dw, bore, maxBore: +maxBore.toFixed(3), rim: +((dfP - bore) / 2).toFixed(3), rimMin: +rimMin.toFixed(3),
-        rimOk: bore <= maxBore + 1e-9, needleOk: pick != null, tried });
+        rimOk: bore <= maxBore + 1e-9, needleOk: pick != null, tried, cage: cage ? `${cage.Fw}×${cage.Ew}×${cage.Bc}` : null, cageTried });
     }
     D.sizing = { rule: 'pin1mm-bend(min4) · needle0.5-1.5to4-life · pin≥2Dw · Lw≥2Dw · rim-first (2026-12-03)', stages: out };
     return out;

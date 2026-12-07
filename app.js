@@ -1301,7 +1301,7 @@ const W = {
       ${R.backlash.meshMargins.map(m => `<tr class="${m.min < 0 ? 'bad' : ''}"><td>${m.stage}단 ${m.mesh} · 최소 여유</td><td>${fmt(m.min, 2)} µm · ${m.min < 0 ? '간섭 가능' : '충족'}</td></tr>`).join('')}
       <tr><td>출력축 최대 백래시</td><td>${fmt(R.backlash.range[1], 2)} / 허용 ${fmt(D.req.backlashMax, 2)} arcmin</td></tr>
       ${R.backlash.stages.map(s => `<tr><td>${s.stage}단 기여 (출력축 환산)</td><td>${fmt(s.arcminOut, 2)} arcmin</td></tr>`).join('')}
-      <tr><td>비틀림 강성 (치합 + 핀 + 니들 + 캐리어) <span class="srcchip">근사</span><br><small class="warn">링·하우징·출력 베어링·입력축 미포함 — 상용 카탈로그 실측값(전체 조립)보다 크게 나옴(동급 2.6~8배, 점검 중)</small></td><td><b>${fmt(R.stiffness.NmPerArcmin, 2)} N·m/arcmin</b>${R.stiffness.needleMissing ? ' <span class="warn">니들 치수 미상 — 니들 미포함</span>' : ''}</td></tr>
+      <tr><td>비틀림 강성 (치합 + 핀 + 니들 + 캐리어) <span class="srcchip">근사</span><br><small class="warn">기어 내부 이론 상한 — 핀 전단·구멍 시팅·하우징/출력 볼트·단간 결합부 미포함. 플랜지 출력 완제품 환산 ≈ ${fmt(R.stiffness.NmPerArcmin / 2.5, 1)}~${fmt(R.stiffness.NmPerArcmin / 2, 1)} N·m/arcmin (상용 대조 2026-12-03, 가정값)</small></td><td><b>${fmt(R.stiffness.NmPerArcmin, 2)} N·m/arcmin</b>${R.stiffness.needleMissing ? ' <span class="warn">니들 치수 미상 — 니들 미포함</span>' : ''}</td></tr>
       <tr><td>참고: 니들 제외 (이전 계산)</td><td>${fmt(R.stiffness.NmPerArcminMeshPinCarrier, 2)} N·m/arcmin</td></tr>
       ${R.stiffness.stages.map(s => `<tr><td>${s.stage}단 캐리어 기준 · 치합+핀 / 니들 / 캐리어</td><td>${fmt(s.Kmesh * Math.PI / 10800, 1)} / ${Number.isFinite(s.Knb) ? fmt(s.Knb * Math.PI / 10800, 1) : '—'} / ${Number.isFinite(s.Kcar) ? fmt(s.Kcar * Math.PI / 10800, 1) : '강체'} N·m/′</td></tr>`).join('')}
       <tr><td>토크별 강성 (10 / 25 / 50 / 100 % 정격)</td><td>${(R.stiffness.atLoad || []).map(a => fmt(a.NmPerArcmin, 1)).join(' / ')} N·m/arcmin</td></tr>

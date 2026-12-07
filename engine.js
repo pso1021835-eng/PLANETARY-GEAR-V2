@@ -352,12 +352,14 @@
   }
 
   const RING_HOUSING_MIN = 3.0;   // 단품 하우징 겸용 링 최소 살두께 (사용자 2026-12-03: 가공 · 열처리 변형 · 체결 자리, 인서트 링이면 2.5)
-  function rim(g, bore) {
+  const RING_INSERT_MIN = 2.5;    // 인서트형 링(알루미늄 하우징에 끼우는 강 링) 최소 살두께 — 도면 QDD: 이뿌리원 Ø78.79 → 외경 Ø84 (살 2.6)
+  function rim(g, bore, opt = {}) {
     // empty (null) = automatic rim; 0 on an external gear = solid body (no bore)
     if (!g.internal && bore === 0) return { YB: 1, diameter: 0, sR: g.df / 2, ratio: Infinity, assumed: false, solid: true };
     const assumed = !pos(bore);
     // 링 외경 자동 (2026-12-03 사용자 지시): 이뿌리원 + 8m → 림 강도 기준 S_R ≥ max(1.2 × 전체 이높이(≈ 2.7m), 하우징 · 체결 최소 살두께 3.0 mm (사용자 2026-12-03))
-    const value = assumed ? (g.internal ? g.df + 2 * Math.max(1.2 * g.h, RING_HOUSING_MIN) : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
+    // 인서트형: 이뿌리원 + 2 × max(1.2 h, 2.5)를 정수 mm로 올림 (끼워맞춤 지름은 정수 — 도면 QDD 78.79 + 5 → Ø84)
+    const value = assumed ? (g.internal ? (opt.insert ? Math.ceil(g.df + 2 * Math.max(1.2 * g.h, RING_INSERT_MIN) - 1e-9) : g.df + 2 * Math.max(1.2 * g.h, RING_HOUSING_MIN)) : Math.max(0, g.df - 2 * 1.2 * g.h)) : bore;
     const sR = g.internal ? (value - g.df) / 2 : (g.df - value) / 2;
     const ratio = sR / (g.internal ? g.m : g.h), solid = g.internal ? 3.5 : 1.2, thr = g.internal ? 1.75 : .5;
     if (!(ratio > thr)) return { YB: NaN, diameter: value, sR, ratio, assumed, error: '림이 너무 얇습니다 (ISO 범위 밖)' };
@@ -502,8 +504,10 @@
   }
   const carrierGeometry = typeof module !== 'undefined' && module.exports ? require('./carrier-geometry.js') : root.PGDCarrier;
   const PIN_E = { SUJ2: 210000, SCM440: 206000, S45C: 206000 };
+  // 소재 물성 표(Rust 원본, rs-engine이 초기화 때 root.PGDMaterials로 실음) — 표에 없거나 엔진 준비 전이면 null
+  const matProp = code => { try { return (typeof globalThis !== 'undefined' && globalThis.PGDMaterials) ? globalThis.PGDMaterials.get(code) : null; } catch (e) { return null; } };
   function pinModel(sup, shape, force, moment) {
-    const d = shape.diameter, E = PIN_E[sup.material] || 206000, I = Math.PI * d ** 4 / 64;
+    const d = shape.diameter, E = PIN_E[sup.material] || matProp(sup.material)?.e_mpa || 206000, I = Math.PI * d ** 4 / 64;
     const single = !shape.double, [lo, hi] = shape.loadInterval, b = hi - lo;
     const L = shape.span, a = shape.loadStart, n = 24;
     const green = (x, t) => { if (single) { const lo = Math.min(x, t), hi = Math.max(x, t); return lo ** 2 * (3 * hi - lo) / (6 * E * I); } return x <= t ? (L - t) * x * (L * L - (L - t) ** 2 - x * x) / (6 * L * E * I) : t * (L - x) * (L * L - t * t - (L - x) ** 2) / (6 * L * E * I); };
@@ -546,7 +550,12 @@
       const geo = geometry(st);
       const mats = [0, 1, 2].map(k => material(D.materials[i === 1 && D.config.sharedRing && k === 2 ? 2 : i * 3 + k], q, rel));
       if (geo.parts.length) {
-        geo.rims = [rim(geo.parts[0], st.sunBore), rim(geo.parts[1], st.planetBore), rim(geo.parts[2], st.ringOD)];
+        const insert = D.config?.ringType === 'insert';
+        geo.rims = [rim(geo.parts[0], st.sunBore), rim(geo.parts[1], st.planetBore), rim(geo.parts[2], st.ringOD, { insert })];
+        // 인서트형 링의 회전 멈춤 (도면 QDD): 외경 원 위에 반원 돌기(R3 = Ø6 엔드밀) — 하우징 쪽은 같은 원 위에 Ø6 엔드밀 반구멍. 돌기 수 · 길이는 QDD 비례(가정값)
+        //   돌기 수: 강도 계산값(D.config.ringLug.n[단] — Rust 결합부 계산, rs-engine.sizeRingLugs)이 있으면 그 값, 없으면 도면 비례(둘레 16.5 mm마다 1개)
+        if (insert && !geo.rims[2].error) { const od = geo.rims[2].diameter, nDrawing = Math.max(8, 4 * Math.round(Math.PI * od / 16.5 / 4)), li = i === 1 && D.config.sharedRing ? 0 : i, nc = D.config?.ringLug?.n?.[li], lc = D.config?.ringLug?.length?.[li], n = nc > 0 ? Math.round(nc) : nDrawing;
+          geo.ringInsert = { od, wall: geo.rims[2].sR, lug: { n, nDrawing, by: nc > 0 ? 'calc' : 'drawing', r: 3, pcd: od, lengthRatio: 0.6, length: lc > 0 ? +lc : null } }; }
         geo.rims.forEach((r, k) => { if (r.error) errors.push(`${i + 1}단 ${NAMES[k]}: ${r.error}`); });
         // root strength uses the generating profile shift with the tooth-thickness allowance (thinnest tooth, Asn.i):
         // xE = x + Asn.i / (2·mn·tan αn); internal gear in our sign: xE = x − Asn.i / (2·mn·tan αn)
@@ -564,6 +573,9 @@
         mt.warnings.forEach(w => warns.push(`${label}: ${w}`));
       });
       // 썬 지지 베어링 자동 선정은 캐리어 공간(핀 홀까지 벽 · 보스 벽 · 판+보스 깊이)에 들어가는 것만 고른다 → 베어링 없이 캐리어를 한 번 풀어 공간을 구함
+      // 다음 단 썬과의 결합 자리: 스퍼 = 스플라인(썬 이 연장), 헬리컬 = 스피곳 + 맞춤핀 (사용자 도면 · 답변 2026-12-03, carrier-geometry 참조)
+      { const nx = i + 1 < (D.config?.stages || D.stages.length) ? D.stages[i + 1] : null, ng = nx && geo.parts.length ? geometry(nx) : null;
+        if (ng?.parts?.length) st.carrier = { ...(st.carrier || {}), joint: { type: (nx.beta || 0) === 0 ? 'spline' : 'dowel', d: ng.parts[0].d, da: ng.parts[0].da, df: ng.parts[0].df, m: nx.m, z: nx.s, bore: nx.sunBore || 0 } }; }
       const car0 = i > 0 && geo.parts.length && geo.meshes[0] && st.sunBearing != null && st.sunBearing !== 'none' ? carrierGeometry.resolve(st, geo, i, D.geom?.['carrier' + (i + 1)]?.plateD) : null;
       const sunBrg = car0 ? resolveSunBearing(st, geo, car0) : null;
       if (car0 && !sunBrg && String(st.sunBearing?.model ?? st.sunBearing) === 'auto') warns.push(`${i + 1}단 썬 지지 베어링: 캐리어에 들어가는 형번이 없습니다 (핀 홀 · 보스 사이 공간 부족) — 베어링 없이 계산`);
@@ -573,6 +585,11 @@
       carrier?.warnings.forEach(msg => warns.push(`${i + 1}단 ${msg}`));
       return { i, st, geo, mats, carrier };
     }).filter(Boolean);
+    // 1단 캐리어 외경 = 출력 캐리어 외경 (도면 B7). 출력 캐리어가 먼저 풀려야 알 수 있어 한 번 더 푼다 — 외경을 직접 준 설계는 그대로
+    { const last = stages[stages.length - 1];
+      if (last?.carrier && stages.length > 1) stages.slice(0, -1).forEach(x => { if (!x.carrier || x.st.carrier?.outerD != null || pos(D.geom?.['carrier' + (x.i + 1)]?.plateD)) return;
+        const st2 = { ...x.st, carrier: { ...(x.st.carrier || {}), matchOD: last.carrier.outerD } }, c2 = carrierGeometry.resolve(st2, x.geo, x.i, null);
+        if (c2 && !c2.errors.length) x.carrier = c2; }); }
     const ratio = stages.reduce((v, s) => v * (s.geo.ratio || NaN), 1);
     // Rating basis. 'ideal': perfect parts and assembly — no pitch/profile/helix deviations, no planet position
     // error, no carrier-bore misalignment. Only elastic deflections remain. Tolerances act only in the specimen simulation
@@ -1086,7 +1103,7 @@
     const st = stg.st, cg = st.carrier || {}, n = st.n, a = stg.carrier.orbit;
     const { double, span, groove } = stg.carrier;
     if (!double || D.loads.rigidCarrier) return { double, kweb: NaN, windup: 0, slope: 0, ktor: Infinity, sigma: 0, span };
-    const E = PIN_E[cg.material] || 206000, G = E / 2.6;
+    const mp = PIN_E[cg.material] ? null : matProp(cg.material), E = PIN_E[cg.material] || mp?.e_mpa || 206000, G = mp ? E / (2 * (1 + mp.nu)) : E / 2.6;   // 강재는 기존 값(0-ULP), 그 밖(알루미늄)은 소재 표
     // web section from the carrier shape (slot pockets cut by a radial end mill); the old equivalent rectangle is only a fallback
     const wb = stg.carrier.web, fromShape = wb?.I > 0 && wb?.A > 0;
     const w = cg.webW || 4, h = cg.webH || 3, Lw = groove, rw = a;     // web between planets on the pin PCD
@@ -1184,14 +1201,19 @@
   function resolveSunBearing(st, geo, car) {
     const want = String(st.sunBearing?.model ?? st.sunBearing ?? '').trim();
     if (!want || want === 'none') return null;
-    const bore = geo.rims?.[0]?.diameter || 0;
+    // 실제 구멍만 본다 — 썬 보어를 비워 둔 설계의 '자동 림'(강도 계산용 가정 보어)은 저널 크기를 제한하지 않음
+    const bore = geo.rims?.[0]?.assumed ? 0 : (geo.rims?.[0]?.diameter || 0);
     if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
-    // 자동 선정 조건 (사용자 2026-12-01): ① 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm) ② 외경: 핀 홀까지 벽 ≥ 1 mm, 보스 벽 ≥ 1 mm
-    // ③ 폭 ≤ 출력판 + 보스 두께 − 0.5 (받침 턱). 맞는 것 중 68 계열(균형) → 67(얇음) → 69 → 그 밖(60 등) 순, 같은 계열에서는 가장 작은 것
-    const plate = car?.plates?.[car.plates.length - 1], depth = plate ? (plate[1] - plate[0]) + (car.bossT || 0) - 0.5 : Infinity;
-    const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 2) : Infinity;
-    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.D <= maxD + 1e-9 && b.B <= depth + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
-    return fit.find(b => /^68/.test(b.model)) || fit.find(b => /^67/.test(b.model)) || fit.find(b => /^69/.test(b.model)) || fit[0] || null;
+    // 자동 선정 조건 (도면 규칙 2026-12-03 — 캐리어 중심 구멍 = 이 베어링 외경, 입력 쪽에서 조립):
+    //   ① 외경 ≥ 썬 이끝원 + 틈 (= 캐리어 내경): 썬이 허브째 입력 쪽에서 구멍을 지나가야 함  ② 외경 ≤ 핀 구멍까지 살 1 mm · 몸체(출력 베어링 자리) 벽 2 mm 이상 남는 값
+    //   ③ 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm), 내경 ≤ 썬 이뿌리원 − 1 (저널이 이뿌리원보다 작아야 호브 · 스카이빙 공구가 빠져나감)  ④ 폭 + 어깨 ≤ 캐리어 길이.
+    //   맞는 것 중 외경이 가장 작은 것, 같으면 폭이 가장 얇은 것 (도면: QDD 썬 이끝원 27.0 → 6902 15×28×7, 9N 29.4 → 6705 25×32×4 — 계열 우선순위는 두지 않음, 2026-12-07)
+    const len = car ? car.width + (car.bossT || 0) : Infinity;
+    const minD = car && st.carrier?.sunSeatFrom !== 'output' ? car.innerD : 0;   // 출력 쪽 조립이면 썬이 베어링 구멍을 지나지 않으므로 하한 없음
+    const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 4) : Infinity;
+    const dfSun = geo.parts?.[0]?.df || Infinity;
+    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.d <= dfSun - 1 + 1e-9 && b.D >= minD - 1e-9 && b.D <= maxD + 1e-9 && b.B + Math.max(2, .5 * b.B) <= len + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
+    return fit[0] || null;
   }
   function sunSupportLoads(ctx, D, rated, peak) {
     return ctx.stages.map(stg => {
@@ -1276,6 +1298,8 @@
     return ctx.stages.map(stg => {
       const st = stg.st, pin = st.pin, b = stg.geo.parts[1].width;
       const A = Math.PI * pin.d ** 2 / 4;
+      // 캐리어 허용값(구멍 면압 · 기둥 굽힘)은 강재(S45C) 기준 입력 → 강재가 아닌 재질(알루미늄)은 항복강도 비로 낮춘다(소재 표). 강재는 그대로(기존 값 유지)
+      const kCar = (() => { const mt = stg.st.carrier?.material; if (!mt || PIN_E[mt]) return 1; const a = matProp(mt), b = matProp('S45C'); return a && b ? a.yield_strength_mpa / b.yield_strength_mpa : 1; })();
       const shearIsInput = pos(pin.allowShear);
       const allowShear = shearIsInput ? pin.allowShear : pin.allow / Math.sqrt(3);
       const engagement = stg.carrier.engagement, fit = Math.min(...engagement);
@@ -1287,11 +1311,11 @@
       const out = { stage: stg.i + 1, d: pin.d, type: pin.type, span: R0.pin.span, fit, geometry: stg.carrier,
         rated: { ...one(R0), defl: R0.pin.meanDefl * 1000, tilt: R0.pin.tilt * b * 1000 },
         peak: one(at('peak')), emerg: one(at('emerg')),
-        allow: pin.allow, allowShear, shearIsInput, carrierAllowP: D.carrier.allowP };
+        allow: pin.allow, allowShear, shearIsInput, carrierAllowP: D.carrier.allowP * kCar, carrierYieldScale: kCar };
       const modes = { bend: { name: '핀 굽힘', S: Infinity }, shear: { name: '핀 전단', S: Infinity }, press: { name: '핀 구멍 면압', S: Infinity }, web: { name: '캐리어 기둥 굽힘', S: Infinity } };
       out.cases = cases.map((c, k) => {
         const so = res[k].stages[stg.i], v = one(so), car = so.car;
-        const S = { bend: pin.allow / v.sigma, shear: allowShear / v.tau, press: D.carrier.allowP / v.p, web: car.double ? D.carrier.allowB / Math.abs(car.sigma) : Infinity };
+        const S = { bend: pin.allow / v.sigma, shear: allowShear / v.tau, press: D.carrier.allowP * kCar / v.p, web: car.double ? D.carrier.allowB * kCar / Math.abs(car.sigma) : Infinity };
         const stress = { bend: v.sigma, shear: v.tau, press: v.p, web: Math.abs(car.sigma) };
         for (const m in S) if (S[m] < modes[m].S) Object.assign(modes[m], { S: S[m], stage: stg.i + 1, part: m === 'web' ? `C${stg.i + 1} 기둥` : `${stg.i + 1}단 유성 핀`, case: c.label, kind: c.kind, duty: c.duty, T: c.T, F: v.F, sigma: stress[m] });
         const { op, ...info } = c;

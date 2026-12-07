@@ -11,7 +11,7 @@ h1{font-size:17px;margin:0 18px 0 0;font-weight:800}
 .ib[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#2a2018;border:1px solid var(--line);padding:3px 8px;border-radius:6px;font-size:12px;z-index:20}
 .vwrap{position:relative;margin-right:6px}
 .vchip{display:flex;align-items:center;gap:10px;background:#1c1612;border:1px solid var(--line);border-radius:18px;padding:5px 8px 5px 14px;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.vchip .k{color:var(--mute)}.vchip .sep{width:1px;height:14px;background:var(--line)}
+.rl{margin:6px 0;font-size:11.5px}.rl summary{cursor:pointer;color:var(--acc)}.rl div{padding:5px 0;border-bottom:1px solid var(--line);line-height:1.45}.rl small{display:block;color:var(--mute)}.rl i{font-style:normal;opacity:.8}.vchip .k{color:var(--mute)}.vchip .sep{width:1px;height:14px;background:var(--line)}
 .vchip .vb{border-radius:12px;padding:2px 9px;font-weight:700;font-size:12px}.vchip .vb.ok{background:#1f3a2a;color:var(--ok)}.vchip .vb.bad{background:#3d1f1b;color:var(--bad)}
 .vlist{position:absolute;right:0;top:40px;width:430px;max-height:420px;overflow:auto;background:#1c1612;border:1px solid var(--line);border-radius:10px;padding:8px 10px;z-index:40;display:none;font-size:12.5px}
 .vlist.open{display:block}.vlist .vr{display:flex;justify-content:space-between;gap:10px;padding:4px 2px;border-bottom:1px solid #2a221c}.vlist .vr b{white-space:nowrap}.vlist .vr.bad b{color:var(--bad)}.vlist .vr.ok b{color:var(--ok)}
@@ -180,13 +180,11 @@ footer b{color:var(--text)}
 <footer id="foot">계산 중…</footer><div id="fps" style="position:fixed;right:14px;top:60px;z-index:30;background:#16110dea;border:1px solid #33291f;border-radius:7px;padding:3px 9px;font:12px Pretendard,sans-serif;color:#9d9083">— fps</div>
 <script src="vendor/three/three.min.js"></script>
 <script>/* 계산·형상 스크립트는 항상 최신본으로 (브라우저에 남은 옛 파일과 섞이면 형상이 어긋남) */
-['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js', 'rs-engine.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
+['carrier-geometry.js', 'bearings.js', 'ball-bearings.js', 'needle-cages.js', 'engine.js', 'viewer3d-v2.js', 'design-v2.js', 'checks.js', 'balance-engine.js', 'recommend-v2.js', 'rs-engine.js', 'part-rules.js'].forEach(f => document.write('<script src="' + f + '?v=' + Date.now() + '"><\/script>'));</script><script src="stage-db.js?v=w1-1"></script>
 <script>
 (() => {
   const E = window.PGD, C = window.PGDChecks, $ = s => document.querySelector(s);
-  const fill = (dst, src) => { for (const k in src) { if (dst[k] === undefined || dst[k] === null && src[k] !== null && typeof src[k] === 'object') dst[k] = JSON.parse(JSON.stringify(src[k])); else if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') fill(dst[k], src[k]); } return dst; };
-  const load0 = d => { d = JSON.parse(JSON.stringify(d)); d.schema = 'pgd/1'; d.config.floatingSun = false; d = fill(E.migrateDuty(d), E.defaultDesign()); E.syncSharedRing(d); C.migrateNeedles && C.migrateNeedles(d); const fresh = d.rules3d !== 'v1';   // 처음 한 번만 현행 기본 규칙(홈 = 치폭 + 0.2, 편단 간격 0.2, 관통 핀 홀)으로 맞춤 — 이후 부품 편집에서 바꾼 값은 유지 (사용자 2026-12-03)
-    (d.stages || []).forEach((s, i) => { if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto'; if (fresh) { if (s.carrier) { s.carrier.groove = null; s.carrier.axialClearance = null; } if (s.pin) { s.pin.holeMode = 'through'; s.pin.depth = null; } } }); d.rules3d = 'v1'; return d; };
+  const load0 = d => PGDRS.normalizeDesign(JSON.parse(JSON.stringify(d)), E, C);
   let spinOn = true;
   let D = window.__DESIGN ? load0(window.__DESIGN) : E.defaultDesign(), R, V, sel = null, edges = false, hidden = new Set(), ghost = new Set();
   const GH = '<svg viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" opacity=".55"/></svg>';
@@ -197,7 +195,7 @@ footer b{color:var(--text)}
   const level = id => { const s = sfOf(id); if (!s) return 'ok'; const k = Math.min(s.SH / (D.req.SH || 1), s.SF / (D.req.SF || 1.4)); return k < 1 ? 'bad' : k < 1.1 ? 'warn' : 'ok'; };
   const stageLv = i => { const ids = ['sun', 'planet'].map(k => k + (i + 1)).concat(i === 0 || !(D.config.sharedRing) ? ['ring' + (D.config.sharedRing ? '' : i + 1)] : []); const lv = ids.map(level); return lv.includes('bad') ? 'bad' : lv.includes('warn') ? 'warn' : 'ok'; };
   let lastErrMsg = '';
-  function calc() { C.ensure(D); C.applyNeedles(D); R = E.analyze(D); if (R.errors && R.errors.length) lastErrMsg = R.errors[0]; }
+  function calc() { PGDRS.prepareDesign(D, E, C); R = E.analyze(D); if (R.errors && R.errors.length) lastErrMsg = R.errors[0]; }
   function mount() {
     const view = V?.getView?.(); V?.dispose?.(); $('#vp').innerHTML = '';
     V = PGD3D.mount($("#vp"), { R, D, mode: "full", onPick: id => pickPart(id), onFrameRate: f => { window.__fps = f; const e = document.getElementById('fps'); if (e) { e.textContent = f + ' fps'; e.style.color = f < 40 ? '#ef6b5b' : f < 55 ? '#e9c05a' : '#6fcf8f'; } } }); window.__V = V; V.state.playing = spinOn;
@@ -284,6 +282,8 @@ footer b{color:var(--text)}
     c.innerHTML = `<div class="hd"><b>${N[sel] || sel}</b><span class="x" id="cx">✕</span></div>
       ${s ? `<div class="vd"><span>치면 / 치근 안전율</span><b style="color:var(--${level(sel) === 'ok' ? 'ok' : level(sel)})">${s.SH.toFixed(2)} / ${s.SF.toFixed(2)}</b></div>` : ''}
       ${sch.map(f => `<label>${f.label.replace(/\s*\(.*\)/, '')}<input data-p="${f.path}" type="number" step="any" value="${f.value ?? ''}" placeholder="${f.auto != null ? (+f.auto).toFixed(2) : '자동'}" ${f.lock ? 'disabled' : ''}></label>`).join('')}
+      ${(() => { const rl = window.PGDPartRules ? PGDPartRules.of(R, D, sel) : []; if (!rl || !rl.length) return '';
+        return `<details class="rl"><summary>생성 규칙 · 이유 (${rl.length})</summary>${rl.map(x => `<div><b>${x.k}</b> ${x.v}<small>${x.why} <i>[${x.src}]</i></small></div>`).join('')}</details>`; })()}
       <button class="more">자세히</button>`;
     c.style.display = 'block';
     const row = document.querySelector(`.it[data-id="${sel}"]`), nav = document.querySelector('#tree').getBoundingClientRect();
@@ -296,15 +296,15 @@ footer b{color:var(--text)}
   }
   function foot() {
     // 기존 사이트 판정 칩과 같은 항목: 감속비 · 허용/요구 정격 · 피크 · 비상 · 출력 베어링 정격/비상 fs · 미달 개수
-    const miss = x => x.na || typeof x.ok !== 'boolean' || Number.isNaN(x.value), list = R.verdict || [];
-    const failed = list.filter(x => !miss(x) && !x.ok), na = list.filter(miss), ok = !failed.length && !na.length;
+    const { failed, unavailable: na, ok } = PGDRS.assessDesign(R), list = R.verdict || [];
+    const miss = x => na.includes(x);
     const ob = D.outBearing || {}, ext = Array.isArray(D.req.ext) ? D.req.ext : D.req.ext ? [D.req.ext] : [];
     let fs = NaN, fsE = R.outBearing && R.outBearing.s0emerg;
     if (ob.C0 > 0 && ob.dp > 0 && ext.length) { const p0 = Math.max(...ext.map(e => (e.Fr || 0) + 2000 * (e.M || 0) / ob.dp + 0.44 * (e.Fa || 0))); if (p0 > 0) { fs = ob.C0 / p0; if (!Number.isFinite(fsE)) fsE = fs / Math.max(1, D.req.Temerg / D.req.Trated || 3); } }
     const ft = v => Number.isFinite(v) ? (v > 99 ? '>99' : v.toFixed(1)) : '무부하', f1 = v => Number.isFinite(+v) ? (+v).toFixed(1) : '—';
     const fv = v => typeof v !== 'number' || !Number.isFinite(v) ? (v ?? '—') : Math.abs(v) >= 1e6 ? '>1,000,000' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('ko-KR') : (+v.toFixed(2)).toString();
     const cap = Number.isFinite(R.reducerCap) ? R.reducerCap : R.capacityLife;
-    const st = [failed.length && failed.length + '개 미달', na.length && na.length + '개 계산 불가'].filter(Boolean).join(' · ') || '계산 항목 충족';
+    const st = [failed.length && failed.length + '개 미달', na.length && na.length + '개 계산 불가'].filter(Boolean).join(' · ') || (ok ? '계산 항목 충족' : '계산 불가');
     $('#vchip').innerHTML = `<span><span class="k">감속비</span> <b>${R.ratio.toFixed(2)} : 1</b></span><span class="sep"></span><span><span class="k">허용</span> <b style="color:${cap >= D.req.Trated ? 'var(--text)' : 'var(--bad)'}">${f1(cap)}</b> <span class="k">/ 요구</span> <b>${f1(D.req.Trated)} N·m</b> <span class="k">· 피크</span> ${f1(D.req.Tpeak)} <span class="k">· 비상</span> ${f1(D.req.Temerg)} <span class="k">· 정격 fs</span> ${ft(fs)} <span class="k">· 비상 fs</span> ${ft(fsE)}</span><span class="vb ${ok ? 'ok' : 'bad'}">${st}</span><span class="k">▾</span>`;
     { const en = R.engine || { name: 'js' }, rs = en.name === 'rust' && en.ok, b = document.createElement('span'), NL = '\n', can = !!(window.PGDRS && PGDRS.ready());
       b.className = 'engb'; b.title = rs ? ['Rust 계산: ' + en.cover.rust.join(' · '), 'JS 계산(아직 Rust 없음): ' + en.cover.js.join(' · '), '기존 엔진과 다른 값 ' + en.diffs.length + '개 · ' + en.ms.toFixed(0) + ' ms', '누르면 기존 JS 엔진으로 전환'].join(NL)
@@ -314,6 +314,7 @@ footer b{color:var(--text)}
       b.onclick = ev => { ev.stopPropagation(); if (!can) return; PGDRS.setMode(rs ? 'js' : 'rs'); calc(); mount(); };
       $('#vchip').appendChild(b); }
     $('#vlist').innerHTML = [...failed, ...na, ...list.filter(x => !miss(x) && x.ok)].map(x => `<div class="vr ${miss(x) ? '' : x.ok ? 'ok' : 'bad'}"><span>${x.k}</span><b>${fv(x.value)}${x.target != null ? ' <span style="color:var(--mute);font-weight:400">/ ' + fv(x.target) + '</span>' : ''} <span style="color:var(--mute);font-weight:400">${x.unit || ''}</span></b></div>`).join('') || '<div class="vr">판정 항목 없음</div>';
+    { const notes = (R.engine && R.engine.notes) || []; if (notes.length) $('#vlist').innerHTML += notes.map(x => '<div class="vr" title="' + String(x.why || '').replace(/"/g, '&quot;') + '" style="opacity:.85"><span>' + x.k + '</span><b style="font-weight:400;color:var(--mute)">' + x.v + '</b></div>').join(''); }
     $('#foot').innerHTML = `<span class="sp" style="flex:1"></span><span>드래그 회전 · 휠 확대 · 부품 클릭 = 선택</span>`;
   }
   document.addEventListener('click', e => { const l = $('#vlist'); if (!l) return; if (e.target.closest('#vchip')) l.classList.toggle('open'); else if (!e.target.closest('#vlist')) l.classList.remove('open'); });
@@ -455,15 +456,15 @@ footer b{color:var(--text)}
       w.terminate(); RS.w = null; RS.busy = false; barSet(null);
       if (data.error) { RS.msg = '계산 오류: ' + data.error; recRender(); return; }
       const res = data.result, rows = res.rows || [];
-      if (free && rows[0]) RS.answer = { key, mass: rows[0].mass, vol: rows[0].OD * rows[0].OD * rows[0].H };
+      if (free && rows[0]?.fullyFeasible) RS.answer = { key, mass: rows[0].mass, vol: rows[0].OD * rows[0].OD * rows[0].H };
       const ans = RS.answer && RS.answer.key === key ? RS.answer : null, tag = [spec.n3 && '유성 3개', spec.ring === 'shared' && '링 공유', spec.ring === 'sep' && '링 분리'].filter(Boolean).join(' + ');
-      rows.forEach((r, k) => { r.role = k === 0 ? (free ? '정답 · 가장 가벼운 안' : `타협안 · ${tag}`) : `후보 ${k + 1}`; r.vsBest = rows[0] ? (r.mass / rows[0].mass - 1) * 100 : 0; r.vsAnswer = !free && ans ? (r.mass / ans.mass - 1) * 100 : null; });
+      rows.forEach((r, k) => { r.role = k === 0 && r.fullyFeasible ? (free ? '정답 · 가장 가벼운 안' : `타협안 · ${tag}`) : `후보 ${k + 1}`; r.vsBest = rows[0] ? (r.mass / rows[0].mass - 1) * 100 : 0; r.vsAnswer = !free && ans ? (r.mass / ans.mass - 1) * 100 : null; });
       RS.recs = rows.slice(0, 1); RS.extras = rows.slice(1);
       RS.msg = !rows.length ? (res.why || '조건을 만족하는 조합이 없습니다.') : `조합 ${(+res.pairs).toLocaleString()}개 → 형상 확인 ${(+res.scanned).toLocaleString()}개 → 균형 계산 ${res.evaluated}개 · 성립 ${res.found}안 · ${(res.ms / 1000).toFixed(0)}초` + (!free && !ans ? ' — 대가(%)를 보려면 제한 없이 먼저 정답을 찾으세요.' : '');
       recRender(); if (rows.length) recApply(0);
     };
     w.onerror = e => { w.terminate(); RS.w = null; RS.busy = false; barSet(null); RS.msg = '계산 스레드 오류: ' + (e.message || ''); recRender(); };
-    w.postMessage({ design: B, spec, exhaustive: false, engine: 'bal', brg: spec.brg });
+    w.postMessage({ design: B, spec, exhaustive: false, engine: 'bal', brg: spec.brg, solverMode: PGDRS.mode() });
   }
   function recRun(exhaustive) {
     if (RS.busy) return; const B = baseDesign(), explore = blank(RS.in.T) || blank(RS.in.i), strict = RS.in.relax === 'strict';
@@ -472,7 +473,7 @@ footer b{color:var(--text)}
       shift: !exhaustive && RS.in.shift === 'none' ? 'none' : 'any', helix: !exhaustive ? RS.in.helix : 'any', ring: !exhaustive ? RS.in.ring : 'any',
       allowTier6Fallback: !strict, lightMassGapFallback: strict ? .20 : .10, bPerD1Fallback: strict ? 1.0 : 1.25, mods: [.4, .6, .8, 1], betas: [0, 12] };
     RS.busy = true; RS.prog = exhaustive ? '전체 조합 탐색 중… (수십 초)' : '후보 탐색 중…'; RS.recs = []; RS.extras = []; RS.pick = -1; RS.msg = ''; recRender(); barSet({ phase: 'search', pct: 0 });
-    const w = RS.w = new Worker('rec-worker-v2.js?v=v2-1');
+    const w = RS.w = new Worker('rec-worker-v2.js?v=parity-1');
     w.onmessage = ({ data }) => {
       if (data.progress) { const p = data.progress; RS.prog = `${p.phase === 'eval' ? '정밀 평가' : '후보 탐색'} ${Math.round(Math.min(100, p.pct || 0))}%`; barSet(p); return; }
       w.terminate(); RS.w = null; RS.busy = false; RS.prog = ''; barSet(null);
@@ -483,14 +484,14 @@ footer b{color:var(--text)}
       recRender(); if (RS.recs.length || RS.extras.length) recApply(0);
     };
     w.onerror = e => { w.terminate(); RS.w = null; RS.busy = false; barSet(null); RS.msg = '계산 스레드 오류: ' + (e.message || ''); recRender(); };
-    w.postMessage({ design: B, spec, exhaustive: !!exhaustive, engine: explore ? 'v3x' : 'v3', brg: RS.in.brg || '' });
+    w.postMessage({ design: B, spec, exhaustive: !!exhaustive, engine: explore ? 'v3x' : 'v3', brg: RS.in.brg || '', solverMode: PGDRS.mode() });
   }
   const recOf = k => k >= 100 ? RS.extras[k - 100] : RS.recs[k];
   function recApply(k) {
     const r = recOf(k); if (!r || !r.D) return;
-    const T = Math.max(.5, RS.ran?.T ?? (r.verifiedT ?? r.cap ?? 1));
+    if (r.solverMode && r.solverMode !== PGDRS.mode()) { RS.msg = '계산 엔진을 바꿨습니다. 현재 엔진으로 추천을 다시 계산해 주세요.'; recRender(); return; }
+    if (r.solverMode === 'rs' && !PGDRS.ready()) { RS.msg = '설계실의 Rust 엔진이 아직 준비되지 않았습니다.'; recRender(); return; }
     const N = load0(r.D);
-    Object.assign(N.req, { Trated: +T.toFixed(3), Tpeak: +(T * 2).toFixed(2), Temerg: +(T * 3).toFixed(2), s0: 1, ext: { Fr: +(4 * T).toFixed(2), Fa: +(1.5 * T).toFixed(2), M: +(.5 * T).toFixed(2) } });
     N.name = `추천안 · ${r.role || '후보'} (i=${(+r.ratio).toFixed(1)})`;
     const good = R, old = JSON.stringify(D); Object.keys(D).forEach(x => delete D[x]); Object.assign(D, N); calc();
     if (R.errors && R.errors.length) { const m = R.errors[0]; Object.keys(D).forEach(x => delete D[x]); Object.assign(D, JSON.parse(old)); R = good; RS.msg = '이 후보는 3D로 만들 수 없습니다: ' + m; recRender(); return; }
@@ -651,8 +652,12 @@ footer b{color:var(--text)}
     } catch (_) { tabGo('design'); } fr.classList.add('ready'); };
     fr.src = 'classic.html?pv=' + Date.now() + '#design';
   }
-  function sbLoad() {
+  async function sbLoad() {
     let L; try { L = JSON.parse(localStorage.getItem('pgd-sb-load-v1') || 'null'); } catch (_) { L = null; } if (!L || !window.PGDRecommendV2) return;
+    if (L.v?.solverMode === 'rs') {
+      if (PGDRS.mode() !== 'rs') { alert('이 조합은 Rust로 검증했습니다. 엔진을 Rust로 전환한 뒤 다시 불러와 주세요.'); return; }
+      try { await PGDRS.init('vendor/rs/gear_wasm.wasm'); } catch (_) { alert('설계실의 Rust 엔진을 불러오지 못했습니다.'); return; }
+    }
     const V2 = window.PGDRecommendV2;
     let N; try { N = V2.designFromSb(L, E); } catch (e) { alert('설계를 만들 수 없습니다: ' + e.message); return; }
     N.name = `교차범위 탐색 · ${L.label || ''} (i=${(+L.ratio).toFixed(2)})`;

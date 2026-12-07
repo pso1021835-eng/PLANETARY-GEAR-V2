@@ -881,8 +881,9 @@
       // T29 사용자 규칙: 캐리어 축방향 두께 = 양단지지 b + 10·m, 편단지지 10·m
       // 캐리어 판 두께 (2026-12-03 사용자 지시): 10m → 핀 지지 길이 기준 — 양단 판 각 0.8 × 핀 지름, 편단 판 1.0 × 핀 지름 (최소 1.5 / 3 mm).
       // 기둥 전단 · 굽힘 · 핀 구멍 면압은 밸런스 엔진이 강도로 키움
-      const plate = +(out ? Math.max(3.5, 0.8 * pin) : Math.max(3, 1.0 * pin)).toFixed(2);   // 출력 캐리어 판 ≥ 3.5 (2026-12-03)
-      const carrierW = +(out ? (b + 0.2 + 2 * plate) : plate).toFixed(2);
+      // 캐리어 두께 = 치폭 + 10·m (양단) / 10·m (편단) — 사용자 규칙 · 도면(QDD) 확인 2026-12-03. 벽 = 5·m − 0.1
+      const plate = +(out ? 5 * m - 0.1 : 10 * m).toFixed(2);
+      const carrierW = +(out ? (b + 10 * m) : 10 * m).toFixed(2);
 
       // 출력 캐리어 보스: carrier-geometry.js 핀홀 간섭 규칙(rb ≥ orbit+pinR 또는 rb ≤ orbit-pinR) 및 checks.js 2-8 어깨(≥0.5mm) 동시 충족 시 자동 안착
       const orbit = mt * (c.s + c.p) / 2;
@@ -917,7 +918,7 @@
         ...(baseSunBrg ? { sunBearing: baseSunBrg } : {}),
         bearing: { name: `풀니들 Ø${nDw} × ${Z} (추정)`, C: Math.round(1600 * bscale), C0: Math.round(1500 * bscale), count: 1 },
         pin: out
-          ? { d: pin, type: 'double', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null }
+          ? { d: pin, type: 'double', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'auto', depth: null }
           : { d: pin, type: 'single', material: 'SUJ2', wall: plate, allow: 1200, holeMode: 'through', depth: null },
         carrier: out
           ? { width: carrierW, groove: null, pocket: null, pocketR, pocketShape: 'slot', outerD, minOuterD, innerD: null, bossD, bossT, material: 'S45C' }
@@ -941,6 +942,7 @@
     const tag = cand.stages.map(s => `m${s.m} ${s.s}/${s.p}/${s.R}×${s.n}`).join(' + ');
     D.name = `추천v2 · ${bearingName(cand.bearing)} · i ${q4(cand.stages.reduce((v, s) => v * s.ratio, 1))} · ${tag}`;
     D.meta = Object.assign({}, D.meta, { auto: true, method: 'recommend-v2' });
+    D.rules3d = 'v1';
     return E.defaultDesign ? fillMissing(D, E.defaultDesign()) : D;
   }
 
@@ -2210,7 +2212,7 @@
   }
 
   // 교차범위 탐색 저장 조합 → 설계 (사이트 3D 불러오기 · 탐색 화면 부품 표가 같은 함수 사용)
-  // L = { T, target, D, type, st, b, brg, v: { b, pin, cw } }. 니들 지름은 저장하지 않으므로 같은 규칙(핀 ≥ 2Dw · 길이 ≥ 2Dw · 림 · 수명)으로 다시 고름
+  // L = { T, target, D, type, st, b, brg, v: { b, pin, pinSupport, cw } }. 니들 지름은 같은 규칙(핀 ≥ 2Dw · 길이 ≥ 2Dw · 림 · 수명)으로 다시 고름
   function designFromSb(L, E) {
     const T = +L.T, I = +L.target, base = E.defaultDesign();
     base.config.stages = 2; base.config.sharedRing = false; base.stages = [JSON.parse(JSON.stringify(base.stages[0])), JSON.parse(JSON.stringify(base.stages[0]))]; base.stages.forEach(s => { s.grade = 6; });
@@ -2222,6 +2224,13 @@
     const N = buildDesign(base, { ratio: I, OD: 120, H: 150, hollow: null }, c2, L.b, { grade: 6 }, E);
     N.stages.forEach((s, i) => { s.carrier = s.carrier || {}; s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0 && s.sunBearing == null) s.sunBearing = 'auto';
       if (L.v && L.v.b) { s.b = L.v.b[i]; if (L.v.pin && L.v.pin[i] && s.pin) { s.pin.d = L.v.pin[i]; if (N.needle && N.needle[i]) { N.needle[i].Z = null; N.needle[i].Lw = null; } if (s.bearing) delete s.bearing.calc; } if (L.v.cw && L.v.cw[i]) s.carrier.width = L.v.cw[i]; } });
+    const pinSupport = L.v?.pinSupport;
+    if (pinSupport && N.stages[0].pin) {
+      for (const key of ['type', 'holeMode', 'depth', 'wall']) {
+        if (Object.hasOwn(pinSupport, key)) N.stages[0].pin[key] = pinSupport[key];
+      }
+      N.rules3d = 'v1'; // 현재 형상 규칙으로 생성된 조합. 설계실의 이전 형상 변환에서 핀 설정을 유지
+    }
     const C = root.PGDChecks; if (C && C.sizePinNeedle && L.v && L.v.pin) { try { C.sizePinNeedle(N, { keepPin: true }); } catch (e) { } }
     return N;
   }

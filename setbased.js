@@ -30,7 +30,7 @@
     try { C.ensure(D); C.applyNeedles(D); const ctx = E.prepare(D); if (ctx.errors?.length) return; const cp = E.carrierPin(ctx, D)[i]; const S = cp?.Sbend; if (!fin(S) || !(S > 0)) return;
       const dn = Math.max(4, Math.ceil(st.pin.d * Math.pow(1 / S, 1 / 3) - 1e-9));
       st.pin.d = dn; const N = D.needle?.[i]; if (N) { N.Dw = Math.max(1.5, Math.floor(Math.min(N.Dw, dn / 2, st.b / 2) * 2 + 1e-9) / 2); const g = ctx.stages[i].geo, maxBore = g.parts[1].df - 2 * 1.2 * 2.25 * st.m; while (dn + 2 * N.Dw > maxBore + 1e-9 && N.Dw > 1.5) N.Dw -= 0.5; N.Z = null; N.Lw = null; } if (st.bearing) delete st.bearing.calc;
-      const dbl = st.pin.type !== 'single', plate = dbl ? Math.max(out ? 3.5 : 1.5, .8 * dn) : Math.max(3, dn); st.carrier.width = +(dbl ? st.b + .2 + 2 * plate : plate).toFixed(2); st.pin.wall = null;
+      const dbl = st.pin.type !== 'single'; st.carrier.width = +(dbl ? st.b + 10 * st.m : 10 * st.m).toFixed(2); st.pin.wall = null;   // 캐리어 두께 = 치폭 + 10·m / 10·m
     } catch (e) { }
   }
   function libRow(env, r) {

@@ -374,10 +374,19 @@
     L.S.forEach((x, i) => {
       const g = x.g, n = x.st.n, st = i + 1, mi = i * 3;
       const gm = (p, bore, w) => annulusMass((bore || 0) / 2, (p.da + p.df) / 4, w, STEEL);
-      out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width), step: 's3', verdict: gearVerdict(st, 0) });
+      // 썬 = 이 + (2단 이후) 앞 단 캐리어 결합 구간(스플라인 연장 또는 스피곳) + 지지 베어링 저널 — 한 부품으로 깎는 축
+      let sunShaft = 0;
+      if (i > 0) { const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = (x.sunBore || 0) / 2, rj = prev.carrier.joint?.fitD > 0 ? prev.carrier.joint.fitD / 2 : 0;
+        const lj = Math.max(0, x.z0 - (prev.z0 + pPlate[0])), seat = x.carrier.sunSeat;
+        if (rj > rb2) sunShaft += Math.PI * (rj * rj - rb2 * rb2) * lj * STEEL;
+        // 저널(베어링 내경) + 이와 베어링 사이 칼라(내륜 어깨 지름, 도면 QDD Ø15 → Ø19): 내륜만 받치고 외륜과 기어 측면이 닿지 않게
+        if (seat && seat.d / 2 > rb2) { const rc = Math.round(seat.d + .3 * (seat.D - seat.d)) / 2, lc = Math.max(0, Math.min(seat.z[0], seat.z[1]) - x.b);
+          sunShaft += Math.PI * ((seat.d / 2) ** 2 - rb2 * rb2) * Math.max(0, seat.z[1] - x.b - lc) * STEEL + Math.PI * (rc * rc - rb2 * rb2) * lc * STEEL; } }
+      out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width) + sunShaft, step: 's3', verdict: gearVerdict(st, 0) });
       out.push({ id: `planet${st}`, name: compName(R, D, `planet${st}`), qty: n, ...fam(mi + 1), mass: gm(g.parts[1], x.planetBore, g.parts[1].width), step: 's3', verdict: gearVerdict(st, 1) });
       if (!L.shared || i === 0) out.push({ id: L.shared ? 'ring' : `ring${st}`, name: compName(R, D, L.shared ? 'ring' : `ring${st}`), qty: 1, ...fam(mi + 2),
-        mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, (L.shared ? L.ringOD : x.ringOD) / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL), step: 's3',   // 분리 링은 그 단의 외경
+        mass: annulusMass((g.parts[2].da + g.parts[2].df) / 4, (L.shared ? L.ringOD : x.ringOD) / 2, L.shared ? L.gearEnd : g.parts[2].width, STEEL)
+          + (g.ringInsert ? g.ringInsert.lug.n * Math.PI * g.ringInsert.lug.r ** 2 / 2 * (g.ringInsert.lug.length ?? g.ringInsert.lug.lengthRatio * (L.shared ? L.gearEnd : g.parts[2].width)) * STEEL : 0), step: 's3',   // 인서트형: 회전 멈춤 돌기 포함   // 분리 링은 그 단의 외경
         verdict: (() => { const v = [gearVerdict(1, 2), L.shared ? gearVerdict(2, 2) : null].filter(Boolean); return v.length ? { ok: v.every(q => q.ok), text: v.map(q => q.text).join(' / ') } : null; })() });
       const cp = R.carrierPin[i];
       out.push({ id: `pin${st}`, name: `${st}단 유성핀`, qty: n, material: x.st.pin.material, heat: '담금질', mass: Math.PI / 4 * x.carrier.diameter ** 2 * x.carrier.pinLength * STEEL, step: 'scar',
@@ -386,7 +395,7 @@
       out.push({ id: `needle${st}`, name: `${st}단 유성베어링 (${x.st.bearing.name})`, qty: n * (x.st.bearing.count || 1), material: '베어링강', heat: '—', mass: annulusMass(x.st.pin.d / 2, (x.planetBore || x.st.pin.d + 3) / 2, x.b, STEEL) * .45, step: 's9',
         verdict: br ? { ok: br.L10h >= D.req.lifeH && br.governing.s0 >= D.req.s0, text: `L10 ${br.L10h >= 1e6 ? fmt(br.L10h / 1e6, 1) + 'M' : fmt(br.L10h / 1e3, 1) + 'k'} h · s0 ${fmt(br.governing.s0, 2)}` } : null });
       out.push({ id: `carrier${st}`, name: compName(R, D, `carrier${st}`), qty: 1, material: x.st.carrier?.material || 'S45C', heat: '조질', step: 'scar',
-        mass: x.carrier.materialVolume * STEEL,
+        mass: x.carrier.materialVolume * (globalThis.PGDMaterials?.get(x.st.carrier?.material || 'S45C')?.density_kg_per_mm3 ?? STEEL),   // 캐리어 재질 밀도(소재 표), 없으면 강재
         verdict: cp ? { ok: cp.Sweb >= 1, text: Number.isFinite(cp.Sweb) ? `기둥 S ${fmt(cp.Sweb, 2)} · ${cp.modes.web.kind} ${fmt(cp.modes.web.T, 1)} N·m` : '편단 지지' } : null });
       const ss = x.carrier.sunSeat;
       if (ss) { const sv = (R.sunSupport || [])[i]?.selected; out.push({ id: `sunbrg${st}`, name: `${st}단 썬 지지베어링 (${ss.model})`, qty: 1, material: '베어링강', heat: '담금질', step: 's9',
@@ -537,14 +546,15 @@
       let sunBrgParts = null;
       if (i > 0) {
         const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = Math.max(.01, (x.sunBore || 0) / 2);
-        const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
+        const hubR = prev.carrier.joint?.fitD > 0 ? prev.carrier.joint.fitD / 2 : Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5),   // 앞 단 캐리어 결합 자리: 스플라인 = 썬 이 연장(선삭, 피치원) / 헬리컬 = 스피곳
+          zFrom = prev.z0 + pPlate[0] - zb;
         if (zFrom < -.2) {
           sun.add(new TH.Mesh(lathe([[rb2, zFrom], [hubR, zFrom], [hubR, 0], [rb2, 0], [rb2, zFrom]]), sun.material));
         }
         const seat = x.carrier.sunSeat;
         if (seat) {
           const ri = seat.d / 2, ro = seat.D / 2, zs0 = seat.z[0], zs1 = seat.z[1];
-          sun.add(new TH.Mesh(lathe([[rb2, b], [ri, b], [ri, zs1], [rb2, zs1], [rb2, b]]), sun.material));   // 출력쪽 허브 = 베어링 내경
+          { const rc = Math.round(seat.d + .3 * (seat.D - seat.d)) / 2; sun.add(new TH.Mesh(lathe(zs0 > b + .05 ? [[rb2, b], [rc, b], [rc, zs0], [ri, zs0], [ri, zs1], [rb2, zs1], [rb2, b]] : [[rb2, b], [ri, b], [ri, zs1], [rb2, zs1], [rb2, b]]), sun.material)); }   // 저널 + 칼라(내륜 어깨)   // 출력쪽 허브 = 베어링 내경
           const t = (ro - ri) * .28, Dw = (ro - ri) * .5, pc = (ri + ro) / 2, brgMat = mkMat('roller');
           const g = new TH.Group();
           g.add(new TH.Mesh(lathe([[ri, zs0], [ri + t, zs0], [ri + t, zs1], [ri, zs1], [ri, zs0]]), mkMat('pin')));
@@ -1121,7 +1131,7 @@
         E(`stages.${i}.carrier.bossD`, '보스 외경 (mm)', s.carrier?.bossD, { auto: shape?.bossD });
         E(`stages.${i}.carrier.bossT`, '보스 두께 (mm, 0=없음)', s.carrier?.bossT);
         E(`stages.${i}.pin.d`, '유성 핀 지름 (mm)', s.pin.d);
-        E(`stages.${i}.pin.holeMode`, '핀 홀 가공', s.pin.holeMode || 'through', { options: [['through', '캐리어 두께까지 (보스는 막힘 · 비관통)'], ['blind', '깊이 직접 지정 (더 얕은 막힌 홀)']] });
+        E(`stages.${i}.pin.holeMode`, '핀 홀 가공', s.pin.holeMode || 'through', { options: [['auto', '도면 규칙: 입력 쪽에서 막힌 구멍 (벽 + 슬롯 + 박힘 = 핀 길이)'], ['through', '캐리어 두께까지 (보스는 막힘 · 비관통)'], ['blind', '깊이 직접 지정 (더 얕은 막힌 홀)']] });
         if (s.pin.holeMode === 'blind') E(`stages.${i}.pin.depth`, '핀 홀 원통 깊이 (mm, 118° 끝 제외)', s.pin.depth, { auto: shape?.hole?.autoDepth });
         E('', '핀 길이 (자동, mm)', shape?.pinLength != null ? shape.pinLength.toFixed(2) : '—', { readonly: true });
         if (shape?.double) {
@@ -1176,7 +1186,8 @@
       // 2단 이후 썬: 설계(3D) 화면과 같은 형상 — 앞 단 캐리어 결합 허브(스플라인) + 지지 베어링 자리 허브
       if (i > 0) {
         const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = Math.max(.01, rb), zb = x.z0;
-        const hubR = Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5), zFrom = prev.z0 + pPlate[0] - zb;
+        const hubR = prev.carrier.joint?.fitD > 0 ? prev.carrier.joint.fitD / 2 : Math.max(rb2 + .8, Math.min(prev.carrier.innerD, x.carrier.innerD) / 2 - .5),   // 앞 단 캐리어 결합 자리: 스플라인 = 썬 이 연장(선삭, 피치원) / 헬리컬 = 스피곳
+          zFrom = prev.z0 + pPlate[0] - zb;
         if (zFrom < -.2) {
           root.add(lathe_(rb2, hubR, zFrom, 0, COL.sun));
         }
