@@ -379,7 +379,9 @@
       if (i > 0) { const prev = L.S[i - 1], pPlate = prev.carrier.plates[prev.carrier.plates.length - 1], rb2 = (x.sunBore || 0) / 2, rj = prev.carrier.joint?.fitD > 0 ? prev.carrier.joint.fitD / 2 : 0;
         const lj = Math.max(0, x.z0 - (prev.z0 + pPlate[0])), seat = x.carrier.sunSeat;
         if (rj > rb2) sunShaft += Math.PI * (rj * rj - rb2 * rb2) * lj * STEEL;
-        if (seat && seat.d / 2 > rb2) sunShaft += Math.PI * ((seat.d / 2) ** 2 - rb2 * rb2) * Math.max(0, seat.z[1] - x.b) * STEEL; }
+        // 저널(베어링 내경) + 이와 베어링 사이 칼라(내륜 어깨 지름, 도면 QDD Ø15 → Ø19): 내륜만 받치고 외륜과 기어 측면이 닿지 않게
+        if (seat && seat.d / 2 > rb2) { const rc = Math.round(seat.d + .3 * (seat.D - seat.d)) / 2, lc = Math.max(0, Math.min(seat.z[0], seat.z[1]) - x.b);
+          sunShaft += Math.PI * ((seat.d / 2) ** 2 - rb2 * rb2) * Math.max(0, seat.z[1] - x.b - lc) * STEEL + Math.PI * (rc * rc - rb2 * rb2) * lc * STEEL; } }
       out.push({ id: `sun${st}`, name: compName(R, D, `sun${st}`), qty: 1, ...fam(mi), mass: gm(g.parts[0], x.sunBore, g.parts[0].width) + sunShaft, step: 's3', verdict: gearVerdict(st, 0) });
       out.push({ id: `planet${st}`, name: compName(R, D, `planet${st}`), qty: n, ...fam(mi + 1), mass: gm(g.parts[1], x.planetBore, g.parts[1].width), step: 's3', verdict: gearVerdict(st, 1) });
       if (!L.shared || i === 0) out.push({ id: L.shared ? 'ring' : `ring${st}`, name: compName(R, D, L.shared ? 'ring' : `ring${st}`), qty: 1, ...fam(mi + 2),
@@ -552,7 +554,7 @@
         const seat = x.carrier.sunSeat;
         if (seat) {
           const ri = seat.d / 2, ro = seat.D / 2, zs0 = seat.z[0], zs1 = seat.z[1];
-          sun.add(new TH.Mesh(lathe([[rb2, b], [ri, b], [ri, zs1], [rb2, zs1], [rb2, b]]), sun.material));   // 출력쪽 허브 = 베어링 내경
+          { const rc = Math.round(seat.d + .3 * (seat.D - seat.d)) / 2; sun.add(new TH.Mesh(lathe(zs0 > b + .05 ? [[rb2, b], [rc, b], [rc, zs0], [ri, zs0], [ri, zs1], [rb2, zs1], [rb2, b]] : [[rb2, b], [ri, b], [ri, zs1], [rb2, zs1], [rb2, b]]), sun.material)); }   // 저널 + 칼라(내륜 어깨)   // 출력쪽 허브 = 베어링 내경
           const t = (ro - ri) * .28, Dw = (ro - ri) * .5, pc = (ri + ro) / 2, brgMat = mkMat('roller');
           const g = new TH.Group();
           g.add(new TH.Mesh(lathe([[ri, zs0], [ri + t, zs0], [ri + t, zs1], [ri, zs1], [ri, zs0]]), mkMat('pin')));

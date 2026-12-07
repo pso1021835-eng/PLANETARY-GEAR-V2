@@ -51,7 +51,8 @@
         { const k = (R.connections?.splines || []).find(q => q.stage === i + 1);
           if (k && k.reqLength > 0) rule('스플라인 강도 (참고)', `결합 길이 ${f1(k.length)} mm · 필요 ${k.reqLength.toFixed(2)} mm (여유 ${k.sf.toFixed(1)}배) · 비상 면압 ${k.flank.toFixed(0)} MPa`,
             `비상 토크에서 이 옆면 면압과 이뿌리 전단을 계산 (썬 ${k.sunMaterial} · 캐리어 ${k.carrierMaterial}, 이의 75 %가 하중을 나눠 받는다고 봄). 필요 길이가 캐리어 벽보다 길면 벽을 키워야 한다`, 'Rust 계산 · 허용값은 가정'); }
-        if (ss) rule('지지 베어링 저널', `Ø${f1(ss.d)} (${ss.model})`, '출력 쪽 끝을 캐리어 안 베어링으로 받친다. 저널은 이뿌리원보다 작게(스플라인 · 호브가 지나감)', '도면 · 사용자'); }
+        if (ss) rule('지지 베어링 저널', `Ø${f1(ss.d)} (${ss.model})`, '출력 쪽 끝을 캐리어 안 베어링으로 받친다. 저널은 이뿌리원보다 작게(스플라인 · 호브가 지나감)', '도면 · 사용자');
+        if (ss) rule('칼라 (베어링 받침)', `Ø${f1(Math.round(ss.d + .3 * (ss.D - ss.d)))} — 이와 저널 사이`, '베어링 내륜만 받치고 외륜(캐리어와 함께 도는 쪽)이 기어 측면에 닿지 않게 하는 단. 지름 = 내륜 어깨 ≈ 내경 + 0.3 × (외경 − 내경)', '도면 (QDD Ø15 저널 · Ø19 칼라)'); }
       else rule('입력 연결', '미구성', '모터에 따라 매번 다름 — 프레임리스 모터는 회전자와 압입 일체. 나중에 구성', '사용자');
     } else if (m[1] === 'ring') {
       const rim = (g.rims[2].diameter - g.parts[2].df) / 2;
