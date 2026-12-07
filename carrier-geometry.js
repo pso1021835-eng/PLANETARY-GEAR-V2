@@ -78,15 +78,23 @@
     const needleCover = 2 * orbit + (geo.rims?.[1]?.diameter || 0);
     // 외경 (도면 9N 52.5 = 50 + 2.5, 100N 42.5 = 40 + 2.5, QDD 74 = 70 + 4): 출력 베어링 내륜 어깨 지름(minOuterD)이 주어지면 그 값 — 슬롯부 바깥지름이 곧 베어링 턱
     //   이유: 몸체(베어링 내경)에서 한 단 올라간 턱이 내륜을 받침. 링 이끝원보다 작아야 캐리어 + 유성 조립체를 축 방향으로 링에 밀어 넣을 수 있음. 어깨 지름이 없으면 기존 식
-    const outerD = carrier.outerD ?? (positive(legacyOD) ? legacyOD : null) ?? (positive(carrier.minOuterD) ? Math.max(carrier.minOuterD, needleCover) : Math.max(2 * Math.min(orbit + gear.da * .375, geo.parts[2].da / 2 - .6), needleCover));
+    // 출력 캐리어가 아닌 캐리어(1단): 출력 캐리어와 같은 외경(matchOD, 엔진이 넣어 줌) — 도면 B7(9N 52.5 = 52.5, QDD 74 = 74)
+    //   이유: 유성 측면이 슬롯 벽에 직접 닿아 돌므로 벽(외경)이 클수록 측면 받침 면적이 넓다. 같은 지름이면 같은 소재 · 같은 척으로 두 캐리어를 선삭.
+    //   상한 = 링 이끝원 − 1.2(축 방향으로 링에 밀어 넣는 틈), 0.5 mm 단위로 내림. 하한 = 니들 궤도 덮개
+    const ringCap = Math.floor((geo.parts[2].da - 1.2) * 2 + 1e-9) / 2, matchOD = positive(carrier.matchOD) ? Math.max(needleCover, Math.min(carrier.matchOD, ringCap)) : null;
+    const outerD = carrier.outerD ?? (positive(legacyOD) ? legacyOD : null) ?? (positive(carrier.minOuterD) ? Math.max(carrier.minOuterD, needleCover) : matchOD ?? Math.max(2 * Math.min(orbit + gear.da * .375, geo.parts[2].da / 2 - .6), needleCover));
+    const outerBy = carrier.outerD != null || positive(legacyOD) ? 'input' : positive(carrier.minOuterD) ? 'shoulder' : matchOD != null ? (Math.abs(matchOD - carrier.matchOD) < 1e-9 ? 'match' : matchOD <= needleCover + 1e-9 ? 'cover' : 'ring') : 'default';
     // 다음 단 썬과의 결합 (carrier.joint = 다음 단 썬 제원, 엔진이 넣어 줌) — 이 캐리어의 출력 쪽 벽 구멍이 결합 자리
     //   · 스퍼: 스플라인 결합 — 다음 단 썬의 이를 캐리어 두께만큼 연장하고 그 구간 이끝을 선삭, 캐리어 구멍은 같은 치형의 내치 (사용자 2026-12-03, 최근 구상).
     //     구멍 지름 = 선삭 지름 = 기준 피치원 (어덴덤 0, 사용자 확정 2026-12-03). 이유: 맞춤핀 · 허브 없이 썬 자체가 축 → 부품 수 · 지름 최소, 선삭 단이 축 방향 멈춤턱
     //   · 헬리컬: 스플라인 불가 → 스피곳(중공 + 2 또는 이뿌리원의 0.4배, 도면 9N Ø17 · QDD Ø10) + 맞춤핀 Ø3 × 6 (핀 원 = 스피곳과 이뿌리원의 중간)
     const joint = carrier.joint && positive(carrier.joint.d) && (double || direction > 0) ? carrier.joint : null;
-    const jointD = joint ? (joint.type === 'spline' ? joint.d : Math.max((joint.bore || 0) + 2, .4 * joint.df)) : null;
+    //   스피곳 지름은 끼워맞춤(H7/h6) 지름이라 정수로 올림 (도면 QDD 0.4 × 24.26 = 9.7 → Ø10), 맞춤핀 원도 정수로 올림 (QDD (10 + 24.26)/2 = 17.1 → 18)
+    const jointD = joint ? (joint.type === 'spline' ? joint.d : Math.ceil(Math.max((joint.bore || 0) + 2, .4 * joint.df) - 1e-9)) : null;
+    const dowelPCD = joint && joint.type !== 'spline' ? Math.ceil((jointD + joint.df) / 2 - 1e-9) : null;
     const innerD = carrier.innerD ?? (joint && !double ? jointD : geo.parts[0].da + 1.2);
-    const pocket = carrier.pocket ?? gear.da + 4;
+    // 슬롯 폭 = 유성 이끝원 + 4(양쪽 2 — 조립 · 그리스) → 5 mm 단위로 올림 (도면 B3: 9N 15.3 → 20, 100N 20.4 → 25, QDD 32.5 → 40)
+    const pocket = carrier.pocket ?? Math.ceil((gear.da + 4) / 5 - 1e-9) * 5;
     const bossT = carrier.bossT ?? 4;
     const bossD = carrier.bossD ?? Math.min(outerD, Math.max(innerD + .5, 2 * orbit - diameter - 2));
     const radius = diameter / 2, ro = outerD / 2, rb = bossD / 2;
@@ -225,19 +233,19 @@
       rule('구조', '일체형 · 방사 슬롯 ' + count + '개', '봉재를 선반으로 깎은 뒤 엔드밀로 슬롯을 판다. 유성은 슬롯에 반경 방향으로 끼우고 핀을 축 방향으로 박는다', '도면');
       rule('두께', `${f1(width)} mm${auto ? ' = 치폭 + 10·m' : ' (직접 지정)'}`, '슬롯을 빼면 양쪽 벽이 각 5·m − 0.1 — 벽이 모듈(하중)에 비례', '사용자 · 도면');
       rule('슬롯 높이', `${f1(seat)} mm = 치폭 + ${f1(gap)}`, '유성 측면이 벽에 직접 닿아 돈다(와셔 없음) → 한쪽 틈 ' + f1(gap / 2) + ' mm. 그리스 · 면 조도 관리', '사용자 · 도면');
-      rule('슬롯 폭', `${f1(pocket)} mm · 모서리 R${f1(pocketR ?? 0)}`, '유성 이끝원 + 여유(조립 · 윤활). 모서리 R = 엔드밀 반경(Ø4~8)', '도면 (여유 기준은 정해진 것 없음)');
+      rule('슬롯 폭', `${f1(pocket)} mm${carrier.pocket == null ? ` = 유성 이끝원 Ø${f1(gear.da)} + 4 → 5 mm 단위 올림` : ''} · 모서리 R${f1(pocketR ?? 0)}`, '유성 이끝원 + 여유(조립 · 윤활). 모서리 R = 엔드밀 반경(Ø4~8)', '도면 (여유 기준은 정해진 것 없음)');
     } else rule('구조', `판 1장 · 두께 ${f1(width)} mm${auto ? ' = 10·m' : ''} (편단 지지)`, '가볍다. 핀 지지 강성이 부족하면 양단으로 — 균형 계산이 두 안을 비교해 고른다', '사용자');
-    rule('외경', `Ø${f1(outerD)}${positive(carrier.minOuterD) && Math.abs(outerD - carrier.minOuterD) < 1e-6 ? ' = 출력 베어링 어깨 지름' : outerD <= needleCover + 1e-6 ? ' = 니들 궤도 덮개' : ''}`,
-      '유성 구멍(니들 궤도)을 덮어 니들이 빠지지 않게 하고, 링 이끝원보다 작아야 축 방향으로 링에 넣을 수 있다' + (boss ? '. 출력 캐리어는 이 지름이 베어링 내륜을 받치는 턱' : ''), '사용자 · 도면');
+    rule('외경', `Ø${f1(outerD)}${outerBy === 'shoulder' && Math.abs(outerD - carrier.minOuterD) < 1e-6 ? ' = 출력 베어링 어깨 지름' : outerBy === 'match' ? ' = 출력 캐리어 외경' : outerBy === 'ring' ? ` = 링 이끝원 Ø${f1(geo.parts[2].da)} − 1.2 (출력 캐리어 Ø${f1(carrier.matchOD)}는 링에 안 들어감)` : outerD <= needleCover + 1e-6 ? ' = 니들 궤도 덮개' : ''}`,
+      '유성 구멍(니들 궤도)을 덮어 니들이 빠지지 않게 하고, 링 이끝원보다 작아야 축 방향으로 링에 넣을 수 있다' + (boss ? '. 출력 캐리어는 이 지름이 베어링 내륜을 받치는 턱' : outerBy === 'match' || outerBy === 'ring' ? '. 유성 측면이 슬롯 벽에 직접 닿아 돌므로 벽이 클수록 받침 면적이 넓다 — 출력 캐리어와 같은 지름이면 같은 소재 · 같은 척으로 선삭' : ''), '사용자 · 도면 (B7: 두 캐리어 같은 외경)');
     if (boss) rule('몸체', `Ø${f1(bossD)} × ${f1(bossT)} mm = 출력 베어링 내경 × 폭`, '슬롯부 뒤로 이어지는 원통에 베어링 내륜을 끼운다(붙인 보스 아님 · 한 번에 선삭)', '도면');
     if (sunSeat) rule('중심 구멍', sunSeat.from === 'input' ? `Ø${f1(sunSeat.bore)} 깊이 ${f1(sunSeat.boreDepth)} → 어깨 뒤 Ø${f1(sunSeat.shoulderD)} (${sunSeat.model}, 입력 쪽 조립)` : `출력 끝 포켓 Ø${f1(sunSeat.bore)} × ${f1(sunSeat.B)} (${sunSeat.model}, 출력 쪽 조립)`,
       sunSeat.from === 'input' ? '2단 썬 지지 베어링 외경으로 입력 쪽에서 한 방향 보링 — 썬(허브 일체)과 베어링을 같은 쪽에서 넣고 출력 쪽 단에 닿게. 구멍은 썬 이끝원보다 커야 한다' : '베어링을 출력 쪽에서 넣는 사양', '도면 (방향은 사양에 따라 선택)');
-    if (joint) rule('다음 단 썬 결합', joint.type === 'spline' ? `스플라인 · 구멍 Ø${f1(jointD)} (썬 피치원)` : `스피곳 Ø${f1(jointD)} + 맞춤핀 Ø3 × 6 (핀 원 Ø${f1((jointD + joint.df) / 2)})`,
+    if (joint) rule('다음 단 썬 결합', joint.type === 'spline' ? `스플라인 · 구멍 Ø${f1(jointD)} (썬 피치원)` : `스피곳 Ø${f1(jointD)} H7 + 맞춤핀 Ø3 × 6 · 깊이 5 (핀 원 Ø${f1(dowelPCD)})${double && wall < 5 + 1.4 ? ` — 맞춤핀 깊이 5가 벽 ${f1(wall)}보다 깊음: 도면 QDD는 출력 쪽에 썬 이뿌리원 크기의 보스(Ø26 × 3.5)를 두어 깊이를 확보, 이 보스는 2단 캐리어 중심 구멍 안으로 들어감 — 단 사이 결합부 정리 때 반영 예정` : ''}`,
       joint.type === 'spline' ? '썬의 이를 캐리어 두께만큼 연장하고 이끝을 피치원까지 선삭(어덴덤 0) → 기어 이가 곧 스플라인. 허브 · 맞춤핀이 없어진다' : '헬리컬은 스플라인을 쓸 수 없어 스피곳으로 중심을 맞추고 맞춤핀으로 회전 전달', joint.type === 'spline' ? '사용자' : '도면');
     rule('핀 구멍', hole.flat ? `입력 쪽에서 막힌 구멍 · 깊이 ${f1(hole.depth)} mm = 핀 길이 (벽 ${f1(wall)} + 슬롯 ${f1(seat)} + 박힘 ${f1(embed)})` : hole.mode === 'blind' ? `막힌 구멍 깊이 ${f1(hole.depth)} mm` : `관통 ${f1(hole.depth)} mm`,
       hole.flat ? '드릴 뒤 엔드밀로 사상(평바닥). 핀을 출력 방향으로 압입 → 바닥이 받치고 입구는 코킹으로 이탈 방지' : double ? '예전 방식(캐리어 두께까지)' : '판에 압입. 유성의 축 방향 이동은 옆 부품이 막는다(유격 있음)', hole.flat ? (positive(pin.embed) ? '사용자 · 도면. 박힘 깊이 = 핀 지지 강성 계산(Rust): 입력 쪽 벽과 같은 깊이(두 쪽 지지 대칭 → 핀이 기울지 않음), 계산이 더 요구하면 그만큼 — 더 깊게 박아도 핀 기울기는 나아지지 않는다 (지지 계수는 가정)' : '사용자 · 도면 (박힘 깊이 ≈ 8·m는 가정 — Rust 엔진이 준비되면 핀 지지 강성 계산값으로 바뀜)') : '사용자');
     return { rules, errors, warnings, double, diameter, outerD, needleCover, innerD, wall, wallShort, width, widthAuto: !positive(carrier.width), seat, gap, groove: double ? b + gap : null, pocket: double ? pocket : null, pocketR, pocketRAuto, fillets,
-      bossD, bossT, boss, bossCoversPin, sunSeat, joint: joint ? { ...joint, fitD: jointD, dowel: joint.type === 'dowel' ? { n: 6, d: 3, pcd: (jointD + joint.df) / 2 } : null } : null, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
+      bossD, bossT, boss, bossCoversPin, sunSeat, joint: joint ? { ...joint, fitD: jointD, dowel: joint.type === 'dowel' ? { n: 6, d: 3, pcd: dowelPCD, depth: 5 } : null } : null, drivePCD: orbit * 2, orbit, plates, pins, web, slabs, materialVolume,
       hole, stock, pinLength: stock[1] - stock[0], engagement: engage, loadInterval, loadStart: double ? -firstSupport : gap,
       span, axial: [Math.min(stock[0], slabs[0].z[0]), Math.max(stock[1], slabs.at(-1).z[1])] };
   }

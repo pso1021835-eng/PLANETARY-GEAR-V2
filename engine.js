@@ -585,6 +585,11 @@
       carrier?.warnings.forEach(msg => warns.push(`${i + 1}단 ${msg}`));
       return { i, st, geo, mats, carrier };
     }).filter(Boolean);
+    // 1단 캐리어 외경 = 출력 캐리어 외경 (도면 B7). 출력 캐리어가 먼저 풀려야 알 수 있어 한 번 더 푼다 — 외경을 직접 준 설계는 그대로
+    { const last = stages[stages.length - 1];
+      if (last?.carrier && stages.length > 1) stages.slice(0, -1).forEach(x => { if (!x.carrier || x.st.carrier?.outerD != null || pos(D.geom?.['carrier' + (x.i + 1)]?.plateD)) return;
+        const st2 = { ...x.st, carrier: { ...(x.st.carrier || {}), matchOD: last.carrier.outerD } }, c2 = carrierGeometry.resolve(st2, x.geo, x.i, null);
+        if (c2 && !c2.errors.length) x.carrier = c2; }); }
     const ratio = stages.reduce((v, s) => v * (s.geo.ratio || NaN), 1);
     // Rating basis. 'ideal': perfect parts and assembly — no pitch/profile/helix deviations, no planet position
     // error, no carrier-bore misalignment. Only elastic deflections remain. Tolerances act only in the specimen simulation
