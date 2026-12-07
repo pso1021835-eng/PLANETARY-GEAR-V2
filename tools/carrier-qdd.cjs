@@ -13,7 +13,7 @@ function qddDesign() {
   const brg = globalThis.PGDBearings.crossRoller.find(b => (b.model || b.name) === 'CRBS708'), lim = V2.evaluateBearingLimits(brg, Object.assign(structuredClone(base.req), { Dmax: 160, Lmax: 160 }));
   const s1 = { m: 0.6, s: 24, p: 51, R: 126, n: 3, beta: 12, ratio: 6.25, profile: { xs: 0, xp: 0, xr: 0 } }, s2 = { m: 0.6, s: 42, p: 42, R: 126, n: 3, beta: 12, ratio: 4, profile: { xs: 0, xp: 0, xr: 0 } };
   const D = V2.buildDesign(base, { ratio: 25, OD: 160, H: 160, hollow: null }, { beta: 12, type: 'shared', bearing: brg, lim, stages: [s1, s2] }, [10, 12], { grade: 6 }, E);
-  D.stages.forEach((s, i) => { s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0) s.sunBearing = 'auto'; s.pin.d = 10; s.pin.type = 'double'; s.pin.holeMode = 'auto'; s.pin.depth = null; s.pin.wall = null; s.carrier.width = null; s.sunBore = null; s.planetBore = null; });
+  D.stages.forEach((s, i) => { s.carrier.groove = null; s.carrier.axialClearance = null; if (i > 0) s.sunBearing = 'auto'; s.pin.d = 10; s.pin.type = 'double'; s.pin.holeMode = 'auto'; s.pin.depth = null; s.pin.wall = null; s.carrier.width = null; s.sunBore = 0; s.planetBore = null; });   // QDD는 중실형 → 썬 보어 0
   C.ensure(D); C.applyNeedles(D); return D;
 }
 module.exports = { qddDesign };

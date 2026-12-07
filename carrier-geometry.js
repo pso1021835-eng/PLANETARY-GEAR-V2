@@ -92,7 +92,8 @@
     //   스피곳 지름은 끼워맞춤(H7/h6) 지름이라 정수로 올림 (도면 QDD 0.4 × 24.26 = 9.7 → Ø10), 맞춤핀 원도 정수로 올림 (QDD (10 + 24.26)/2 = 17.1 → 18)
     const jointD = joint ? (joint.type === 'spline' ? joint.d : Math.ceil(Math.max((joint.bore || 0) + 2, .4 * joint.df) - 1e-9)) : null;
     const dowelPCD = joint && joint.type !== 'spline' ? Math.ceil((jointD + joint.df) / 2 - 1e-9) : null;
-    const innerD = carrier.innerD ?? (joint && !double ? jointD : geo.parts[0].da + 1.2);
+    // 중심 구멍 = 썬 이끝원 + 1.0 (썬이 허브째 지나가는 틈 0.5 — 도면 QDD 2단 썬 이끝원 27.0 → Ø28H7 = 6902 외경)
+    const innerD = carrier.innerD ?? (joint && !double ? jointD : geo.parts[0].da + 1.0);
     // 슬롯 폭 = 유성 이끝원 + 4(양쪽 2 — 조립 · 그리스) → 5 mm 단위로 올림 (도면 B3: 9N 15.3 → 20, 100N 20.4 → 25, QDD 32.5 → 40)
     const pocket = carrier.pocket ?? Math.ceil((gear.da + 4) / 5 - 1e-9) * 5;
     const bossT = carrier.bossT ?? 4;

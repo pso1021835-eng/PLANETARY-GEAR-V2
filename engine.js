@@ -1201,16 +1201,19 @@
   function resolveSunBearing(st, geo, car) {
     const want = String(st.sunBearing?.model ?? st.sunBearing ?? '').trim();
     if (!want || want === 'none') return null;
-    const bore = geo.rims?.[0]?.diameter || 0;
+    // 실제 구멍만 본다 — 썬 보어를 비워 둔 설계의 '자동 림'(강도 계산용 가정 보어)은 저널 크기를 제한하지 않음
+    const bore = geo.rims?.[0]?.assumed ? 0 : (geo.rims?.[0]?.diameter || 0);
     if (want !== 'auto') return SUN_BEARINGS.find(b => b.model === want) || null;
     // 자동 선정 조건 (도면 규칙 2026-12-03 — 캐리어 중심 구멍 = 이 베어링 외경, 입력 쪽에서 조립):
     //   ① 외경 ≥ 썬 이끝원 + 틈 (= 캐리어 내경): 썬이 허브째 입력 쪽에서 구멍을 지나가야 함  ② 외경 ≤ 핀 구멍까지 살 1 mm · 몸체(출력 베어링 자리) 벽 2 mm 이상 남는 값
-    //   ③ 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm)  ④ 폭 + 어깨 ≤ 캐리어 길이. 맞는 것 중 68 → 67 → 69 → 그 밖, 같은 계열에서는 가장 작은 것
+    //   ③ 내경 ≥ 썬 보어 + 2 (허브 벽 1 mm), 내경 ≤ 썬 이뿌리원 − 1 (저널이 이뿌리원보다 작아야 호브 · 스카이빙 공구가 빠져나감)  ④ 폭 + 어깨 ≤ 캐리어 길이.
+    //   맞는 것 중 외경이 가장 작은 것, 같으면 폭이 가장 얇은 것 (도면: QDD 썬 이끝원 27.0 → 6902 15×28×7, 9N 29.4 → 6705 25×32×4 — 계열 우선순위는 두지 않음, 2026-12-07)
     const len = car ? car.width + (car.bossT || 0) : Infinity;
     const minD = car && st.carrier?.sunSeatFrom !== 'output' ? car.innerD : 0;   // 출력 쪽 조립이면 썬이 베어링 구멍을 지나지 않으므로 하한 없음
     const maxD = car ? Math.min(2 * (car.orbit - car.diameter / 2) - 2, (car.bossT > 0 ? car.bossD : car.outerD) - 4) : Infinity;
-    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.D >= minD - 1e-9 && b.D <= maxD + 1e-9 && b.B + Math.max(2, .5 * b.B) <= len + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
-    return fit.find(b => /^68/.test(b.model)) || fit.find(b => /^67/.test(b.model)) || fit.find(b => /^69/.test(b.model)) || fit[0] || null;
+    const dfSun = geo.parts?.[0]?.df || Infinity;
+    const fit = SUN_BEARINGS.filter(b => b.d >= bore + 2 && b.d <= dfSun - 1 + 1e-9 && b.D >= minD - 1e-9 && b.D <= maxD + 1e-9 && b.B + Math.max(2, .5 * b.B) <= len + 1e-9).sort((a, b) => a.D - b.D || a.B - b.B);
+    return fit[0] || null;
   }
   function sunSupportLoads(ctx, D, rated, peak) {
     return ctx.stages.map(stg => {
