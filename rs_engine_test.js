@@ -109,6 +109,11 @@ const INTENDED = /h_min|λ|μ|섬광온도|S_B|관절 강성|비틀림 변형|lo
     ok(!Rs.thermalFit, '소재: 강재 캐리어 · 일체형 링이면 열팽창 계산 안 함(같은 팽창)');
     const ri = JSON.parse(JSON.stringify(d)); ri.stages.forEach(s => { s.beta = 0; }); ri.config.ringType = 'insert'; C.ensure(ri); C.applyNeedles(ri); RS.sizeParts(ri, E); const Rr = E.analyze(ri), rf = Rr.thermalFit && Rr.thermalFit.stages.find(q => q.ringFit != null);
     ok(rf && rf.ringFit > 0 && PR.of(Rr, ri, 'ring1').some(r => /열팽창/.test(r.k)), `소재: 인서트 링 ↔ AL 하우징 +${rf && rf.ringFit.toFixed(1)} µm (헐거워짐) 표시`); }
+  // 허용 토크 · 정적 강도 (RS-CAP-1): Rust 지표가 나오고 JS와 1e-6 이내 · 판정 목록 값 = Rust 값
+  for (const [name, D0] of designs) { const d = JSON.parse(JSON.stringify(D0)); C.ensure(d); C.applyNeedles(d); const J = E.analyzeJS(JSON.parse(JSON.stringify(d))), R = E.analyze(d), inp = RS.toCaseInput(d, E, { cap: true, holdT: R.spectrum?.holdT }), m = RS.evalInput(inp).metrics;
+    const close = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+    ok(close(m.cap_life_nm, J.capacityLife) && close(m.cap_inf_nm, J.capacityInf) && close(m.cap_static_nm, J.staticCap) && R.capacityLife === m.cap_life_nm && close(m.static_peak_s, J.peakCheck.S) && close(m.static_emerg_s, J.emergCheck.S)
+      && R.verdict.find(v => v.id === '피크 토크 정적 안전율').value === m.static_peak_s, `허용 토크: ${name} Rust ${m.cap_life_nm.toFixed(3)} · JS ${J.capacityLife.toFixed(3)} N·m, 피크 S ${m.static_peak_s.toFixed(3)} · 비상 S ${m.static_emerg_s.toFixed(3)}`); }
   RS.setMode('js'); { const D = JSON.parse(JSON.stringify(globalThis.__DESIGN)); C.ensure(D); C.applyNeedles(D); ok(E.analyze(D).engine.name === 'js', 'JS 엔진으로 전환'); } RS.setMode('rs');
   console.log(fail ? `rs_engine: ${fail} FAILED` : 'rs_engine: all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

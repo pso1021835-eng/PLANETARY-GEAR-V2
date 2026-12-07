@@ -53,7 +53,8 @@
           .forEach(([k, v]) => { if (v != null && fin(Number(v))) c[k] = Number(v); });
         if (cg.material) c.material = String(cg.material); if (Object.keys(c).length) s.carrier = c; }
       { const sb = so.sunBearing, model = typeof sb === 'object' && sb != null ? sb.model : sb, o = {};
-        if (model != null && String(model).trim() !== '') o.model = String(model).trim(); if (typeof sb === 'object' && sb?.clearance) o.clearance = String(sb.clearance).trim();
+        // 자동 선정('auto')은 사이트가 이미 고른 형번을 넘긴다 — 베어링 선정 규칙은 사이트(JS)가 원본, Rust가 다시 고르면 규칙이 갈림(2026-12-07 발견: Kγ 모델 2.8 % 차이)
+        { const picked = stg.carrier?.sunSeat?.model, mm = String(model ?? '').trim(); if (mm === 'auto' && picked) o.model = String(picked); else if (mm !== '') o.model = mm; } if (typeof sb === 'object' && sb?.clearance) o.clearance = String(sb.clearance).trim();
         if (Object.keys(o).length) s.sun_bearing = o; }
       { const nb = so.bearing || {}, o = {};
         if (nb.name) o.name = String(nb.name); if (nb.Dw > 0) o.dw_mm = +nb.Dw; if (nb.Lw > 0) o.lw_mm = +nb.Lw; if (nb.Z > 0) o.z = Math.round(+nb.Z); if (nb.count > 0) o.count = Math.round(+nb.count);
@@ -81,7 +82,10 @@
     if (D.loads?.kgMode === 'fixed') ld.kg_fixed = D.loads.kgFixed ?? 1.0;
     put(ld, 'carrier_parallel_um', num(D.loads?.carrierParallel)); if (D.loads?.fmaMode) ld.fma_mode = String(D.loads.fmaMode);
     if (D.loads?.reverse) ld.reverse_load = true; if (D.loads?.rigidCarrier) ld.rigid_carrier = true; if (D.loads?.experimentalSupport === true) ld.experimental_support = true;
-    if (isRigidNoOb && D.req.Tpeak > 0 && D.req.Temerg > 0) Object.assign(ld, { peak_torque_nm: +D.req.Tpeak, emerg_torque_nm: +D.req.Temerg, sh_stat_req: D.req.SHstat ?? 1.0, sf_stat_req: D.req.SFstat ?? 1.0 });
+    if (opt && opt.cap) {   // 허용 토크 탐색 · 피크 · 비상 · 정지 유지 정적 강도 (RS-CAP-1, Rust 원본 2026-12-07). 목표 안전율은 설계 요구값 그대로
+      Object.assign(ld, { sh_req: +D.req.SH, sf_req: +D.req.SF, sh_stat_req: +D.req.SHstat, sf_stat_req: +D.req.SFstat });
+      if (D.req.Tpeak > 0) ld.peak_torque_nm = +D.req.Tpeak; if (D.req.Temerg > 0) ld.emerg_torque_nm = +D.req.Temerg; if (opt.holdT > 0) ld.hold_torque_nm = +opt.holdT;
+    } else if (isRigidNoOb && D.req.Tpeak > 0 && D.req.Temerg > 0) Object.assign(ld, { peak_torque_nm: +D.req.Tpeak, emerg_torque_nm: +D.req.Temerg, sh_stat_req: D.req.SHstat ?? 1.0, sf_stat_req: D.req.SFstat ?? 1.0 });
     inp.load = ld;
     const ob = D.outBearing;
     if (ob && ob.Z > 0 && ob.dp > 0) { const o = { z: Math.round(ob.Z), dp_mm: +ob.dp }; if (ob.Dw > 0) o.dw_mm = +ob.Dw; if (ob.Lw > 0) o.lw_mm = +ob.Lw;
@@ -291,14 +295,14 @@
   // Rust 담당(검증 기준표 통과 범위): 정격 치면 · 치근 안전율과 응력, Kγ, 유성 베어링 L10, 유막 · 마찰 · 섬광온도(IMP-033/034 수정),
   //   스커핑 판정 = 적분 온도법 S_Sint(D-017, 피크 토크로 한 번 더 계산), 치합 효율, 관절 비틀림 강성 · lost motion(IMP-041)
   // JS 유지(Rust 미구현): 피크 · 비상 정적 강도, 출력 · 썬 지지 베어링, 캐리어 · 핀, 전체 효율 · 열평형, 허용 토크 탐색, 형상 · 3D · 설계 생성
-  const COVER = { rust: ['정격 치면·치근 안전율·응력', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion', '결합부(스플라인·링 돌기) 면압·전단', '핀 박힘부 탄성 지지(불리한 쪽을 판정에)'],
-    js: ['피크·비상 정적 강도', '출력·썬 지지 베어링', '캐리어·핀 강도', '전체 효율·열평형', '허용 토크', '형상·3D·설계 생성'] };
+  const COVER = { rust: ['정격 치면·치근 안전율·응력', '허용 토크 탐색', '피크·비상·정지 유지 정적 강도', 'Kγ(하중 분담)', '유성 베어링 L10', '유막·마찰(정격)', '스커핑(적분 온도법, 피크)', '치합 효율', '관절 비틀림 강성·lost motion', '결합부(스플라인·링 돌기) 면압·전단', '핀 박힘부 탄성 지지(불리한 쪽을 판정에)'],
+    js: ['출력·썬 지지 베어링', '캐리어·핀 강도', '전체 효율·열평형', '허용 토크', '형상·3D·설계 생성'] };
   const MESH = { sp: 0, pr: 1 }, ROWS = [['sun', 0, 0], ['p_sp', 0, 1], ['p_pr', 1, 1], ['ring', 1, 2]];
   let mode = 'rs'; try { mode = (root.localStorage && root.localStorage.getItem('pgd-engine')) || 'rs'; } catch (e) { }
   function overlay(R, D, E) {
     const t0 = (root.performance || Date).now(), info = { name: 'rust', ok: false, cover: COVER, diffs: [], notes: [] };   // notes = 판정 목록 아래에 보이는 '가정 주의' 줄
     try {
-      const inp = toCaseInput(D, E), out = evalInput(inp), m = out.metrics, n = R.ctx.stages.length;
+      const inp = toCaseInput(D, E, { cap: true, holdT: R.spectrum?.holdT }), out = evalInput(inp), m = out.metrics, n = R.ctx.stages.length;
       const js0 = R.rated.rows.map(r => ({ SH: r.SH, SF: r.SF }));   // 교체 전 값 (허용 토크 보정용)
       const set = (o, k, v, label, tol = 1e-6) => { if (!o || !fin(v)) return; const old = o[k]; if (fin(old) && Math.abs(v - old) > tol * Math.max(1, Math.abs(old))) info.diffs.push({ label, js: old, rs: v }); o[k] = v; };
       for (let i = 0; i < n; i++) {
@@ -320,6 +324,15 @@
         (R.stiffness.atLoad || []).forEach(a => set(a, 'NmPerArcmin', m[`joint_k_at_${Math.round(a.frac * 100)}pct_nm_per_arcmin`], `관절 강성 ${Math.round(a.frac * 100)} %`, 1e-4));
         const lm = R.stiffness.lostMotion; if (lm) { set(lm, 'windupArcmin', m.joint_windup_arcmin, '비틀림 변형', 1e-4); if (lm.arcmin) { set(lm.arcmin, 0, m.joint_lost_motion_min_arcmin, 'lost motion 최소', 1e-4); set(lm.arcmin, 1, m.joint_lost_motion_max_arcmin, 'lost motion 최대', 1e-4); } } }
       info.etaMesh = m.eff_eta_mesh_total;
+      // 허용 토크 · 정적 강도 (RS-CAP-1): Rust 값으로 교체 — 판정 목록 항목도 같은 값으로
+      { const capOld = R.capacityLife, vOf = id => (R.verdict || []).find(v => v.id === id);
+        set(R, 'capacityLife', m.cap_life_nm, '허용 토크(목표 수명)', 1e-6); set(R, 'capacityInf', m.cap_inf_nm, '허용 토크(장수명)', 1e-6); set(R, 'staticCap', m.cap_static_nm, '정적 허용 토크', 1e-6);
+        if (fin(m.cap_life_nm) && R.reducerCap === capOld) R.reducerCap = m.cap_life_nm;
+        { const v = vOf('정격 토크 · 목표 수명 (기어)'); if (v && fin(m.cap_life_nm)) { v.value = m.cap_life_nm; v.ok = m.cap_life_nm >= D.req.Trated; } }
+        for (const [tag, key, id] of [['peak', 'peakCheck', '피크 토크 정적 안전율'], ['emerg', 'emergCheck', '비상 토크 정적 안전율'], ['hold', 'holdCheck', '정지 유지 토크 정적 안전율']]) {
+          const c = R[key], S = m[`static_${tag}_s`], r = m[`static_${tag}_ratio`]; if (!c || !fin(S) || !fin(r)) continue;
+          set(c, 'S', S, `${id}`, 1e-6); c.ratio = r; c.ok = r >= 1; const v = vOf(id); if (v) { v.value = S; v.ok = c.ok; } }
+        if (R.peakCheck) R.peakS = R.peakCheck.ratio; if (R.emergCheck) R.emergS = R.emergCheck.ratio; }
       // 핀 박힘부 탄성 지지를 판정에 자동 반영 (사용자 지시 2026-12-04 '전부 자동으로'): 탄성 지지로 한 번 더 계산해 행마다 불리한(낮은) 안전율을 쓴다.
       //   지지 계수가 가정값이라(Tier C) 판정을 느슨하게 만드는 쪽으로는 쓰지 않는다 — ISO 기준식은 핀 기울기가 잇줄 오차를 상쇄한다고 봐서 탄성 지지 쪽 안전율이 더 높게 나오는 경우가 많다(IMP-046)
       if (OPT.embedConservative && !OPT.embed) { try { const me = evalInput(toCaseInput(D, E, { embed: true })).metrics, eb = { rows: 0, worst: 0, list: [] };
