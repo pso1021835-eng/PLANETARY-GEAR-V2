@@ -201,6 +201,11 @@
       const zIn = Math.min(...slabs.map(sl => sl.z[0])), zOut = Math.max(...slabs.map(sl => sl.z[1]));
       const floor = Math.max(2, .5 * seatIn.B);                       // 베어링 뒤 어깨 두께 (가정값 — 도면 4.9 · 13)
       const z1 = seatFrom === 'output' ? zOut : zOut - floor, z0 = z1 - seatIn.B, rsh = rs - seatH, cut = [];
+      // 베어링 뒤(출력 끝) 바닥: 중공형(썬에 실제 보어가 있음)이면 어깨 지름으로 관통 — 배선 · 배관 통로.
+      //   중실형이면 바닥을 막고 가운데 작은 구멍만(도면 QDD 2단 캐리어: 6902 Ø28H7 → 어깨 Ø24 → 출력 끝 Ø10). 구멍 = 저널 지름의 2/3 정수(QDD 15 → 10)
+      //   이유: 출력 쪽 면이 출력축 · 플랜지 체결면(볼트 탭 · 스피곳)이 되므로 막혀 있어야 함. 가운데 구멍은 베어링 압입 때 공기 빼기 · 분해 때 썬을 밀어내는 자리(가정)
+      const sunBoreReal = geo.rims?.[0]?.assumed ? 0 : (geo.rims?.[0]?.diameter || 0), hollowType = sunBoreReal > 0;
+      const ventD = Math.max(3, Math.round((seatIn.d || 6) * 2 / 3)), floorR = hollowType ? rsh : Math.min(rsh, ventD / 2);
       if (seatFrom === 'output') {   // 출력 끝에서 베어링 폭만큼 포켓 (베어링을 출력 쪽에서 넣고 입력 쪽 턱에 닿게) — 썬은 썬 이끝원 + 틈 구멍으로 지나감
         for (const sl of slabs.splice(0)) {
           if (sl.z[1] <= z0 + EPS) { cut.push(sl); continue; }
@@ -210,7 +215,7 @@
       } else for (const sl of slabs.splice(0)) {
         if (sl.z[1] <= z1 + EPS) { cut.push(sl); continue; }           // 어깨 앞: 이미 베어링 외경 지름(ri)
         if (sl.z[0] < z1 - EPS) cut.push({ ...sl, z: [sl.z[0], z1], drilling: sl.drilling.filter(h => h.z[0] < z1) });
-        cut.push({ ...sl, inner: Math.min(rsh, sl.outer - .3), z: [Math.max(sl.z[0], z1), sl.z[1]], drilling: sl.drilling.filter(h => h.z[1] > z1) });   // 어깨 뒤: 외경 − 2·어깨 높이로 관통
+        cut.push({ ...sl, inner: Math.min(floorR, sl.outer - .3), z: [Math.max(sl.z[0], z1), sl.z[1]], drilling: sl.drilling.filter(h => h.z[1] > z1) });   // 어깨 뒤
       }
       slabs.push(...cut); slabs.sort((x, y) => x.z[0] - y.z[0]);
       if (seatFrom === 'input' && rs < riSun - EPS) errors.push(`썬 지지 베어링 외경 Ø${seatIn.D}가 썬 이끝원 + 틈 Ø${(2 * riSun).toFixed(1)}보다 작아 썬이 캐리어 구멍을 지나갈 수 없습니다.`);
@@ -218,7 +223,7 @@
       const wallAt = Math.min(...slabs.filter(sl => sl.z[1] > z0 + EPS && sl.z[0] < z1 - EPS).map(sl => sl.outer)) - rs;
       if (wallAt < 1) warnings.push(`썬 지지 베어링 자리 벽 두께 ${wallAt.toFixed(1)} mm < 1 mm — 베어링 또는 출력 베어링 내경을 확인하세요.`);
       if (orbit - radius - rs < 1) warnings.push(`핀 구멍과 중심 구멍 사이 살 ${(orbit - radius - rs).toFixed(1)} mm < 1 mm.`);
-      sunSeat = { ...seatIn, z: [z0, z1], bore: 2 * rs, boreDepth: seatFrom === 'output' ? seatIn.B : z1 - zIn, shoulderD: seatFrom === 'output' ? 2 * riSun : 2 * rsh, from: seatFrom };
+      sunSeat = { ...seatIn, z: [z0, z1], bore: 2 * rs, boreDepth: seatFrom === 'output' ? seatIn.B : z1 - zIn, shoulderD: seatFrom === 'output' ? 2 * riSun : 2 * rsh, from: seatFrom, floor: seatFrom === 'input' ? { thick: floor, holeD: 2 * floorR, hollow: hollowType } : null };
     }
     const materialVolume = slabs.reduce((sum, s) => sum + Math.PI * (s.outer ** 2 - s.inner ** 2) * (s.z[1] - s.z[0])
       - count * s.drilling.reduce((v, h) => v + Math.PI * (h.z[1] - h.z[0]) * (h.r0 ** 2 + h.r0 * h.r1 + h.r1 ** 2) / 3, 0), 0)
@@ -239,7 +244,7 @@
     rule('외경', `Ø${f1(outerD)}${outerBy === 'shoulder' && Math.abs(outerD - carrier.minOuterD) < 1e-6 ? ' = 출력 베어링 어깨 지름' : outerBy === 'match' ? ' = 출력 캐리어 외경' : outerBy === 'ring' ? ` = 링 이끝원 Ø${f1(geo.parts[2].da)} − 1.2 (출력 캐리어 Ø${f1(carrier.matchOD)}는 링에 안 들어감)` : outerD <= needleCover + 1e-6 ? ' = 니들 궤도 덮개' : ''}`,
       '유성 구멍(니들 궤도)을 덮어 니들이 빠지지 않게 하고, 링 이끝원보다 작아야 축 방향으로 링에 넣을 수 있다' + (boss ? '. 출력 캐리어는 이 지름이 베어링 내륜을 받치는 턱' : outerBy === 'match' || outerBy === 'ring' ? '. 유성 측면이 슬롯 벽에 직접 닿아 돌므로 벽이 클수록 받침 면적이 넓다 — 출력 캐리어와 같은 지름이면 같은 소재 · 같은 척으로 선삭' : ''), '사용자 · 도면 (B7: 두 캐리어 같은 외경)');
     if (boss) rule('몸체', `Ø${f1(bossD)} × ${f1(bossT)} mm = 출력 베어링 내경 × 폭`, '슬롯부 뒤로 이어지는 원통에 베어링 내륜을 끼운다(붙인 보스 아님 · 한 번에 선삭)', '도면');
-    if (sunSeat) rule('중심 구멍', sunSeat.from === 'input' ? `Ø${f1(sunSeat.bore)} 깊이 ${f1(sunSeat.boreDepth)} → 어깨 뒤 Ø${f1(sunSeat.shoulderD)} (${sunSeat.model}, 입력 쪽 조립)` : `출력 끝 포켓 Ø${f1(sunSeat.bore)} × ${f1(sunSeat.B)} (${sunSeat.model}, 출력 쪽 조립)`,
+    if (sunSeat) rule('중심 구멍', sunSeat.from === 'input' ? `Ø${f1(sunSeat.bore)} 깊이 ${f1(sunSeat.boreDepth)} → 어깨 Ø${f1(sunSeat.shoulderD)} → 출력 끝 ${sunSeat.floor?.hollow ? `Ø${f1(sunSeat.floor.holeD)} 관통 (중공형)` : `바닥 ${f1(sunSeat.floor?.thick)} mm · 가운데 Ø${f1(sunSeat.floor?.holeD)} (중실형)`} (${sunSeat.model}, 입력 쪽 조립)` : `출력 끝 포켓 Ø${f1(sunSeat.bore)} × ${f1(sunSeat.B)} (${sunSeat.model}, 출력 쪽 조립)`,
       sunSeat.from === 'input' ? '2단 썬 지지 베어링 외경으로 입력 쪽에서 한 방향 보링 — 썬(허브 일체)과 베어링을 같은 쪽에서 넣고 출력 쪽 단에 닿게. 구멍은 썬 이끝원보다 커야 한다' : '베어링을 출력 쪽에서 넣는 사양', '도면 (방향은 사양에 따라 선택)');
     if (joint) rule('다음 단 썬 결합', joint.type === 'spline' ? `스플라인 · 구멍 Ø${f1(jointD)} (썬 피치원)` : `스피곳 Ø${f1(jointD)} H7 + 맞춤핀 Ø3 × 6 · 깊이 5 (핀 원 Ø${f1(dowelPCD)})${double && wall < 5 + 1.4 ? ` — 맞춤핀 깊이 5가 벽 ${f1(wall)}보다 깊음: 도면 QDD는 출력 쪽에 썬 이뿌리원 크기의 보스(Ø26 × 3.5)를 두어 깊이를 확보, 이 보스는 2단 캐리어 중심 구멍 안으로 들어감 — 단 사이 결합부 정리 때 반영 예정` : ''}`,
       joint.type === 'spline' ? '썬의 이를 캐리어 두께만큼 연장하고 이끝을 피치원까지 선삭(어덴덤 0) → 기어 이가 곧 스플라인. 허브 · 맞춤핀이 없어진다' : '헬리컬은 스플라인을 쓸 수 없어 스피곳으로 중심을 맞추고 맞춤핀으로 회전 전달', joint.type === 'spline' ? '사용자' : '도면');
