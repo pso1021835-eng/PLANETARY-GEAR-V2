@@ -41,6 +41,14 @@ async function main() {
   }
   console.log(`setbased_test: 검증됨 조합 ${n}개 재입력 · 재판정 — 불일치 ${bad}`);
   assert.ok(n > 0, '시험할 검증 조합이 없음');
+  // 데이터가 부품 규칙 변경(data/sb/rules.json) 이전에 만들어졌으면 불일치는 예상된 것 — 사이트에 '이전 규칙 기준' 표시가 뜨는지만 확인하고 통과(재생성 대기, 사용자 결정 2026-12-07)
+  const sbIdx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')), rules = JSON.parse(fs.readFileSync(path.join(dir, 'rules.json'), 'utf8'));
+  if (Date.parse(sbIdx.generatedAt) < Date.parse(rules.rulesSince)) {
+    const html = fs.readFileSync(path.join(root, 'setbased.html'), 'utf8');
+    assert.ok(/rules\.json/.test(html) && /이전 부품 규칙 기준/.test(html), '이전 규칙 데이터인데 탐색 화면에 안내가 없음');
+    console.log(`setbased_test: 데이터(${sbIdx.generatedAt})가 부품 규칙 변경(${rules.rulesSince}) 이전 — 불일치 ${bad}/${n}는 재생성 대기로 허용, 화면 안내 확인`);
+    return;
+  }
   assert.strictEqual(bad, 0, '재입력 재판정 불일치');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

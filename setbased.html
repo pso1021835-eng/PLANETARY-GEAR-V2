@@ -167,6 +167,14 @@ canvas.map{width:100%;height:230px;background:#16110d;border:1px solid var(--lin
   })();
   // 실제 공급부: tools/setbased-precompute.cjs 가 만든 data/sb/T*.json (실제 엔진 · 베어링 맞춤 · 구조마다 상위 3개 전체 해석 검증)
   const RealProvider = (() => {
+    // 데이터가 부품 규칙 변경 이전에 만들어졌으면 안내 (data/sb/rules.json · index.json)
+    Promise.all([fetch('data/sb/index.json').then(r => r.json()), fetch('data/sb/rules.json').then(r => r.json())]).then(([idx, rules]) => {
+      if (!(Date.parse(idx.generatedAt) < Date.parse(rules.rulesSince))) return;
+      const n = document.createElement('div'); n.id = 'staleNote';
+      n.style.cssText = 'margin:6px 12px;padding:8px 12px;border:1px solid #8a6a2a;border-radius:6px;background:#2a2116;color:#e9c05a;font-size:12.5px';
+      n.textContent = '이 탐색 데이터는 이전 부품 규칙 기준입니다(' + idx.generatedAt.slice(0, 10) + ' 계산). 조합을 설계실로 불러오면 최신 규칙(도면 기반 캐리어 · 압입 깊이 등)으로 다시 계산되어 무게 · 판정이 조금 다를 수 있습니다 — 설계실 값이 기준.';
+      const h = document.querySelector('header'); if (h && h.parentNode) h.parentNode.insertBefore(n, h.nextSibling);
+    }).catch(() => {});
     const cache = new Map(), file = T => { if (!cache.has(T)) cache.set(T, fetch(`data/sb/T${T}.json`).then(r => { if (!r.ok) throw new Error(`T${T} 데이터 없음`); return r.json(); })); return cache.get(T); };
     const brgOf = code => (window.PGDBearings?.crossRoller || []).find(b => (b.model || b.name) === code) || { d: null, D: null, B: null };
     const splitGm = g => { const m = /^(\S+)\s+(.+)$/.exec(g || ''); return m ? [m[1], m[2]] : ['기어', '치면 · 치근']; };
